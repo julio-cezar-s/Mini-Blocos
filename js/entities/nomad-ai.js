@@ -38,7 +38,8 @@ const FOOD={fish:0,cooked:0,apples:0};
 
 // ---------- casas (para dormir) ----------
 const HOMES=VILLAGE.doors.map(d=>{const vx=CX-d.x,vz=CZ-d.z,f=Math.abs(vx)>Math.abs(vz)?[Math.sign(vx),0]:[0,Math.sign(vz)];
-  return{path:[{x:d.x,z:d.z},{x:d.x-f[0]*2,z:d.z-f[1]*2},{x:d.x-f[0]*5,z:d.z-f[1]*5}],n:0};});
+  return{path:[{x:d.x,z:d.z},{x:d.x-f[0]*2,z:d.z-f[1]*2},{x:d.x-f[0]*5,z:d.z-f[1]*5}],c:{x:d.x-f[0]*5,z:d.z-f[1]*5},n:0};});
+const inHouse=(x,z)=>HOMES.some(h=>Math.abs(x-h.c.x)<3.9&&Math.abs(z-h.c.z)<3.9);   // dentro de uma casa (paredes incluídas)
 
 // ---------- utilidades do mundo ----------
 const MANID=new Uint8Array(256);[6,14,15,16,17,18,19,20,21,22,23,36,37,39,41,42,43,44,45,60,61].forEach(i=>MANID[i]=1);
@@ -57,28 +58,43 @@ function sfx(a,mat,kind,v){if(typeof SND==='undefined')return;const d=Math.hypot
   const pan=d>.5?((a.x-P.x)*Math.cos(P.yaw)-(a.z-P.z)*Math.sin(P.yaw))/d:0;SND.blockSnd(mat,kind,pan,(v||1)*Math.pow(1-d/16,1.5));}
 
 // ---------- desvio de obstáculos ----------
-function canStep(px,y,pz,r,hh){
-  if(wet(px,pz))return false;
+function canStep(px,y,pz,r,hh,allowHome){
+  if(wet(px,pz)||(!allowHome&&inHouse(px,pz)))return false;   // casas são becos sem saída: só entram para dormir
   let yy=y;if(hitB(px,yy,pz,r,hh)){if(hitB(px,yy+1.05,pz,r,hh))return false;yy+=1.05;}   // degrau de 1 bloco: o base pula
   for(let d=0;d<=2;d++)if(solid(Math.floor(px),Math.floor(yy-.15-d),Math.floor(pz)))return true;   // chão a no máximo 2 blocos abaixo
   return false;}
-const OFFS=[0,.4,.8,1.3,1.9,2.6];
+// o caminho numa direção está livre até 'dist' blocos? (amostras de 0,8 em 0,8: o corpo tem ~0,85 de largura, então não passa nada entre elas)
+function clearDir(a,ang,dist){const r=SPEC.nomad.r/S,hh=SPEC.nomad.hh/S,sx=Math.sin(ang),cz=Math.cos(ang),st=a.ai&&a.ai.st,ok=st==='home'||st==='exit'||inHouse(a.x,a.z);   // ok: pode andar dentro de casa
+  for(let d=.8;d<=dist+.01;d+=.8)if(!canStep(a.x+sx*d,a.y,a.z+cz*d,r,hh,ok))return false;return true;}
+const OFFS=[.3,.6,.9,1.3,1.8,2.4];
+// escolhe a direção: se o caminho direto está livre, vai reto; senão contorna pelo mesmo lado até passar do obstáculo (sem ficar trocando de lado)
 function steer(a,h0){
-  const ai=a.ai,r=SPEC.nomad.r/S,hh=SPEC.nomad.hh/S,side=ai.side||1;
-  const ok=(ang,d)=>canStep(a.x+Math.sin(ang)*d,a.y,a.z+Math.cos(ang)*d,r,hh);
-  for(const off of OFFS)for(const sg of(off===0?[1]:[side,-side])){const ang=h0+off*sg;if(ok(ang,.9)&&ok(ang,1.8)){if(off>0)ai.side=sg;return ang;}}
-  return null;}
+  const ai=a.ai;
+  if(clearDir(a,h0,2.4)){ai.sideT=0;return h0;}
+  for(const look of[2.4,1.6]){
+    const first=sg=>{for(const off of OFFS)if(clearDir(a,h0+off*sg,look))return off;return 99;};
+    let sg=ai.side||1;
+    if(!(ai.sideT>0)){const p=first(1),n=first(-1);if(p<99||n<99)sg=p<n?1:n<p?-1:sg;}   // sem compromisso: escolhe o lado com menor desvio
+    for(const s2 of[sg,-sg]){const off=first(s2);if(off<99){ai.side=s2;ai.sideT=2.5;return h0+off*s2;}}
+  }
+  return clearDir(a,h0,1.6)?h0:null;}
 // anda até (gx,gz); devolve 'arrived' | 'moving' | 'stuck'
 function walk(a,gx,gz,tol,sp){
   const ai=a.ai,dt=ai.dt,dx=gx-a.x,dz=gz-a.z,d=Math.hypot(dx,dz);ai.sp=sp||WALK;
-  if(d<tol){a.mv=false;ai.sk=0;ai.pd=1e9;return'arrived';}
-  ai.pt=(ai.pt||0)+dt;
-  if(ai.pt>=1.5){ai.pt=0;if(d>(ai.pd||1e9)-.4){ai.sk=(ai.sk||0)+1;if(ai.sk===1||ai.sk===2){ai.det=1.2;ai.detA=(rnd()<.5?1:-1)*(1.3+rnd()*.7);}}else ai.sk=0;ai.pd=d;}
-  if(ai.sk>=3){ai.sk=0;ai.pd=1e9;return'stuck';}
+  if(!ai.lg||Math.hypot(gx-ai.lg.x,gz-ai.lg.z)>2){ai.lg={x:gx,z:gz};ai.gt=0;ai.sk=0;ai.cx=a.x;ai.cz=a.z;ai.pt=0;ai.det=0;ai.sideT=0;ai.best=1e9;ai.bt=0;}   // destino novo: zera os contadores
+  if(d<tol){a.mv=false;ai.sk=0;ai.lg=null;return'arrived';}
+  ai.gt+=dt;if(ai.gt>45){ai.gt=0;ai.lg=null;return'stuck';}                                   // não chegou em 45 s: desiste
+  if(d<ai.best-.5){ai.best=d;ai.bt=0;}else{ai.bt+=dt;if(ai.bt>10){ai.bt=0;ai.lg=null;return'stuck';}}   // 10 s sem chegar mais perto (preso num beco): desiste
+  ai.pt+=dt;
+  if(ai.pt>=2&&ai.gt>3){ai.pt=0;if(Math.hypot(a.x-ai.cx,a.z-ai.cz)<.8){ai.sk++;if(ai.sk<3){ai.det=1.2;ai.detA=(rnd()<.5?1:-1)*(1.3+rnd()*.7);}}else ai.sk=0;ai.cx=a.x;ai.cz=a.z;}   // quase não saiu do lugar em 2 s
+  if(ai.sk>=3){ai.sk=0;ai.lg=null;return'stuck';}
   const h0=Math.atan2(dx,dz)+(ai.det>0?ai.detA:0);if(ai.det>0)ai.det-=dt;
-  ai.stT=(ai.stT||0)-dt;if(ai.stT<=0){ai.stT=.12;ai.h=steer(a,h0);}
-  if(ai.h===null||ai.h===undefined){ai.bl=(ai.bl||0)+dt;a.mv=false;if(ai.bl>1.2){ai.bl=0;return'stuck';}a.th=h0;return'moving';}
-  ai.bl=0;a.th=ai.h;a.mv=true;a.gz=false;a.tt=1;return'moving';}
+  ai.stT=(ai.stT||0)-dt;if(ai.stT<=0){ai.stT=.12;ai.sideT=Math.max(0,(ai.sideT||0)-.12);ai.h=steer(a,h0);}
+  if(ai.h===null||ai.h===undefined){ai.bl=(ai.bl||0)+dt;a.mv=false;if(ai.bl>1.2){ai.bl=0;ai.lg=null;return'stuck';}a.th=h0;return'moving';}
+  ai.bl=0;a.th=ai.h;a.mv=true;a.gz=false;a.tt=1;
+  // o corpo anda na direção em que está virado (gira devagar): se ela está bloqueada, para e gira; se há obstáculo mais à frente, reduz a velocidade
+  if(!clearDir(a,a.rot,1.6)){a.mv=false;}else if(!clearDir(a,a.rot,2.4))ai.sp*=.55;
+  return'moving';}
 function follow(a,path,tol){const ai=a.ai;if(ai.pi===undefined)ai.pi=0;
   const p=path[Math.min(ai.pi,path.length-1)],r=walk(a,p.x,p.z,ai.pi>=path.length-1?tol:1.1,WALK);
   if(r==='arrived'&&ai.pi<path.length-1){ai.pi++;return'moving';}if(r==='arrived'&&ai.pi>=path.length-1)return'arrived';return r;}
@@ -184,7 +200,9 @@ function pose(a,dt){const ai=a.ai;if(!ai)return;
 
 function danger(a){for(const b of animals){const s=SPEC[b.k];if(!s||!s.pred)continue;if(Math.abs(b.y-a.y)<8&&Math.hypot(b.x-a.x,b.z-a.z)<13)return true;}return false;}
 function setIdle(a){const ai=a.ai;release(a);ai.st='idle';ai.cool=1+rnd()*2;ai.pi=undefined;ai.pd=1e9;ai.sk=0;ai.wt=0;}
-function wander(a,R0,R1){const ang=rnd()*TAU2,r=R0+rnd()*(R1-R0);return{x:CX+Math.sin(ang)*r,z:CZ+Math.cos(ang)*r};}
+// ponto de passeio válido: chão livre (sem árvore, pedra, parede ou água) — tenta várias vezes
+function spotOK(x,z){const xi=Math.floor(x),zi=Math.floor(z);if(!inb(xi,zi)||wet(x,z))return false;const y=topY(xi,zi)+1;return standOK(xi,y,zi)&&standOK(Math.floor(x+.5),y,zi)&&standOK(Math.floor(x-.5),y,zi)&&standOK(xi,y,Math.floor(z+.5))&&standOK(xi,y,Math.floor(z-.5));}
+function wander(a,R0,R1){let p=null;for(let i=0;i<10;i++){const ang=rnd()*TAU2,r=R0+rnd()*(R1-R0);p={x:CX+Math.sin(ang)*r,z:CZ+Math.cos(ang)*r};if(spotOK(p.x,p.z))return p;}return{x:CX+(rnd()-.5)*4,z:CZ+3+rnd()*2};}
 
 function think(a,dt){
   if(a.flee>.02){if(a.ai){a.ai.st='idle';release(a);}return 1;}   // levou pancada: foge como antes
@@ -216,7 +234,7 @@ function think(a,dt){
   if(ph==='social'){
     if(carried(a)>0&&chestOK()&&ai.st!=='deposit'){release(a);ai.st='deposit';ai.pi=undefined;ai.wt=0;}
     if(ai.st!=='deposit'){
-      if(ai.st!=='social'){release(a);ai.st='social';const ang=rnd()*TAU2,r=2.8+rnd()*1.6;ai.seat={x:CX+Math.sin(ang)*r,z:CZ+Math.cos(ang)*r};ai.pd=1e9;ai.sk=0;}
+      if(ai.st!=='social'){release(a);ai.st='social';ai.seat=wander(a,2.8,4.4);ai.pd=1e9;ai.sk=0;}
       const r=walk(a,ai.seat.x,ai.seat.z,.9,WALK);if(r==='arrived'){a.mv=false;a.gz=false;a.th=Math.atan2(CX-a.x,CZ-a.z);}else if(r==='stuck'){ai.seat=wander(a,3,5);}
       return ai.sp;}}
 
@@ -233,9 +251,10 @@ function think(a,dt){
       else if(ai.job==='minerador'&&canEdit&&ai.q<QUOTA.rock)tg=findRock(a);
       else if(ai.job==='pescador')tg=findShore(a);
       else if(ai.job==='coletor')tg=(canEdit&&findPumpkin(a))||findTree(a,true);
-      else if(ai.job==='artesao'){const rc=chestOK()?pickCraft():null;
-        if(rc){ai.tg={kind:'craft',key:'craft',rc,x:BENCH.x+.5,z:BENCH.z+.5,stand:{x:BENCH.x+.5+1.3,z:BENCH.z+.5,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}
-        if(FOOD.fish>0){ai.tg={kind:'cook',key:'cook',x:CX,z:CZ,stand:{x:CX,z:CZ+1.6,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}}
+      else if(ai.job==='artesao'){
+        if(FOOD.fish>0){ai.tg={kind:'cook',key:'cook',x:CX,z:CZ,stand:{x:CX,z:CZ+1.6,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}   // peixe primeiro (vira presente)
+        const rc=chestOK()?pickCraft():null;
+        if(rc){ai.tg={kind:'craft',key:'craft',rc,x:BENCH.x+.5,z:BENCH.z+.5,stand:{x:BENCH.x+.5+1.3,z:BENCH.z+.5,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}}
       if(tg){claims.set(tg.key,a);ai.tg=tg;ai.st='goto';ai.pd=1e9;ai.sk=0;ai.nojob=0;break;}
       ai.nojob=(ai.nojob||0)+1;ai.st='wander';ai.wp=wander(a,4,ai.job==='artesao'?6:12);ai.pd=1e9;ai.sk=0;break;}
     case'exit':{const r=follow(a,ai.ex,1.2);if(r==='arrived'||r==='stuck')setIdle(a);break;}
