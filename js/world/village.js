@@ -1,18 +1,21 @@
-/* MiniBlocos · Aldeia nômade: acha um terreno plano, nivela e constrói 5 casas pequenas + praça com fogueira
+/* MiniBlocos · Aldeia nômade: acha um terreno plano, nivela e constrói a VILA: 12 casas (anel interno e externo), praça com fogueira, poço, estradas com lampiões e hortas de abóbora
    Carrega DEPOIS de js/storage/load-world.js e ANTES de js/main.js (a fogueira e os lampiões são ligados no main.js).
-   O resultado fica em VILLAGE ({cx,cz,y0,doors}); os nômades (js/entities/nomads.js) nascem a partir dele. */
+   O resultado fica em VILLAGE ({cx,cz,y0,R,doors,farms}); os nômades (js/entities/nomads.js) nascem a partir dele (1 por casa + 1 na fogueira). */
 const VILLAGE=(function(){
-  const R=17;                                   // raio do terreno nivelado (blocos)
+  let R=30;                                     // raio do terreno nivelado (blocos): 30 = vila grande (12 casas); 18 = versão compacta (5 casas) quando o terreno é acidentado demais
   const VKEY='miniblocos_aldeia_'+SEED;         // guarda onde a aldeia foi feita (mundos salvos)
   // casas: posição em relação à praça. A porta sempre olha para a praça
-  const OFFS=[[0,-12],[11,-4],[7,10],[-7,10],[-11,-4]];
+  const OFFS=[[0,-12],[11,-4],[7,10],[-7,10],[-11,-4]];                       // anel interno (as 5 casas originais, nesta ordem)
+  OFFS.push([23,5],[10,21],[-10,21],[-23,5],[-18,-15],[0,-23],[18,-15]);   // anel externo: mais 7 casas (a 2 blocos de folga entre os telhados)
   // wall/stripe/corner/roof/floor = ids de bloco (36 tijolo, 6 tábua, 4 madeira, 41 feno, 42 lã, 43-45 terracota, 19 telha)
   const KINDS=[
     {wall:42,stripe:45,corner:45,roof:42,band:45,floor:41,glass:false},   // tenda branca com faixas laranja
     {wall:36,stripe:0,corner:36,roof:41,band:0,floor:6,glass:true},       // casinha de tijolo com teto de feno
     {wall:6,stripe:0,corner:4,roof:19,band:0,floor:6,glass:true},         // casinha de madeira com telhas
     {wall:41,stripe:43,corner:4,roof:41,band:43,floor:41,glass:false},    // tenda de feno com faixas amarelas
-    {wall:43,stripe:0,corner:45,roof:45,band:0,floor:39,glass:true}       // casa de barro (adobe)
+    {wall:43,stripe:0,corner:45,roof:45,band:0,floor:39,glass:true},      // casa de barro (adobe)
+    {wall:37,stripe:0,corner:36,roof:19,band:0,floor:37,glass:true},      // casa de pedra com telhas
+    {wall:6,stripe:42,corner:4,roof:41,band:0,floor:6,glass:true}         // casa de madeira com faixa de lã e teto de feno
   ];
   const MAN=new Uint8Array(256);[6,14,15,16,17,18,19,20,21,22,23,36,37,39,41,42,43,44,45,60,61].forEach(i=>MAN[i]=1);
   for(let i=24;i<=33;i++)MAN[i]=1;for(let i=51;i<=67;i++)MAN[i]=1;
@@ -21,38 +24,57 @@ const VILLAGE=(function(){
   // altura do chão: ignora árvores (madeira, folhas), cacto e abóbora
   const gy=(x,z)=>{for(let y=H-1;y>0;y--){const t=B[idx(x,y,z)];if(t&&t!==4&&t!==5&&t!==13&&t!==40)return y;}return 0;};
   // ---------- 1) procura o terreno plano ----------
-  function findSite(){
-    const man=new Uint8Array(W*D);   // colunas com construção do jogador: a aldeia não nasce em cima delas
+  function findSite(Rr){
+    const man=new Uint8Array(W*D);   // colunas com construção do jogador: a vila nunca nasce em cima delas
     for(let i=0;i<B.length;i++)if(MAN[B[i]])man[(i%W)*D+(Math.floor(i/W)%D)]=1;
-    const sp=spawnSpot();let best=null,bs=1e9;
-    for(let cx=R+3;cx<W-R-3;cx+=4)for(let cz=R+3;cz<D-R-3;cz+=4){
-      let mn=99,mx=0,bad=false;const hs=[];
-      for(let dx=-R;dx<=R&&!bad;dx+=3)for(let dz=-R;dz<=R;dz+=3){
-        if(dx*dx+dz*dz>R*R)continue;
-        const x=cx+dx,z=cz+dz,y=gy(x,z);
-        if(man[x*D+z]||y<=WL+1||y>=24||B[idx(x,y,z)]===8){bad=true;break;}   // sem água, montanha ou obra do jogador
-        mn=Math.min(mn,y);mx=Math.max(mx,y);hs.push(y);}
-      if(bad||mx-mn>7)continue;
-      const d=Math.hypot(cx+.5-sp[0],cz+.5-sp[1]);if(d<20)continue;
-      const sc=(mx-mn)*10+Math.abs(d-45)*.2;   // o mais plano e a uns 45 blocos do início
-      if(sc<bs){bs=sc;hs.sort((a,b)=>a-b);best={cx,cz,y0:hs[hs.length>>1]};}}
+    const sp=spawnSpot();let best=null;
+    // tenta primeiro um terreno bem plano e seco; se não houver, aceita um pouco de água (o lago é aterrado) e mais desnível
+    for(const tier of[{diff:8,bad:0},{diff:11,bad:3},{diff:16,bad:8}]){
+      let bs=1e9;
+      for(let cx=Rr+3;cx<W-Rr-3;cx+=6)for(let cz=Rr+3;cz<D-Rr-3;cz+=6){
+        let mn=99,mx=0,bads=0,over=false;const hs=[];
+        for(let dx=-Rr;dx<=Rr&&!over;dx+=5)for(let dz=-Rr;dz<=Rr;dz+=5){
+          if(dx*dx+dz*dz>Rr*Rr)continue;
+          const x=cx+dx,z=cz+dz,y=gy(x,z);
+          if(man[x*D+z]){over=true;break;}
+          if(y<=WL+1||y>=26||B[idx(x,y,z)]===8){if(++bads>tier.bad){over=true;break;}continue;}
+          mn=Math.min(mn,y);mx=Math.max(mx,y);hs.push(y);}
+        if(over||hs.length<20||mx-mn>tier.diff)continue;
+        const d=Math.hypot(cx+.5-sp[0],cz+.5-sp[1]);if(d<20)continue;
+        const sc=(mx-mn)*10+bads*15+Math.abs(d-55)*.2;   // o mais plano e a uns 55 blocos do início
+        if(sc<bs){bs=sc;hs.sort((a,b)=>a-b);best={cx,cz,y0:hs[hs.length>>1]};}}
+      if(best)break;}
     return best;}
   // ---------- 2) nivela o terreno ----------
   function flatten(s){
     const t=B[idx(s.cx,gy(s.cx,s.cz),s.cz)],top=(t===7||t===9)?t:1;
     for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){
       if(dx*dx+dz*dz>R*R)continue;const x=s.cx+dx,z=s.cz+dz;if(!inW(x,z))continue;
-      const g=gy(x,z);if(B[idx(x,g,z)]===8)continue;
-      for(let y=g+1;y<=s.y0;y++)B[idx(x,y,z)]=2;                           // enche buracos
-      for(let y=s.y0+1;y<=Math.min(H-1,s.y0+12);y++)B[idx(x,y,z)]=0;       // corta morros e árvores
+      const g=gy(x,z);let lo=g+1;
+      if(B[idx(x,g,z)]===8){lo=g;while(lo>1&&B[idx(x,lo-1,z)]===8)lo--;}   // lago: aterra do fundo da água até o nível da vila
+      for(let y=lo;y<=s.y0;y++)B[idx(x,y,z)]=2;                           // enche buracos
+      for(let y=s.y0+1;y<=H-1;y++)B[idx(x,y,z)]=0;                         // corta morros e árvores
       B[idx(x,s.y0,z)]=top;if(!B[idx(x,s.y0-1,z)])B[idx(x,s.y0-1,z)]=2;
       hm[x*D+z]=s.y0;}}
+  // ---------- 2b) encosta suave ao redor do platô ----------
+  // sem isso o platô termina num paredão (os nômades só sobem 1 bloco e só descem 2): fica no máximo 1 bloco de desnível a cada 2 colunas
+  function skirt(s){
+    const K=40,xs=s.cx-R-K,zs=s.cz-R-K;
+    for(let x=Math.max(1,xs);x<=Math.min(W-2,s.cx+R+K);x++)for(let z=Math.max(1,zs);z<=Math.min(D-2,s.cz+R+K);z++){
+      const d=Math.hypot(x-s.cx,z-s.cz);if(d<=R||d>R+K)continue;
+      const g=gy(x,z);if(B[idx(x,g,z)]===8)continue;                         // não mexe em lagos
+      const allow=Math.ceil((d-R)/2),t=Math.max(s.y0-allow,Math.min(s.y0+allow,g));
+      if(t===g)continue;
+      if(t>g)for(let y=g+1;y<=t;y++)B[idx(x,y,z)]=2;                          // aterra
+      for(let y=t+1;y<=H-1;y++)B[idx(x,y,z)]=0;                               // corta o que sobra (morro, árvores)
+      B[idx(x,t,z)]=1;if(!B[idx(x,t-1,z)])B[idx(x,t-1,z)]=2;
+      hm[x*D+z]=t;}}
   // ---------- casas ----------
-  function houses(s){return OFFS.map((o,n)=>{const dx=-o[0],dz=-o[1],f=Math.abs(dx)>Math.abs(dz)?[Math.sign(dx),0]:[0,Math.sign(dz)];
-    return{x:s.cx+o[0],z:s.cz+o[1],fx:f[0],fz:f[1],kind:KINDS[n]};});}
+  function houses(s){return OFFS.slice(0,R>=30?OFFS.length:5).map((o,n)=>{const dx=-o[0],dz=-o[1],f=Math.abs(dx)>Math.abs(dz)?[Math.sign(dx),0]:[0,Math.sign(dz)];
+    return{x:s.cx+o[0],z:s.cz+o[1],fx:f[0],fz:f[1],kind:KINDS[n%KINDS.length]};});}
   // coordenadas locais da casa: i = lado, j = profundidade (j=+3 é a parede da porta, virada para a praça)
   const loc=(h,i,j)=>[h.x+h.fx*j-h.fz*i,h.z+h.fz*j+h.fx*i];
-  function buildHouse(h,y0,cx,cz){
+  function buildHouse(h,y0,cx,cz,ctx){
     const k=h.kind;
     for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
       const a=Math.max(Math.abs(i),Math.abs(j)),p=loc(h,i,j);
@@ -67,28 +89,67 @@ const VILLAGE=(function(){
     let p=loc(h,-2,-2);set(p[0],y0+1,p[1],16);                                  // cama no canto do fundo
     p=loc(h,2,-2);set(p[0],y0+1,p[1],15);                                       // lampião
     for(const s of[-2,2]){p=loc(h,s,4);set(p[0],y0+1,p[1],15);}                 // lampiões ao lado da porta
-    // caminho de cascalho da porta até a praça
+    // caminho de cascalho da porta até a praça (não passa por dentro de outras casas); guarda pontos para lampiões
     let x=h.x+h.fx*4,z=h.z+h.fz*4;
-    for(let n=0;n<40&&Math.hypot(x-cx,z-cz)>4;n++){set(x,y0,z,34);set(x-h.fz,y0,z+h.fx,34);
+    for(let n=0;n<90&&Math.hypot(x-cx,z-cz)>5;n++){
+      for(const[px,pz]of[[x,z],[x-h.fz,z+h.fx]])if(!ctx.inBox(px,pz)){set(px,y0,pz,34);ctx.road.add(px+','+pz);}
+      if(n%7===3){const lx=x+h.fz*2,lz=z-h.fx*2;if(inW(lx,lz)&&!ctx.inBox(lx,lz))ctx.lamps.push([lx,lz]);}
       if(Math.abs(cx-x)>Math.abs(cz-z))x+=Math.sign(cx-x);else z+=Math.sign(cz-z);}}
+  // hortas: cerca com abertura de 3 blocos virada para a praça e abóboras que os nômades colhem e replantam
+  function farms(s,ctx,hs){
+    const out=[],y0=s.y0,cx=s.cx,cz=s.cz,cand=[];
+    const bad=(x,z)=>{const d=Math.hypot(x-cx,z-cz);if(d<7.5||d>R-1)return true;
+      if(hs.some(h=>Math.abs(x-h.x)<=5&&Math.abs(z-h.z)<=5))return true;   // casa + beiral + 1 de folga
+      if(ctx.road.has(x+','+z))return true;
+      return ctx.lamps.some(l=>l[0]===x&&l[1]===z);};
+    for(let fx=cx-R+4;fx<=cx+R-4;fx++)for(let fz=cz-R+4;fz<=cz+R-4;fz++){const d=Math.hypot(fx-cx,fz-cz);if(d<9||d>R-3)continue;cand.push([fx,fz,d]);}
+    cand.sort((a,b)=>a[2]-b[2]);
+    const placed=[];
+    for(const[fx,fz]of cand){if(placed.length>=3)break;
+      if(placed.some(p=>Math.abs(p[0]-fx)<10&&Math.abs(p[1]-fz)<8))continue;
+      let ok=true;for(let dx=-4;dx<=4&&ok;dx++)for(let dz=-3;dz<=3;dz++)if(bad(fx+dx,fz+dz)){ok=false;break;}
+      if(!ok)continue;placed.push([fx,fz]);
+      const vx=cx-fx,vz=cz-fz,gz=Math.abs(vz)>=Math.abs(vx),sg=gz?Math.sign(vz):Math.sign(vx),cells=[];
+      for(let dx=-4;dx<=4;dx++)for(let dz=-3;dz<=3;dz++){
+        const edge=Math.abs(dx)===4||Math.abs(dz)===3,x=fx+dx,z=fz+dz;
+        if(edge){const gap=gz?(dz===sg*3&&Math.abs(dx)<=1):(dx===sg*4&&Math.abs(dz)<=1);if(!gap)set(x,y0+1,z,60);}
+        else{set(x,y0,z,2);if((dx+dz)%2===0){set(x,y0+1,z,40);cells.push([x,y0+1,z]);}}}
+      // por onde se entra na horta: ponto fora da abertura e ponto logo dentro (os nômades usam como caminho)
+      const via=gz?[[fx+.5,fz+sg*5+.5],[fx+.5,fz+sg*2+.5]]:[[fx+sg*5+.5,fz+.5],[fx+sg*2+.5,fz+.5]];
+      out.push({cells,via,c:[fx,fz]});}
+    return out;}
   function build(s){
-    flatten(s);
-    for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)if(dx*dx+dz*dz<=17)set(s.cx+dx,s.y0,s.cz+dz,34);   // praça de cascalho
-    set(s.cx,s.y0+1,s.cz,14);                                                  // fogueira no meio
-    for(const[dx,dz]of[[2,2],[-2,2],[2,-2],[-2,-2]])set(s.cx+dx,s.y0+1,s.cz+dz,41);   // fardos de feno para sentar
-    houses(s).forEach(h=>buildHouse(h,s.y0,s.cx,s.cz));}
+    flatten(s);skirt(s);
+    const hs=houses(s),cx=s.cx,cz=s.cz,y0=s.y0;
+    const ctx={road:new Set(),lamps:[],inBox:(x,z)=>hs.some(h=>Math.abs(x-h.x)<=3&&Math.abs(z-h.z)<=3)};
+    for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)if(dx*dx+dz*dz<=30)set(cx+dx,y0,cz+dz,34);   // praça de cascalho (raio ~5,5)
+    set(cx,y0+1,cz,14);                                                         // fogueira no meio
+    for(const[dx,dz]of[[2,2],[-2,2],[2,-2],[-2,-2]])set(cx+dx,y0+1,cz+dz,41);   // fardos de feno para sentar
+    for(const[dx,dz]of[[4,3],[-4,3],[4,-3],[-4,-3]])set(cx+dx,y0+1,cz+dz,15);   // lampiões da praça
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){if(i||j)set(cx+i,y0+1,cz+4+j,37);}   // poço: anel de pedra lapidada...
+    set(cx,y0,cz+4,8);                                                          // ...com água no meio (contida pelo cascalho)
+    hs.forEach(h=>buildHouse(h,y0,cx,cz,ctx));
+    ctx.lamps.forEach(l=>{if(!ctx.road.has(l[0]+','+l[1])&&!ctx.inBox(l[0],l[1])&&B[idx(l[0],y0+1,l[1])]===0)set(l[0],y0+1,l[1],15);});   // lampiões ao longo das estradas
+    return R>=30?farms(s,ctx,hs):[];}
   // a aldeia ainda existe? (fogueira + camas)
   function exists(s){let n=B[idx(s.cx,s.y0+1,s.cz)]===14?1:0;
     houses(s).forEach(h=>{const p=loc(h,-2,-2);if(get(p[0],s.y0+1,p[1])===16)n++;});return n;}
   // ---------- decide o que fazer ----------
-  let site=null,need=true,saved=null;
+  let site=null,need=true,saved=null,farmCells=[];
   if(!noSave){try{saved=JSON.parse(localStorage.getItem(VKEY));}catch(e){saved=null;}}
-  if(saved&&Number.isInteger(saved.cx)&&Number.isInteger(saved.cz)&&Number.isInteger(saved.y0)&&saved.cx>R&&saved.cz>R&&saved.cx<W-R&&saved.cz<D-R&&saved.y0>1&&saved.y0<H-14){
+  if(saved&&Number.isInteger(saved.cx)&&Number.isInteger(saved.cz)&&Number.isInteger(saved.y0)&&saved.cx>17&&saved.cz>17&&saved.cx<W-17&&saved.cz<D-17&&saved.y0>1&&saved.y0<H-14){
+    R=saved.R||17;                                  // aldeias antigas (sem R guardado) tinham raio 17
     site={cx:saved.cx,cz:saved.cz,y0:saved.y0};
-    // mundo salvo: só refaz se a aldeia sumiu há pouco tempo (save que não chegou a gravar); depois disso respeita o que o jogador fez
+    // mundo salvo: só refaz se a vila sumiu há pouco tempo (save que não chegou a gravar); depois disso respeita o que o jogador fez
     need=exists(site)<3&&(Date.now()-(saved.t||0))<600000;
-  }else site=findSite();
+    if(!need&&Array.isArray(saved.farms))farmCells=saved.farms;
+  }else{
+    R=30;site=findSite(30);                         // primeiro tenta a vila grande...
+    if(!site){R=18;site=findSite(18);}              // ...se o terreno for acidentado demais, a versão compacta
+  }
   if(!site)return null;
-  if(need){build(site);if(!noSave){try{localStorage.setItem(VKEY,JSON.stringify({cx:site.cx,cz:site.cz,y0:site.y0,t:Date.now()}));}catch(e){}}}
-  return{cx:site.cx+.5,cz:site.cz+.5,y0:site.y0,doors:houses(site).map(h=>({x:h.x+h.fx*5+.5,z:h.z+h.fz*5+.5}))};
+  if(need){farmCells=build(site);if(!noSave){try{localStorage.setItem(VKEY,JSON.stringify({cx:site.cx,cz:site.cz,y0:site.y0,R:R,t:Date.now(),farms:farmCells}));}catch(e){}}}
+  // só conta as casas que existem de verdade (mundo salvo com a aldeia antiga tem só as 5 primeiras)
+  const alive=houses(site).filter(h=>{const p=loc(h,-2,-2);return get(p[0],site.y0+1,p[1])===16;});
+  return{cx:site.cx+.5,cz:site.cz+.5,y0:site.y0,R,doors:alive.map(h=>({x:h.x+h.fx*5+.5,z:h.z+h.fz*5+.5})),houses:alive.map(h=>({x:h.x+.5,z:h.z+.5,fx:h.fx,fz:h.fz})),farms:farmCells};   // houses: centro e direção da porta de cada casa
 })();
