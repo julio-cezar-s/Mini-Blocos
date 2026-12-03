@@ -4,7 +4,7 @@ const NETQ=new URLSearchParams(location.search);   // ?sala=CODIGO&seed=N: entra
 let SEED=(NETQ.get('sala')&&Number.isInteger(+NETQ.get('seed'))&&+NETQ.get('seed')>0&&+NETQ.get('seed')<1e7)?+NETQ.get('seed'):Math.floor(Math.random()*900)+1;
 const rnd=(x,z,s)=>{let h=(Math.imul(x,374761393)+Math.imul(z,668265263)+Math.imul(s,1274126177))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296;};
 const vn=(x,z,s)=>{const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf),a=rnd(xi,zi,s),b=rnd(xi+1,zi,s),c=rnd(xi,zi+1,s),d=rnd(xi+1,zi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;};
-const WL=8,hm=[],bio=[];
+const WL=10,hm=[],bio=[];   // WL = nível da água (era 8). Mais alto = rios e lagos mais cheios
 for(let x=0;x<W;x++)for(let z=0;z<D;z++){
   const n=vn(x*.04,z*.04,SEED)*.55+vn(x*.09,z*.09,SEED+1)*.3+vn(x*.2,z*.2,SEED+2)*.15;
   let h=7+n*13;const m=vn(x*.03,z*.03,SEED+9);if(m>.6)h+=(m-.6)*45;
@@ -33,15 +33,21 @@ for(const [ot,tries,mn,mx,ym] of [[10,260,3,8,30],[11,120,3,6,16],[12,45,2,5,10]
     const r=Math.floor(rnd(k*13+s,ot,SEED+84)*6);if(r===0)x++;else if(r===1)x--;else if(r===2)z++;else if(r===3)z--;else if(r===4)y++;else y--;}
 }
 const rc=x=>D/2+14*Math.sin(x*.07+1)+4*Math.sin(x*.19);
-for(let x=0;x<W;x++)for(let z=0;z<D;z++){
-  const d=Math.abs(z-rc(x));if(d>=7)continue;
-  const h=hm[x*D+z];
-  const nh=d<3?WL-2:Math.max(WL+1,Math.min(h,WL+1+Math.floor((d-3)*2.2)));
-  for(let y=0;y<H;y++)B[idx(x,y,z)]=0;
-  for(let y=0;y<=nh;y++)B[idx(x,y,z)]=y<nh-3?3:(y<nh?2:(d<4?7:1));
-  if(d<3)for(let y=nh+1;y<=WL;y++)B[idx(x,y,z)]=8;
-  hm[x*D+z]=nh;
-}
+const rcd=x=>.98*Math.cos(x*.07+1)+.76*Math.cos(x*.19);   // inclinação do rio
+const RSL=.85,RMAX=30;   // RSL: subida máxima das margens (menos de 1 bloco por coluna: animais e nômades sobem 1 bloco); RMAX: largura máxima do vale
+for(let x=0;x<W;x++){
+  const c=rc(x),kx=1/Math.sqrt(1+rcd(x)*rcd(x));          // distância perpendicular ao rio
+  for(let z=0;z<D;z++){
+    const dist=Math.abs(z-c)*kx;if(dist>=RMAX)continue;
+    const h=hm[x*D+z];
+    const nh=Math.min(h,WL-3+Math.floor(Math.max(0,dist-1.5)*RSL));   // fundo com 3 blocos de água; margens sobem devagar até o terreno
+    if(nh>=h)continue;                                                 // terreno já é mais baixo que o vale: não mexe (mantém cavernas e minérios)
+    const bt=bio[x*D+z],t0=(nh<=WL+1||bt===1)?7:(bt===2?9:1);
+    for(let y=nh+1;y<H;y++)B[idx(x,y,z)]=0;                            // corta o morro
+    for(let y=Math.max(1,nh-3);y<nh;y++)B[idx(x,y,z)]=(t0===7)?7:2;    // veda o fundo (a água não vaza para cavernas)
+    B[idx(x,nh,z)]=t0;
+    for(let y=nh+1;y<=WL;y++)B[idx(x,y,z)]=8;                          // água
+    hm[x*D+z]=nh;}}
 // árvores e cactos
 for(let x=3;x<W-3;x++)for(let z=3;z<D-3;z++){
   const b=bio[x*D+z],h=hm[x*D+z],tt=B[idx(x,h,z)];
