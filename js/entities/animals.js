@@ -202,6 +202,18 @@ function updDying(dt){
 function respawnAnimals(dt){updDying(dt);animalT+=dt;if(animalT<12)return;animalT=0;if(animals.length>=Math.round(28*AA))return;
   const cnt=KINDS.map(k=>[k,animals.filter(a=>a.k===k).length]).sort((p,q)=>p[1]-q[1]);for(const c of cnt)if(spawnAnimal(c[0],24))break;}   // espécie mais rara primeiro
 function wet(x,z){const xi=Math.floor(x),zi=Math.floor(z);for(let y=H-1;y>=0;y--){const t=get(xi,y,zi);if(t)return t===8;}return false;}
+// animal preso num buraco/vale por mais de ~10 s: leva para o chão seco mais próximo
+function rescueAnimal(a,r,hh){
+  const top=(x,z)=>{let y=H-1;while(y>0&&!get(x,y,z))y--;return y;};
+  for(let rad=4;rad<=40;rad+=4)for(let k=0;k<16;k++){
+    const an=k*Math.PI/8+rad,nx=a.x+Math.sin(an)*rad,nz=a.z+Math.cos(an)*rad,xi=Math.floor(nx),zi=Math.floor(nz);
+    if(xi<3||zi<3||xi>=W-3||zi>=D-3)continue;
+    const y=top(xi,zi),t=get(xi,y,zi);
+    if(t===0||t===8||t===4||t===5||t===13||t===40)continue;       // não vale água, árvore, cacto, abóbora
+    let flat=0;for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]])if(Math.abs(top(xi+dx,zi+dz)-y)<=1)flat++;
+    if(flat<3||hitB(nx,y+1.01,nz,r,hh))continue;
+    a.x=nx;a.z=nz;a.y=y+1.01;a.vy=0;a.bl=0;a.th=Math.random()*6.28;return true;}
+  return false;}
 function updA(a,dt){
   const s=SPEC[a.k],r=s.r/S,hh=a.rider?RIDE_HH:s.hh/S,u=a.g.userData,TAU=Math.PI*2;
   if(a.rot===undefined){a.rot=a.th;a.spd=0;a.ph=Math.random()*6;a.off=Math.random()*10;a.gz=false;a.gzv=0;a.lk=1;a.hy2=0;a.t=0;a.al=0;a.alv=0;}
@@ -233,14 +245,16 @@ function updA(a,dt){
   // aceleração: arranca e para aos poucos; só anda a toda velocidade quando já está de frente para o destino
   const vmax=a.rider?RIDE_V:s.v/S*(a.flee>0?2.4:1),want=a.mv?vmax*Math.max(0,Math.cos(e)):0;
   a.spd+=(want-a.spd)*Math.min(1,dt*(want>a.spd?4:7));
-    let blocked=false,byP=false;
+    let blocked=false,byP=false,byW=false;
   if(a.spd>.01){const v=a.spd*dt,n=Math.max(1,Math.ceil(v/.3)),dx=Math.sin(a.rot)*v/n,dz=Math.cos(a.rot)*v/n;
     for(let i=0;i<n;i++){
       if(hitPlayerAnimal(a,a.x+dx,a.y,a.z,r,hh)){blocked=true;byP=true;break;}
-      if(!hitB(a.x+dx,a.y,a.z,r,hh)&&(s.swim||!wet(a.x+dx,a.z)))a.x+=dx;else{blocked=true;break;}
+      if(!hitB(a.x+dx,a.y,a.z,r,hh)&&(s.swim||!wet(a.x+dx,a.z)))a.x+=dx;else{blocked=true;byW=!hitB(a.x+dx,a.y,a.z,r,hh);break;}
       if(hitPlayerAnimal(a,a.x,a.y,a.z+dz,r,hh)){blocked=true;byP=true;break;}
-      if(!hitB(a.x,a.y,a.z+dz,r,hh)&&(s.swim||!wet(a.x,a.z+dz)))a.z+=dz;else{blocked=true;break;}}}
-  if(blocked){a.bl+=dt;if(!byP&&a.gr&&a.bl<.5)a.vy=10;if(a.bl>(byP?.5:.8)){a.th=a.rot+(Math.random()<.5?-1:1)*(1.2+Math.random()*1.4);a.bl=0;}}else a.bl=0;
+      if(!hitB(a.x,a.y,a.z+dz,r,hh)&&(s.swim||!wet(a.x,a.z+dz)))a.z+=dz;else{blocked=true;byW=!hitB(a.x,a.y,a.z+dz,r,hh);break;}}}
+  if(blocked){a.bl+=dt;if(!byP&&!byW&&a.gr&&a.bl<.5)a.vy=10;if(a.bl>(byP?.5:byW?.25:.8)){a.th=a.rot+(Math.random()<.5?-1:1)*(1.2+Math.random()*1.4);a.bl=0;}
+    if(!byP&&!a.rider&&a.k!=='nomad'){a.trapT=(a.trapT||0)+dt;if(a.trapT>10){a.trapT=0;rescueAnimal(a,r,hh);}}}
+  else{a.bl=0;a.trapT=Math.max(0,(a.trapT||0)-dt*.5);}
    // se o jogador andou para cima do animal, empurra o animal para fora (sem atravessar blocos)
   if(!a.rider){
     const dead=playerDead&&deathActor,px=dead?deathActor.position.x:P.x,pz=dead?deathActor.position.z:P.z,
