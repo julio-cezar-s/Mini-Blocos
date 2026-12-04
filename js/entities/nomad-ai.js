@@ -1,9 +1,10 @@
 /* MiniBlocos · Nômades inteligentes: cada nômade tem um OFÍCIO e uma rotina.
    🪓 lenhador (derruba árvores) · ⛏️ minerador (pedra e minérios) · 🎣 pescador · 🧺 coletor (maçãs e abóboras) · 🔨 artesão (fabrica na bancada e assa peixe na fogueira)
+   🐑 pastor (constrói um CURRAL com cerca e portão perto da aldeia, traz animais amarrados numa corda, solta no curral, alimenta e cuida deles; conserta a cerca se quebrar)
    Rotina: de dia trabalham e levam o que juntaram para o BAÚ DA ALDEIA (na praça, ao lado da bancada); no fim da tarde se reúnem na fogueira;
    à noite dormem em casa. Fogem dos predadores para a fogueira. Desviam de obstáculos (paredes, água, buracos), pulam degraus de 1 bloco e desistem de alvos inalcançáveis.
    Eles dão ao jogador comida pronta (peixe assado, maçã) e o baú pode ser aberto por você (madeira, tábuas, cercas, pedra, minérios...).
-   Carregue DEPOIS de js/entities/nomads.js (e depois do sound.js/leash.js, se usar) e ANTES de js/main.js. No multijogador eles não mexem nos blocos. */
+   Carregue DEPOIS de js/entities/nomads.js (e depois do sound.js/leash.js, se usar) e ANTES de js/main.js. No multijogador eles não mexem nos blocos (o pastor fica sem trabalho). */
 (function(){
 if(typeof VILLAGE==='undefined'||!VILLAGE||!SPEC.nomad)return;
 
@@ -11,11 +12,11 @@ if(typeof VILLAGE==='undefined'||!VILLAGE||!SPEC.nomad)return;
 const WALK=1.8,RUN=3.2;      // multiplicadores da velocidade (1 = o andar lento original)
 const VR=VILLAGE.R?VILLAGE.R+4:21;   // raio protegido da vila (blocos): ninguém corta nem minera aqui
 const SEARCH=VR+32;           // até que distância da praça procuram trabalho
-const CAP={lenhador:8,minerador:6,pescador:3,coletor:4,artesao:0};   // quanto carregam antes de levar ao baú
+const CAP={lenhador:8,minerador:6,pescador:3,coletor:4,artesao:0,pastor:0};   // quanto carregam antes de levar ao baú
 const CRAFTS=['Tábua','Cerca','Pedra lapidada','Fogueira'];            // receitas (nomes de RECIPES) que o artesão sabe fazer
 const QUOTA={tree:2,rock:24};   // por nômade e por dia: evita desmatar a região e esburacar as montanhas
-const JOBS=['lenhador','minerador','pescador','coletor','artesao'];
-const ICON={lenhador:'🪓',minerador:'⛏️',pescador:'🎣',coletor:'🧺',artesao:'🔨'};
+const JOBS=['lenhador','minerador','pescador','coletor','artesao','pastor'];
+const ICON={lenhador:'🪓',minerador:'⛏️',pescador:'🎣',coletor:'🧺',artesao:'🔨',pastor:'🐑'};
 const rnd=Math.random,CX=VILLAGE.cx,CZ=VILLAGE.cz,Y0=VILLAGE.y0,TAU2=Math.PI*2;
 const online=()=>noSave||(typeof netOn!=='undefined'&&netOn);
 const hour=()=>typeof dayT==='number'?(dayT*24)%24:12;
@@ -52,7 +53,7 @@ const dVil=(x,z)=>Math.hypot(x-CX,z-CZ);
 const topY=(x,z)=>{let y=H-1;while(y>0&&!B[idx(x,y,z)])y--;return y;};
 function nearMan(x,y,z,r){for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)for(let dy=-1;dy<=3;dy++)if(MANID[get(x+dx,y+dy,z+dz)])return true;return false;}
 function nextToWater(x,y,z){for(const[dx,dy,dz]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])if(get(x+dx,y+dy,z+dz)===8)return true;return false;}
-const floorOK=(x,y,z)=>{const t=get(x,y-1,z);return t>0&&t!==8&&solid(x,y-1,z);};
+const floorOK=(x,y,z)=>{const t=get(x,y-1,z);return t>0&&t!==8&&t!==60&&(t<62||t>67)&&solid(x,y-1,z);};   // cerca e portão não são chão (ninguém anda em cima deles)
 const standOK=(x,y,z)=>get(x,y,z)===0&&get(x,y+1,z)===0&&get(x,y+2,z)===0&&floorOK(x,y,z);
 function commit(cells){const cols=new Set();cells.forEach(c=>cols.add(c[0]+','+c[2]));
   cols.forEach(k=>{const[x,z]=k.split(',').map(Number);hm[x*D+z]=topY(x,z);});
@@ -66,7 +67,7 @@ function canStep(px,y,pz,r,hh,allowHome){
   let yy=y;if(hitB(px,yy,pz,r,hh)){if(hitB(px,yy+1.05,pz,r,hh))return false;yy+=1.05;}   // degrau de 1 bloco: o base pula
   for(let d=0;d<=2;d++)if(solid(Math.floor(px),Math.floor(yy-.15-d),Math.floor(pz)))return true;   // chão a no máximo 2 blocos abaixo
   return false;}
-// o caminho numa direção está livre até 'dist' blocos? (amostras de 0,8 em 0,8: o corpo tem ~0,85 de largura, então não passa nada entre elas)
+// o caminho numa direção está livre até 'dist' blocos? (amostras de 0,8 em 0,8: o corpo tem ~0,67 de largura e os blocos têm 1, então nenhum bloco passa despercebido entre elas)
 // ox,oz: ponto de partida (por padrão, a posição do nômade)
 const okIn=a=>{const st=a.ai&&a.ai.st;return st==='home'||st==='exit'||inHouse(a.x,a.z)||!!farmAt(a.x,a.z)||!!(a.ai&&a.ai.tg&&a.ai.tg.farm);};   // pode andar dentro de casa/horta?
 function clearDir(a,ang,dist,ox,oz){const r=SPEC.nomad.r/S,hh=SPEC.nomad.hh/S,sx=Math.sin(ang),cz=Math.cos(ang),ok=okIn(a),
@@ -150,7 +151,7 @@ function findPath(a,gx,gz,ok){
   let end=goal;if(end<0)return null;
   const path=[];for(let i=end;i>=0;i=Pr[i])path.push({x:minx+(i%bw)+.5,z:minz+Math.floor(i/bw)+.5,y:Yv[i]});
   path.reverse();return path;}
-function segClear(p,q,ok){const dx=q.x-p.x,dz=q.z-p.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.5)),r=SPEC.nomad.r/S+.3,hh=SPEC.nomad.hh/S,y=Math.min(p.y,q.y)+.01;   // r maior: o atalho precisa passar com folga
+function segClear(p,q,ok){const dx=q.x-p.x,dz=q.z-p.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.5)),r=SPEC.nomad.r/S+.1,hh=SPEC.nomad.hh/S,y=Math.min(p.y,q.y)+.01;   // folga pequena: o atalho tem que caber também em aberturas de 1 bloco
   for(let k=1;k<n;k++)if(!canStep(p.x+dx*k/n,y,p.z+dz*k/n,r,hh,ok))return false;return true;}
 function smooth(path,ok){const out=[];let i=0;while(i<path.length-1){let j=Math.min(path.length-1,i+12);while(j>i+1&&!segClear(path[i],path[j],ok))j--;out.push(path[j]);i=j;}return out;}
 // anda até (gx,gz) seguindo uma rota planejada; devolve 'arrived' | 'moving' | 'stuck'
@@ -172,7 +173,7 @@ function follow(a,path,tol){const ai=a.ai;if(ai.pi===undefined)ai.pi=0;
 const claims=new Map(),bad=new Map();
 const isBad=k=>(bad.get(k)||0)>tnow();
 const markBad=(k,s)=>bad.set(k,tnow()+(s||90));
-function release(a){const t=a.ai&&a.ai.tg;if(t&&claims.get(t.key)===a)claims.delete(t.key);if(a.ai)a.ai.tg=null;}
+function release(a){const t=a.ai&&a.ai.tg;if(t&&claims.get(t.key)===a)claims.delete(t.key);if(a.ai)a.ai.tg=null;if(a.ai&&a.ai.r)ranchAbort(a);}   // ranchAbort: larga o animal que estava puxando e fecha o portão
 const free=(k,a)=>(!claims.has(k)||claims.get(k)===a)&&!isBad(k);
 const fruitCd=new Map();
 
@@ -206,6 +207,7 @@ let lastFarm=0;
 function tickFarm(){const n=tnow();if(n-lastFarm<2)return;lastFarm=n;if(!regrow.length||online())return;
   for(let i=regrow.length-1;i>=0;i--){const g=regrow[i];if(g.t>n)continue;
     if(animals.some(b=>Math.abs(b.x-g.x-.5)<1.2&&Math.abs(b.z-g.z-.5)<1.2&&Math.abs(b.y-g.y)<3))continue;   // tem alguém em cima: espera
+    const fz=farmAt(g.x+.5,g.z+.5);if(fz&&animals.some(b=>b.k==='nomad'&&farmAt(b.x,b.z)===fz))continue;   // tem nômade dentro da horta: não replanta (as abóboras fechariam a saída dele)
     regrow.splice(i,1);if(get(g.x,g.y,g.z)===0&&solid(g.x,g.y-1,g.z)){B[idx(g.x,g.y,g.z)]=40;commit([[g.x,g.y,g.z]]);}}}
 function findTree(a,fruit){let best=null,bd=1e9;
   for(const c of treeCols()){const key=(fruit?'a':'t')+c.x+','+c.z;if(!free(key,a))continue;if(fruit&&(fruitCd.get(key)||0)>tnow())continue;
@@ -245,7 +247,7 @@ function finish(a,tg){
   else if(tg.kind==='rock'){if(B[idx(tg.bx,tg.by,tg.bz)]===tg.id){B[idx(tg.bx,tg.by,tg.bz)]=0;commit([[tg.bx,tg.by,tg.bz]]);gain(a,tg.id,1);sfx(a,matOf(tg.id),'break');}}
   else if(tg.kind==='fish'){if(rnd()<.62){gain(a,'f',1);}}
   else if(tg.kind==='fruit'){gain(a,'ap',1+(rnd()<.4?1:0));fruitCd.set(tg.key,tnow()+240);}
-  else if(tg.kind==='pumpkin'){if(B[idx(tg.bx,tg.by,tg.bz)]===40){B[idx(tg.bx,tg.by,tg.bz)]=0;commit([[tg.bx,tg.by,tg.bz]]);gain(a,40,1);if(tg.farm)regrow.push({x:tg.bx,y:tg.by,z:tg.bz,t:tnow()+150+rnd()*60});}}
+  else if(tg.kind==='pumpkin'){ai.farmT=0;if(B[idx(tg.bx,tg.by,tg.bz)]===40){B[idx(tg.bx,tg.by,tg.bz)]=0;commit([[tg.bx,tg.by,tg.bz]]);gain(a,40,1);if(tg.farm)regrow.push({x:tg.bx,y:tg.by,z:tg.bz,t:tnow()+150+rnd()*60});}}
 }
 const valid=tg=>tg.kind==='tree'?B[idx(tg.bx,tg.by,tg.bz)]===4:tg.kind==='rock'?B[idx(tg.bx,tg.by,tg.bz)]===tg.id:tg.kind==='pumpkin'?B[idx(tg.bx,tg.by,tg.bz)]===40:true;
 function tick(a,tg){   // som e pancadas durante o trabalho
@@ -277,6 +279,7 @@ function addTool(a){const arm=a.g.userData.legs[3];if(!arm)return;const g=new TH
     case'minerador':g.add(bx(.05,.45,.05,w,0,-.8,.04));g.add(bx(.05,.08,.42,m,0,-1.02,.04));break;
     case'pescador':g.add(bx(.03,.03,.85,w,0,-.6,.45));break;
     case'coletor':g.add(bx(.24,.14,.24,'#b88a4a',0,-.66,.14));g.add(bx(.2,.04,.2,'#c0392b',0,-.6,.14));break;
+    case'pastor':g.add(bx(.05,1.1,.05,w,0,-.6,.05));g.add(bx(.14,.05,.05,w,.05,-.05,.05));g.add(bx(.05,.12,.05,w,.1,-.1,.05));break;   // cajado com gancho
     default:g.add(bx(.05,.4,.05,w,0,-.78,.04));g.add(bx(.2,.1,.12,m,0,-.98,.04));}
   arm.add(g);a.ai.arm=arm;}
 function pose(a,dt){const ai=a.ai;if(!ai)return;
@@ -285,7 +288,9 @@ function pose(a,dt){const ai=a.ai;if(!ai)return;
   if(ai.st==='work'){const j=ai.job;
     if(j==='pescador')ai.arm.rotation.x=-1.0+Math.sin(t*1.5)*.06;
     else if(j==='coletor')ai.arm.rotation.x=-.7+Math.sin(t*5)*.35;
-    else ai.arm.rotation.x=-.5-(.5+.5*Math.sin(t*9))*1.2;}}
+    else ai.arm.rotation.x=-.5-(.5+.5*Math.sin(t*9))*1.2;}
+  else if(ai.st==='ranch'&&ai.r&&ai.r.act)ai.arm.rotation.x=-.6+Math.sin(t*5)*.35;
+  updRope(a);}
 
 function danger(a){for(const b of animals){const s=SPEC[b.k];if(!s||!s.pred)continue;if(Math.abs(b.y-a.y)<8&&Math.hypot(b.x-a.x,b.z-a.z)<13)return true;}return false;}
 function setIdle(a){const ai=a.ai;release(a);ai.st='idle';ai.cool=1+rnd()*2;ai.pi=undefined;ai.pd=1e9;ai.sk=0;ai.wt=0;ai.vi=0;ai.pp=null;ai.lg=null;}
@@ -293,10 +298,242 @@ function setIdle(a){const ai=a.ai;release(a);ai.st='idle';ai.cool=1+rnd()*2;ai.p
 function spotOK(x,z){const xi=Math.floor(x),zi=Math.floor(z);if(!inb(xi,zi)||wet(x,z))return false;const y=topY(xi,zi)+1;return standOK(xi,y,zi)&&standOK(Math.floor(x+.5),y,zi)&&standOK(Math.floor(x-.5),y,zi)&&standOK(xi,y,Math.floor(z+.5))&&standOK(xi,y,Math.floor(z-.5));}
 function wander(a,R0,R1){let p=null;for(let i=0;i<10;i++){const ang=rnd()*TAU2,r=R0+rnd()*(R1-R0);p={x:CX+Math.sin(ang)*r,z:CZ+Math.cos(ang)*r};if(spotOK(p.x,p.z))return p;}return{x:CX+(rnd()-.5)*4,z:CZ+3+rnd()*2};}
 
+// ============================================================================================
+// 🐑 PASTOR: constrói o curral (cerca + portão + cocho), traz animais amarrados numa corda e cuida deles
+// Curral de 9x7 blocos (cerca incluída; interior 7x5) com o portão virado para a aldeia. O local é escolhido uma vez (perto da praça,
+// em terreno plano e livre, longe das casas) e guardado no navegador. Se a cerca for quebrada, o pastor conserta.
+// ============================================================================================
+const PW=9,PD=7,RCAP=5,RKINDS=['pig','cow','sheep','goat','chicken'];   // até 5 animais por curral
+const PK='miniblocos_curral_'+SEED;
+const RANCH={pen:null,init:false,nextSite:0,nextFetch:0,fails:0,bad:[]};
+const gY=(x,z)=>{let y=H-1;while(y>0){const t=B[idx(x,y,z)];if(t&&t!==60&&(t<62||t>67))break;y--;}return y;};   // chão (ignora cerca e portão)
+const redraw=(x,y,z)=>{try{buildAt(x,y,z);}catch(e){try{rebuildCells([[x,y,z]]);}catch(_){}}};
+function putBlock(x,y,z,id){B[idx(x,y,z)]=id;redraw(x,y,z);}
+const inPen=(p,x,z,m)=>{m=m||0;return x>=p.x0+1-m&&x<p.x0+PW-1+m&&z>=p.z0+1-m&&z<p.z0+PD-1+m;};   // dentro do interior do curral
+const penAnimals=p=>animals.filter(b=>b.pen===p&&b.k!=='nomad');
+const gateBusy=(p,self)=>animals.some(b=>b!==self&&Math.hypot(b.x-p.G.x,b.z-p.G.z)<1.2&&Math.abs(b.y-p.gy)<2.5);
+
+function makePen(x0,z0,side){   // side -1: portão no lado de z menor; 1: no lado de z maior
+  const gx=x0+4,gz=side<0?z0:z0+PD-1,din=-side,ring=[],c=(x,z)=>({x:x+.5,z:z+.5});
+  for(let x=x0;x<x0+PW;x++)for(let z=z0;z<z0+PD;z++){
+    if(x>x0&&x<x0+PW-1&&z>z0&&z<z0+PD-1)continue;   // interior
+    if(x===gx&&z===gz)continue;                      // portão
+    ring.push({x,z,y:gY(x,z)+1});}
+  const fz=gz+din*5;
+  return{x0,z0,side,din,gx,gz,gy:gY(gx,gz)+1,ring,fx:gx,fz,fy:gY(gx,fz)+1,open:false,built:false,nextFeed:0,skip:new Set(),
+    O2:c(gx,gz-din*4),O1:c(gx,gz-din*2),G:c(gx,gz),I1:c(gx,gz+din),I2:c(gx,gz+din*3),FS:c(gx,gz+din*4),CT:c(x0+4,z0+3)};}
+function savePen(p){if(noSave)return;try{localStorage.setItem(PK,JSON.stringify({x0:p.x0,z0:p.z0,side:p.side}));}catch(e){}}
+function clearPen(){if(noSave)return;try{localStorage.removeItem(PK);}catch(e){}}
+function loadPen(){if(noSave)return null;
+  try{const s=JSON.parse(localStorage.getItem(PK)||'null');
+    if(s&&Number.isInteger(s.x0)&&Number.isInteger(s.z0)&&(s.side===1||s.side===-1)&&inb(s.x0-3,s.z0-6)&&inb(s.x0+PW+3,s.z0+PD+6))return makePen(s.x0,s.z0,s.side);}catch(e){}
+  return null;}
+// célula do terreno livre e quase plana (g0 = altura de referência)
+function pitOK(x,z,g0){
+  if(wet(x+.5,z+.5)||inHouse(x+.5,z+.5)||farmAt(x+.5,z+.5))return false;
+  const g=gY(x,z),t=B[idx(x,g,z)];
+  if(Math.abs(g-g0)>1||!t||t===8||t===4||t===5||t===13||t===40||!solid(x,g,z))return false;
+  for(let y=g+1;y<=g+3;y++)if(B[idx(x,y,z)])return false;
+  return !nearMan(x,g+1,z,1);}
+function siteOK(x0,z0){   // devolve o lado do portão (-1/1) ou 0 se o local não serve
+  if(!inb(x0-3,z0-6)||!inb(x0+PW+3,z0+PD+6))return 0;
+  for(const b of RANCH.bad)if(Math.abs(b.x0-x0)<PW&&Math.abs(b.z0-z0)<PD)return 0;
+  const cx=x0+PW/2,cz=z0+PD/2;
+  if(Math.hypot(cx-CX,cz-CZ)<9)return 0;   // longe da praça
+  for(const h of HOMES){if(Math.abs(h.c.x-cx)<PW/2+6&&Math.abs(h.c.z-cz)<PD/2+6)return 0;   // longe das casas e dos caminhos até a porta delas
+    for(const p of h.path)if(Math.abs(p.x-cx)<PW/2+3&&Math.abs(p.z-cz)<PD/2+3)return 0;}
+  const g0=gY(x0+4,z0+3);
+  for(let x=x0-1;x<=x0+PW;x++)for(let z=z0-1;z<=z0+PD;z++)if(!pitOK(x,z,g0))return 0;
+  const side=CZ<cz?-1:1,gx=x0+4,gz=side<0?z0:z0+PD-1,gg=gY(gx,gz);
+  for(let k=2;k<=4;k++){const z=gz+side*k;if(!pitOK(gx,z,g0)||gY(gx,z)!==gg)return 0;}   // saída livre e plana na frente do portão
+  return side;}
+function findSite(){   // do mais perto da praça para o mais longe
+  for(let rr=10;rr<=VR+18;rr+=2)for(let k=0;k<28;k++){
+    const ang=(k+rr*.31)*TAU2/28,cx=Math.floor(CX+Math.sin(ang)*rr),cz=Math.floor(CZ+Math.cos(ang)*rr),x0=cx-4,z0=cz-3,s=siteOK(x0,z0);
+    if(s)return makePen(x0,z0,s);}
+  return null;}
+// o que ainda falta construir/consertar: cerca, portão e cocho (uma abóbora no chão)
+function penTodo(p){const L=[];
+  for(const c of p.ring){if(B[idx(c.x,c.y,c.z)]===60||p.skip.has(c.x+','+c.z))continue;L.push({x:c.x,y:c.y,z:c.z,id:60});}
+  const gb=B[idx(p.gx,p.gy,p.gz)];if((gb<62||gb>67)&&!p.skip.has('g'))L.push({x:p.gx,y:p.gy,z:p.gz,id:62});
+  if(B[idx(p.fx,p.fy,p.fz)]!==40&&!p.skip.has('f'))L.push({x:p.fx,y:p.fy,z:p.fz,id:40});
+  return L;}
+// abre/fecha o portão (a folha aberta fica para o lado de fora e não tem colisão)
+function gateOpen(p,open){const i=idx(p.gx,p.gy,p.gz),t=B[i];if(t<62||t>67)return;
+  let to=62;if(open){to=(B[idx(p.gx,p.gy,p.gz-p.din)]===0)?(p.din>0?65:64):(p.din>0?64:65);}
+  if(t===to){p.open=open;return;}
+  B[i]=to;p.open=open;redraw(p.gx,p.gy,p.gz);}
+
+// ---- efeitos: emojis que sobem e somem (🌾 comida, ❤️ carinho) ----
+const emoTex={},fxList=[];let fxLast=0;
+function emoT(ch){if(!emoTex[ch]){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.font='44px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ch,32,36);emoTex[ch]=new THREE.CanvasTexture(c);}return emoTex[ch];}
+function popEmoji(x,y,z,ch){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:emoT(ch),transparent:true,depthTest:false}));sp.scale.set(.5,.5,1);sp.position.set(x,y,z);sp.renderOrder=10;scene.add(sp);fxList.push({sp,t:0});}
+function fxTick(){const n=performance.now(),dt=Math.min(.1,fxLast?(n-fxLast)/1000:.016);fxLast=n;
+  for(let i=fxList.length-1;i>=0;i--){const f=fxList[i];f.t+=dt;f.sp.position.y+=.7*dt;f.sp.material.opacity=Math.max(0,1-f.t/1.6);if(f.t>1.6){scene.remove(f.sp);f.sp.material.dispose();fxList.splice(i,1);}}}
+// vigia: se o portão ficou aberto sem ninguém cuidando, fecha
+function ranchTick(){const p=RANCH.pen;if(!p||!p.open)return;
+  if(animals.some(n=>n.k==='nomad'&&n.ai&&n.ai.r)){p.oi=0;return;}
+  if(!p.oi)p.oi=tnow();if(tnow()-p.oi>6&&!gateBusy(p)){gateOpen(p,false);p.oi=0;}}
+
+// ---- corda: o animal segue o pastor pelo mesmo caminho que ele fez ----
+const RGEO=new THREE.BoxGeometry(.05,.05,1),RMAT=new THREE.MeshBasicMaterial({color:0x9b7b45});
+function attachAnimal(a,an){const rope=new THREE.Mesh(RGEO,RMAT);rope.frustumCulled=false;scene.add(rope);
+  an.rn={n:a,i:0,rope};const r=a.ai.r;r.an=an;r.trail=[{x:a.x,z:a.z}];r.wait=0;}
+function freeAnimal(an,p){if(an.rn&&an.rn.rope)scene.remove(an.rn.rope);an.rn=null;an.flee=0;an.tt=.5;
+  if(p){an.pen=p;an.nudgeT=tnow()+4;}}
+function updRope(a){const r=a.ai&&a.ai.r,an=r&&r.an;if(!an||!an.rn||!an.rn.rope)return;
+  const m=an.rn.rope,sx=a.x,sy=a.y+1.0/S,sz=a.z,ex=an.x,ey=an.y+SPEC[an.k].hh/S*.7,ez=an.z,len=Math.hypot(ex-sx,ey-sy,ez-sz);
+  m.position.set((sx+ex)/2,(sy+ey)/2,(sz+ez)/2);m.scale.set(1,1,Math.max(.01,len));m.lookAt(ex,ey,ez);}
+// animal amarrado: segue as "migalhas" (trilha) deixadas pelo pastor e para perto dele
+function leadFollow(a,dt){const rn=a.rn,n=rn.n,r=n&&n.ai&&n.ai.r;
+  if(!r||r.an!==a||!animals.includes(n)){freeAnimal(a,null);return;}
+  a.trapT=0;a.al=0;a.gz=false;a.tt=Math.max(a.tt||0,1);
+  const tr=r.trail;
+  while(rn.i<tr.length&&Math.hypot(tr[rn.i].x-a.x,tr[rn.i].z-a.z)<1.1)rn.i++;
+  const dn=Math.hypot(n.x-a.x,n.z-a.z);let tx=n.x,tz=n.z;if(rn.i<tr.length){tx=tr[rn.i].x;tz=tr[rn.i].z;}
+  a.flee=dn>5?.25:0;   // ficou para trás: trota para alcançar
+  if(dn>2.5){a.th=Math.atan2(tx-a.x,tz-a.z);a.mv=true;}else a.mv=false;}
+// animal dentro do curral: fica lá, corre para o cocho na hora da comida e abre caminho quando o portão está aberto
+function penKeep(a,dt){const p=a.pen;a.trapT=0;
+  if(RANCH.pen!==p||!inPen(p,a.x,a.z,2)){a.pen=null;return;}   // escapou (cerca quebrada): volta a ser selvagem
+  const now=tnow();
+  if(a.nudgeT>now){a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);a.mv=true;a.gz=false;a.tt=Math.max(a.tt||0,.6);return;}
+  if(a.feedT>now&&!(a.flee>0)){const dx=p.fx+.5-a.x,dz=p.fz+.5-a.z,d=Math.hypot(dx,dz);a.tt=Math.max(a.tt||0,.6);
+    if(d>1.7){a.th=Math.atan2(dx,dz);a.mv=true;a.gz=false;}else{a.mv=false;a.gz=true;a.th=Math.atan2(dx,dz);}return;}
+  if(p.open&&inPen(p,a.x,a.z,0)&&Math.hypot(a.x-p.G.x,a.z-p.G.z)<3.4){a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);a.mv=true;a.gz=false;a.tt=Math.max(a.tt||0,.6);}}
+function animalRanch(a,dt){if(a.rn)leadFollow(a,dt);else if(a.pen)penKeep(a,dt);}
+
+// ---- escolha de tarefas ----
+function findAnimal(a,p,inside){let best=null,bd=1e9;const cnt={};inside.forEach(b=>{cnt[b.k]=(cnt[b.k]||0)+1;});
+  for(const an of animals){if(!RKINDS.includes(an.k)||an.pen||an.rn||an.leash||an.rider||an.flee>0||(an.badT||0)>tnow())continue;
+    if(dVil(an.x,an.z)>SEARCH-6||inPen(p,an.x,an.z,1)||Math.abs(an.y-a.y)>6||wet(an.x,an.z))continue;
+    const d=Math.hypot(an.x-a.x,an.z-a.z)*(1+.6*(cnt[an.k]||0));   // prefere espécies que ainda não estão no curral
+    if(d<bd){bd=d;best=an;}}
+  return best;}
+const okAnimal=(an,a)=>!!an&&animals.includes(an)&&!an.pen&&!an.leash&&!an.rider&&(!an.rn||an.rn.n===a)&&!(an.flee>.3&&!an.rn);
+function startRanch(a,r){const ai=a.ai;r.t=0;r.wait=0;ai.st='ranch';ai.r=r;ai.pp=null;ai.lg=null;ai.sk=0;ai.pd=1e9;ai.pi=undefined;}
+function pastorPick(a){
+  const now=tnow();if(hour()>16.3)return false;
+  if(!RANCH.init){RANCH.init=true;const p0=loadPen();if(p0){RANCH.pen=p0;const t=B[idx(p0.gx,p0.gy,p0.gz)];if(t>=64&&t<=67)gateOpen(p0,false);}}
+  let p=RANCH.pen;
+  if(!p){if(now<RANCH.nextSite)return false;RANCH.nextSite=now+60;p=findSite();if(!p)return false;RANCH.pen=p;savePen(p);}
+  if(penTodo(p).length){startRanch(a,{ph:'bgo'});return true;}   // construir ou consertar a cerca
+  p.built=true;
+  const inside=penAnimals(p);
+  if(inside.length&&now>=p.nextFeed){startRanch(a,{ph:'f0'});return true;}   // hora de alimentar e cuidar
+  if(inside.length<RCAP&&now>=RANCH.nextFetch){
+    const an=findAnimal(a,p,inside);if(an){startRanch(a,{ph:'fgo',an,kind:'lead'});return true;}
+    RANCH.nextFetch=now+40;}
+  return false;}
+// cancelou no meio (noite, perigo, pancada...): larga o animal, tira o pastor de dentro do curral e fecha o portão
+function ranchAbort(a){const ai=a.ai,r=ai&&ai.r;if(!r)return;ai.r=null;const p=RANCH.pen;
+  if(r.an&&r.an.rn)freeAnimal(r.an,p&&inPen(p,r.an.x,r.an.z,0)?p:null);
+  if(p){
+    if(inPen(p,a.x,a.z,.3)){a.x=p.O1.x;a.z=p.O1.z;a.y=p.gy+.01;a.vy=0;}   // estava dentro do curral: leva para fora do portão
+    if(p.open&&!gateBusy(p,a))gateOpen(p,false);}}
+function ranchFail(a){const ai=a.ai;ranchAbort(a);setIdle(a);ai.cool=3+rnd()*3;}
+function spotIn(p){for(let i=0;i<8;i++){const x=p.x0+1+Math.floor(rnd()*(PW-2)),z=p.z0+1+Math.floor(rnd()*(PD-2));if(x===p.fx&&z===p.fz)continue;
+    if(standOK(x,gY(x,z)+1,z))return{x:x+.5,z:z+.5};}return null;}
+function nearestPenAnimal(a,p){let best=null,bd=1e9;for(const b of penAnimals(p)){const d=Math.hypot(b.x-a.x,b.z-a.z);if(d<bd){bd=d;best=b;}}return best;}
+function feedAnimals(a,p){const st=store();
+  if(chestOK()){if((st[40]||0)>0)st[40]--;else if(FOOD.apples>0)FOOD.apples--;else if((st[41]||0)>0)st[41]--;}   // gasta uma abóbora, maçã ou feno do baú (se houver); sem estoque, é só capim
+  penAnimals(p).forEach((b,i)=>{b.feedT=tnow()+9;if(i<4)popEmoji(b.x,b.y+SPEC[b.k].hh/S+.45,b.z,'🌾');});
+  sfx(a,'leaf','dig',.8);}
+// ao conduzir: se o animal ficou longe, espera ele chegar perto
+function leadPause(a,r,an,dt){const d=Math.hypot(an.x-a.x,an.z-a.z);
+  if(d>6.5){a.mv=false;a.gz=false;a.th=Math.atan2(an.x-a.x,an.z-a.z);r.wait+=dt;if(r.wait>35)ranchFail(a);return true;}
+  r.wait=0;return false;}
+
+function ranchStep(a,dt){
+  const ai=a.ai,r=ai.r,p=RANCH.pen;
+  if(!r||!p){ai.r=null;setIdle(a);return;}
+  r.t+=dt;r.act=false;
+  if(r.t>170){ranchFail(a);return;}
+  const LS=1.15;   // passo calmo quando está conduzindo um animal
+  switch(r.ph){
+  // ----- construir / consertar -----
+  case'bgo':{const s=travel(a,p.O2.x,p.O2.z,1.2,WALK);
+    if(s==='arrived'){r.ph='bput';r.tm=0;r.todo=penTodo(p);}
+    else if(s==='stuck'){if(!p.built&&++RANCH.fails>=3){RANCH.bad.push({x0:p.x0,z0:p.z0});RANCH.pen=null;RANCH.fails=0;RANCH.nextSite=0;clearPen();}ranchFail(a);}
+    break;}
+  case'bput':{a.mv=false;a.gz=false;a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);r.act=true;r.tm+=dt;
+    if(r.tm>=.3){r.tm=0;const c=r.todo.shift();
+      if(!c){p.built=true;RANCH.fails=0;p.nextFeed=Math.max(p.nextFeed,tnow()+20);ai.r=null;setIdle(a);break;}
+      const cur=B[idx(c.x,c.y,c.z)];
+      if(cur===0&&solid(c.x,c.y-1,c.z)){putBlock(c.x,c.y,c.z,c.id);sfx(a,'wood','place');}
+      else if(cur!==c.id&&!(c.id===62&&cur>=62&&cur<=67))p.skip.add(c.id===62?'g':c.id===40?'f':c.x+','+c.z);}
+    break;}
+  // ----- buscar um animal e amarrar -----
+  case'fgo':{const an=r.an;if(!okAnimal(an,a)){ranchFail(a);break;}
+    const s=travel(a,an.x,an.z,2.4,WALK);
+    if(s==='arrived'||Math.hypot(an.x-a.x,an.z-a.z)<2.6){r.ph='tie';r.tm=0;a.mv=false;}
+    else if(s==='stuck'){an.badT=tnow()+150;ranchFail(a);}
+    break;}
+  case'tie':{const an=r.an;if(!okAnimal(an,a)){ranchFail(a);break;}
+    a.mv=false;a.gz=false;a.th=Math.atan2(an.x-a.x,an.z-a.z);r.act=true;r.tm+=dt;
+    if(Math.hypot(an.x-a.x,an.z-a.z)>4){r.ph='fgo';break;}
+    if(r.tm>=1.3){attachAnimal(a,an);sfx(a,'leaf','dig',.7);r.ph='l0';r.t=0;}
+    break;}
+  // ----- levar até o curral -----
+  case'l0':case'l1':case'l2':case'l3':case'l4':{
+    const an=r.an;if(!okAnimal(an,a)||!an.rn){ranchFail(a);break;}
+    if(leadPause(a,r,an,dt))break;
+    const tl=r.trail,lp=tl[tl.length-1];if(Math.hypot(a.x-lp.x,a.z-lp.z)>1)tl.push({x:a.x,z:a.z});   // deixa a trilha para o animal seguir
+    let s,nx;
+    if(r.ph==='l0'){s=travel(a,p.O2.x,p.O2.z,1.0,LS);nx='l1';}
+    else if(r.ph==='l1'){s=walk(a,p.O1.x,p.O1.z,.5,LS,true);nx='lopen';}
+    else if(r.ph==='l2'){s=walk(a,p.G.x,p.G.z,.5,LS,true);nx='l3';}
+    else if(r.ph==='l3'){s=walk(a,p.I1.x,p.I1.z,.5,LS,true);nx='l4';}
+    else{s=walk(a,p.I2.x,p.I2.z,.6,LS,true);nx='lwait';}
+    if(s==='arrived'){r.ph=nx;r.tm=0;}else if(s==='stuck')ranchFail(a);
+    break;}
+  case'lopen':{const an=r.an;if(!okAnimal(an,a)||!an.rn){ranchFail(a);break;}
+    a.mv=false;a.th=Math.atan2(p.G.x-a.x,p.G.z-a.z);r.act=true;
+    if(leadPause(a,r,an,dt))break;
+    r.tm+=dt;if(r.tm>=.7){gateOpen(p,true);sfx(a,'wood','place');r.ph='l2';}
+    break;}
+  case'lwait':{const an=r.an;if(!okAnimal(an,a)||!an.rn){ranchFail(a);break;}
+    a.mv=false;a.gz=false;a.th=Math.atan2(an.x-a.x,an.z-a.z);
+    if(inPen(p,an.x,an.z,0)){freeAnimal(an,p);r.an=null;r.ph='x1';p.nextFeed=Math.max(p.nextFeed,tnow()+25);break;}   // chegou: solta o animal no curral
+    r.wait+=dt;if(r.wait>25)ranchFail(a);
+    break;}
+  // ----- alimentar e cuidar -----
+  case'f0':{const s=travel(a,p.O2.x,p.O2.z,1.0,WALK);if(s==='arrived')r.ph='f1';else if(s==='stuck')ranchFail(a);break;}
+  case'f1':{const s=walk(a,p.O1.x,p.O1.z,.5,WALK,true);if(s==='arrived'){r.ph='fopen';r.tm=0;}else if(s==='stuck')ranchFail(a);break;}
+  case'fopen':{a.mv=false;a.th=Math.atan2(p.G.x-a.x,p.G.z-a.z);r.act=true;r.tm+=dt;if(r.tm>=.7){gateOpen(p,true);sfx(a,'wood','place');r.ph='f2';}break;}
+  case'f2':{const s=walk(a,p.G.x,p.G.z,.5,WALK,true);if(s==='arrived')r.ph='f3';else if(s==='stuck')ranchFail(a);break;}
+  case'f3':{const s=walk(a,p.I1.x,p.I1.z,.5,WALK,true);if(s==='arrived')r.ph='f4';else if(s==='stuck')ranchFail(a);break;}
+  case'f4':{const s=walk(a,p.FS.x,p.FS.z,.6,WALK,true);if(s==='arrived'){r.ph='feed';r.tm=0;feedAnimals(a,p);}else if(s==='stuck')ranchFail(a);break;}
+  case'feed':{a.mv=false;a.gz=false;a.th=Math.atan2(p.fx+.5-a.x,p.fz+.5-a.z);r.act=true;r.tm+=dt;
+    if(r.tm>=5.5){p.nextFeed=tnow()+110+rnd()*70;r.stops=2;r.tp=null;r.ph='tend';}
+    break;}
+  case'tend':{   // dá uma volta no curral olhando os bichos
+    if(!r.tp){if(r.stops<=0){r.ph='x1';break;}r.tp=spotIn(p);r.pause=0;r.fa=null;if(!r.tp){r.ph='x1';break;}}
+    if(r.pause>0){r.pause-=dt;a.mv=false;a.gz=false;if(r.fa&&animals.includes(r.fa))a.th=Math.atan2(r.fa.x-a.x,r.fa.z-a.z);if(r.pause<=0){r.tp=null;r.stops--;}break;}
+    const s=walk(a,r.tp.x,r.tp.z,.8,WALK,false);
+    if(s==='arrived'){r.pause=1.8;const an=nearestPenAnimal(a,p);r.fa=an;if(an)popEmoji(an.x,an.y+SPEC[an.k].hh/S+.5,an.z,'❤️');}
+    else if(s==='stuck'){r.tp=null;r.stops--;}
+    break;}
+  // ----- sair e fechar o portão -----
+  case'x1':{const s=walk(a,p.I1.x,p.I1.z,.5,WALK,true);if(s==='arrived')r.ph='x2';else if(s==='stuck')ranchFail(a);break;}
+  case'x2':{const s=walk(a,p.G.x,p.G.z,.5,WALK,true);if(s==='arrived')r.ph='x3';else if(s==='stuck')ranchFail(a);break;}
+  case'x3':{const s=walk(a,p.O1.x,p.O1.z,.5,WALK,true);if(s==='arrived'){r.ph='xclose';r.tm=0;}else if(s==='stuck')ranchFail(a);break;}
+  case'xclose':{a.mv=false;a.th=Math.atan2(p.G.x-a.x,p.G.z-a.z);r.act=true;r.tm+=dt;
+    if(r.tm>=.6&&(!gateBusy(p,a)||r.tm>10)){gateOpen(p,false);sfx(a,'wood','place');if(r.kind==='lead')RANCH.nextFetch=tnow()+18;ai.r=null;setIdle(a);}
+    break;}
+  default:ranchFail(a);}
+}
+
+// ---------- IA principal ----------
 function think(a,dt){
   if(a.flee>.02){if(a.ai){a.ai.st='idle';release(a);}return 1;}   // levou pancada: foge como antes
-  tickFarm();
+  tickFarm();fxTick();ranchTick();
   const ai=a.ai||newAI(a);ai.dt=dt;ai.t+=dt;ai.sp=WALK;
+  // preso dentro da horta (abóboras replantadas fecharam o caminho até a abertura)? 40 s sem colher nada: reaparece do lado de fora
+  const fm=farmAt(a.x,a.z);
+  if(fm){ai.farmT=(ai.farmT||0)+dt;
+    if(ai.farmT>40){ai.farmT=0;release(a);ai.st='idle';ai.cool=1.5;ai.pp=null;ai.lg=null;ai.pi=undefined;a.x=fm.via[0][0];a.z=fm.via[0][1];a.y=Y0+1.01;a.vy=0;}}
+  else ai.farmT=0;
   const ph=phase(),live=typeof playing!=='undefined'&&playing&&hp>0,pd=Math.hypot(P.x-a.x,P.z-a.z);
 
   // presente para o jogador
@@ -342,6 +579,7 @@ function think(a,dt){
       else if(ai.job==='minerador'&&canEdit&&ai.q<QUOTA.rock)tg=findRock(a);
       else if(ai.job==='pescador')tg=findShore(a);
       else if(ai.job==='coletor')tg=(canEdit&&findPumpkin(a))||findTree(a,true);
+      else if(ai.job==='pastor'){if(canEdit&&pastorPick(a))break;}
       else if(ai.job==='artesao'){
         if(FOOD.fish>0){ai.tg={kind:'cook',key:'cook',x:CX,z:CZ,stand:{x:CX,z:CZ+1.6,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}   // peixe primeiro (vira presente)
         const rc=chestOK()?pickCraft():null;
@@ -369,6 +607,7 @@ function think(a,dt){
       if(r==='arrived'){a.mv=false;a.th=Math.atan2(CHEST.x+.5-a.x,CHEST.z+.5-a.z);ai.wt+=dt;if(ai.wt>1.3){deposit(a);setIdle(a);}}
       else if(r==='stuck'){setIdle(a);}
       break;}
+    case'ranch':ranchStep(a,dt);break;
     default:setIdle(a);}
   return ai.sp;
 }
@@ -380,7 +619,10 @@ function pickCraft(){const st=store();
 // ---------- liga na atualização dos animais ----------
 const _updA=updA;
 updA=function(a,dt){
-  if(a.k!=='nomad'||a.rider){_updA(a,dt);return;}
+  if(a.k!=='nomad'){   // animal puxado pela corda do pastor ou dentro do curral
+    if(a.rn||a.pen){try{animalRanch(a,dt);}catch(e){warn(e);}}
+    _updA(a,dt);return;}
+  if(a.rider){_updA(a,dt);return;}
   let mult=1;
   try{mult=think(a,dt)||1;}catch(e){warn(e);if(a.ai){try{release(a);}catch(_){}a.ai.st='idle';}mult=1;}
   a.tt=Math.max(a.tt||0,.5);            // impede o passeio aleatório dos animais: quem decide é a IA
@@ -389,5 +631,11 @@ updA=function(a,dt){
   try{_updA(a,dt);}finally{s.v=o;}
   try{pose(a,dt);}catch(e){warn(e);}
 };
-window.NOMAD_AI={FOOD,CHEST,BENCH,claims};
+window.NOMAD_AI={FOOD,CHEST,BENCH,claims,RANCH};
+
+// garante 6 moradores (um para cada ofício, inclusive o pastor): se a aldeia nasceu com menos, chega mais um nômade
+(function(){let n=0;animals.forEach(b=>{if(b.k==='nomad')n++;});
+  if(n>0&&n<6){const g=mk('nomad');scene.add(g);
+    animals.push({k:'nomad',g,x:CX-2.5,y:Y0+1.01,z:CZ,vy:0,th:Math.random()*6.28,tt:Math.random()*3,mv:false,gr:false,bl:0,
+      nm:['Rashid','Layla','Jamal','Soraya','Idris'][Math.floor(Math.random()*5)],talkT:0,giftT:0});}})();
 })();
