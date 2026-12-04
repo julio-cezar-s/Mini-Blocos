@@ -3,7 +3,8 @@
    Reaproveita o sistema de animais (animals.js). Carregue DEPOIS de js/entities/predators.js. */
 (function(){
 if(typeof VILLAGE==='undefined'||!VILLAGE)return;   // sem aldeia neste mundo: nada a fazer
-SPEC.nomad={b:[.5,.7,.26,'#d8c090'],l:[.16,.8,'#5a4630'],h:[.3,'#c68a5a'],x:[],v:1,r:.25,hh:1.75};
+// Largura: o corpo mede ~0,85 bloco (modelo) e a colisão ~0,67 bloco (r=.2 m, com S=.6): cabem numa passagem de 1 bloco
+SPEC.nomad={b:[.36,.7,.26,'#d8c090'],l:[.14,.8,'#5a4630'],h:[.3,'#c68a5a'],x:[],v:1,r:.2,hh:1.75};
 AHP.nomad=999;DROP.nomad=0;                  // vida enorme: não dá para matar
 const
    NAMES=['Amir','Zahra','Tariq','Leila','Omar','Samira','Karim','Nadia','Yusuf','Farida'];
@@ -78,23 +79,23 @@ const ROBES=[['#d8c090','#b08a50','#f0e8d0'],['#3a5a8a','#2a4468','#d8d0c0'],['#
 const SKINS=['#c68a5a','#a8693e','#8a5232','#d8a070'];
 const MAXN=Math.max(5,VILLAGE.doors.length);   // quantos nômades vivem na aldeia
 
-// ---------- modelo: homem/mulher de túnica comprida, turbante e mochila ----------
+// ---------- modelo: homem/mulher de túnica comprida, turbante e mochila (corpo estreito: ~0,85 bloco de largura) ----------
 function mkNomad(){
   const rv=Math.random,s=SPEC.nomad,g=new THREE.Group(),bg=new THREE.Group(),hg=new THREE.Group(),tg=new THREE.Group();
   const pal=ROBES[Math.floor(rv()*ROBES.length)],skin=SKINS[Math.floor(rv()*SKINS.length)],L=s.l[1],bh=s.b[1];
   g.userData.legs=[];g.add(bg);
-  bg.add(bx(.5,bh,.26,pal[0],0,L+bh/2,0));                  // tronco
-  bg.add(bx(.54,.46,.3,pal[0],0,L-.12,0));                  // túnica comprida cobrindo o alto das pernas
-  bg.add(bx(.56,.08,.32,pal[1],0,L+.34,0));                 // faixa na cintura
-  bg.add(bx(.58,.14,.32,pal[1],0,L+bh-.07,0));              // xale nos ombros
-  bg.add(bx(.34,.42,.16,'#7a5a32',0,L+.4,-.21));            // mochila
-  bg.add(bx(.4,.14,.14,'#a8402a',0,L+.72,-.21));            // rolo de dormir
+  bg.add(bx(.36,bh,.26,pal[0],0,L+bh/2,0));                 // tronco
+  bg.add(bx(.4,.46,.3,pal[0],0,L-.12,0));                   // túnica comprida cobrindo o alto das pernas
+  bg.add(bx(.4,.08,.32,pal[1],0,L+.34,0));                  // faixa na cintura
+  bg.add(bx(.42,.14,.32,pal[1],0,L+bh-.07,0));              // xale nos ombros
+  bg.add(bx(.28,.42,.16,'#7a5a32',0,L+.4,-.21));            // mochila
+  bg.add(bx(.3,.14,.14,'#a8402a',0,L+.72,-.21));            // rolo de dormir
   for(const sx of[-1,1]){
-    const lg=new THREE.Group();lg.position.set(sx*.12,L,0);
-    lg.add(bx(.16,L,.16,'#5a4630',0,-L/2,0));lg.add(bx(.17,.07,.22,'#3a2a1c',0,-L+.035,.03));
+    const lg=new THREE.Group();lg.position.set(sx*.09,L,0);
+    lg.add(bx(.13,L,.14,'#5a4630',0,-L/2,0));lg.add(bx(.14,.07,.2,'#3a2a1c',0,-L+.035,.03));
     lg.userData.ph=sx>0?0:Math.PI;g.add(lg);g.userData.legs.push(lg);
-    const ar=new THREE.Group();ar.position.set(sx*.32,L+bh-.08,0);   // braços balançam ao contrário das pernas
-    ar.add(bx(.14,.52,.14,pal[0],0,-.26,0));ar.add(bx(.11,.1,.11,skin,0,-.57,0));
+    const ar=new THREE.Group();ar.position.set(sx*.2,L+bh-.08,0);   // braços balançam ao contrário das pernas
+    ar.add(bx(.11,.52,.12,pal[0],0,-.26,0));ar.add(bx(.09,.1,.09,skin,0,-.57,0));
     ar.userData.ph=sx>0?Math.PI:0;g.add(ar);g.userData.legs.push(ar);}
   hg.position.set(0,L+bh,0);
   hg.add(bx(.3,.3,.3,skin,0,.17,0));hg.add(bx(.05,.07,.05,skin,0,.14,.17));
@@ -103,7 +104,7 @@ function mkNomad(){
   for(const sx of[-1,1])hg.add(bx(.06,.04,.02,'#1a1a1a',sx*.075,.2,.152));
   bg.add(hg);bg.add(tg);
   const sh=new THREE.Mesh(new THREE.CircleGeometry(1,14),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-  sh.rotation.x=-Math.PI/2;sh.scale.set(.4,.3,1);sh.position.y=.02;g.add(sh);
+  sh.rotation.x=-Math.PI/2;sh.scale.set(.32,.3,1);sh.position.y=.02;g.add(sh);
   Object.assign(g.userData,{bg,hg,sh,tg,wings:[],hy:L+bh,bz:0});
   g.scale.setScalar((1/S)*(.96+rv()*.08));return g;}
 
