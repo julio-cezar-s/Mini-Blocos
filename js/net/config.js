@@ -1,6 +1,6 @@
 /* MiniBlocos · Configuração do multijogador (Supabase Realtime)
    Projeto Supabase: Mini-Blocos
-   A chave "anon public" é pública por natureza (fica no navegador de todo mundo); pode ficar no GitHub.
-   NUNCA coloque aqui a chave "service_role" (secreta).
+   A chave publishable é pública por natureza (fica no navegador); pode ficar no GitHub.
+   NUNCA coloque aqui uma chave secret ou service_role.
    Veja PUBLICAR-E-JOGAR-ONLINE.md */
-const NETCFG={url:'https://utcogiwrbszmwxlslahk.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0Y29naXdyYnN6bXd4bHNsYWhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NDgwOTUsImV4cCI6MjExMTEyNDA5NX0.MDv5C2IyJlVkMwGLyy4xz6BIz_KFBdwOfKjBMgzN2YM'};
+const NETCFG={url:'https://utcogiwrbszmwxlslahk.supabase.co',key:'sb_publishable_ZxWM-WXzQn2wCX9v8lmEPA_P6fLeleQ'};
