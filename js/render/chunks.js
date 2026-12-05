@@ -56,7 +56,31 @@ function buildChunk(cx,cz){fireChunk(cx,cz);
   o.w=wp.length?new THREE.Mesh(geo(wp,wc,wu,wf),matW):null;if(o.w)scene.add(o.w);
   o.t=tp.length?new THREE.Mesh(geo(tp,tc,tu,tf),matT):null;if(o.t)scene.add(o.t);fireCand=null;
 }
-function build(){for(let cx=0;cx<W/CS;cx++)for(let cz=0;cz<D/CS;cz++)buildChunk(cx,cz);}
+function build(onProgress,onDone){
+  // Monta primeiro os chunks próximos ao ponto inicial e distribui o trabalho entre frames.
+  const sp=spawnSpot(),queue=[];
+  for(let cx=0;cx<W/CS;cx++)for(let cz=0;cz<D/CS;cz++)
+    queue.push({cx,cz,d:Math.hypot(cx*CS+CS/2-sp[0],cz*CS+CS/2-sp[1])});
+  queue.sort((a,b)=>a.d-b.d);
+  let i=0;
+  function step(){
+    const start=performance.now();
+    do{
+      const q=queue[i++];
+      // Objetos de fogo e lampiões também são inicializados por região,
+      // evitando uma varredura síncrona de todo o mundo antes da montagem.
+      for(let y=0;y<H;y++)for(let z=q.cz*CS;z<(q.cz+1)*CS;z++)for(let x=q.cx*CS;x<(q.cx+1)*CS;x++){
+        const t=B[idx(x,y,z)];
+        if(t===14)addFire(x,y,z);else if(t===15)addLamp(x,y,z);
+      }
+      buildChunk(q.cx,q.cz);
+      if(onProgress)onProgress(i,queue.length);
+    }while(i<queue.length&&performance.now()-start<8);
+    if(i<queue.length)requestAnimationFrame(step);
+    else if(onDone)onDone();
+  }
+  requestAnimationFrame(step);
+}
 function buildAt(x,y,z){const cx=x>>4,cz=z>>4,lx=x&15,lz=z&15;buildChunk(cx,cz);
   if(lx===0&&cx>0)buildChunk(cx-1,cz);if(lx===15&&cx<W/CS-1)buildChunk(cx+1,cz);
   if(lz===0&&cz>0)buildChunk(cx,cz-1);if(lz===15&&cz<D/CS-1)buildChunk(cx,cz+1);}
