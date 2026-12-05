@@ -87,7 +87,7 @@ async function netServe(to){const enc=netEncodeWorld();
   await netSleep(250);netSend({t:'snap',to,k:-1,meta});
   for(let k=0;k<enc.length;k++){await netSleep(170);netSend({t:'snap',to,k,d:enc[k]});}}
 // quem entra
-function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<0||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
+function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
   clearTimeout(netWait);clearTimeout(netHello);
   if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}   // mundo diferente: recarrega já com a seed da sala
   netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT};netStatus('Baixando o mundo… 0/'+m.n);
