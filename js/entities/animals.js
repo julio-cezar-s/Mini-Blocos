@@ -181,6 +181,20 @@ for(let n=0,tries=0;n<Math.round(36*AA)&&tries<Math.round(70*AA);tries++)if(spaw
 // os animais renascem aos poucos (longe do jogador) quando sobram menos de 20: um a cada 12 s, sempre da espécie mais rara
 // ---- morte: o animal tomba de lado, estrebucha, encolhe e some numa nuvenzinha ----
 const dying=[],puffs=[],puffG=new THREE.BoxGeometry(.22,.22,.22),puffM=new THREE.MeshBasicMaterial({color:0xeeeeee});
+// Descarta apenas recursos pertencentes ao modelo deste animal. Os puffs de morte
+// (puffG/puffM) são compartilhados e ficam fora de a.g, portanto não são descartados aqui.
+function disposeAnimalModel(g){
+  if(!g)return;
+  const geometries=new Set(),materials=new Set();
+  g.traverse(o=>{
+    if(o.geometry)geometries.add(o.geometry);
+    const ms=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    for(const m of ms)materials.add(m);
+  });
+  for(const geo of geometries)geo.dispose();
+  for(const mat of materials)mat.dispose();
+}
+function removeAnimalModel(a){if(!a||!a.g)return;scene.remove(a.g);disposeAnimalModel(a.g);a.g=null;}
 function killAnimal(a){const i=animals.indexOf(a);if(i>=0)animals.splice(i,1);
   a.dt=0;a.dir=Math.random()<.5?-1:1;a.pf=false;a.g.userData.sh.visible=false;a.g.userData.s0=a.g.scale.x;dying.push(a);}
 function updDying(dt){
@@ -196,7 +210,7 @@ function updDying(dt){
     if(t>1.5){if(!a.pf){a.pf=true;for(let n=0;n<8;n++){const m=new THREE.Mesh(puffG,puffM);m.position.set(a.x,a.y+.35,a.z);scene.add(m);
         puffs.push({m,l:.5,vx:(Math.random()-.5)*3,vy:.8+Math.random()*1.6,vz:(Math.random()-.5)*3});}}
       a.g.scale.setScalar(u.s0*Math.max(0,1-(t-1.5)/.4));}
-    if(t>1.9){scene.remove(a.g);dying.splice(i,1);}}
+    if(t>1.9){removeAnimalModel(a);dying.splice(i,1);}}
   for(let i=puffs.length-1;i>=0;i--){const q=puffs[i];q.l-=dt;if(q.l<=0){scene.remove(q.m);puffs.splice(i,1);continue;}
     q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=q.vz*dt;q.m.scale.setScalar(q.l/.5);}}
 function respawnAnimals(dt){updDying(dt);animalT+=dt;if(animalT<12)return;animalT=0;if(animals.length>=Math.round(28*AA))return;
@@ -218,7 +232,7 @@ function updA(a,dt){
   const s=SPEC[a.k],r=s.r/S,hh=a.rider?RIDE_HH:s.hh/S,u=a.g.userData,TAU=Math.PI*2;
   if(a.rot===undefined){a.rot=a.th;a.spd=0;a.ph=Math.random()*6;a.off=Math.random()*10;a.gz=false;a.gzv=0;a.lk=1;a.hy2=0;a.t=0;a.al=0;a.alv=0;}
   if(hitB(a.x,a.y,a.z,r,hh)){   // preso dentro de bloco
-    if(!unstick(a,r,hh)){a.stk=(a.stk||0)+dt;if(a.stk>2){scene.remove(a.g);const i=animals.indexOf(a);if(i>=0)animals.splice(i,1);}return;}}   // sem saída: some e renasce em outro lugar
+    if(!unstick(a,r,hh)){a.stk=(a.stk||0)+dt;if(a.stk>2){removeAnimalModel(a);const i=animals.indexOf(a);if(i>=0)animals.splice(i,1);}return;}}   // sem saída: some e renasce em outro lugar
   else a.stk=0;
   a.t+=dt;
   if(a.flee>0){a.flee-=dt;a.gz=false;}
