@@ -113,7 +113,7 @@ function netValidMeta(m){
   if(m.chests!==undefined){
     if(!m.chests||typeof m.chests!=='object'||Array.isArray(m.chests))return false;
     const keys=Object.keys(m.chests);if(keys.length>2000)return false;
-    for(const k of keys){const c=m.chests[k];if(!/^\\d+,\\d+,\\d+$/.test(k)||!c||typeof c!=='object'||Array.isArray(c))return false;
+    for(const k of keys){const c=m.chests[k];if(!/^\d+,\d+,\d+$/.test(k)||!c||typeof c!=='object'||Array.isArray(c))return false;
       const items=Object.keys(c);if(items.length>64)return false;
       for(const q of items)if(!Number.isFinite(+c[q])||+c[q]<0||+c[q]>99999)return false;}
   }
