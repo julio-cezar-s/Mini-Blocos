@@ -43,7 +43,20 @@ function mkFishModel(kd){const g=new THREE.Group(),c1=kd.c1,c2=kd.c2,sh=kd.sh;g.
 function pickFishKind(){let tot=0;for(const k of FKINDS)tot+=k.w;let r=Math.random()*tot;for(const k of FKINDS){r-=k.w;if(r<=0)return k;}return FKINDS[0];}
 function spawnFishAt(x,y,z,kd){const sz=kd.sz[0]+Math.random()*(kd.sz[1]-kd.sz[0]),g=mkFishModel(kd);g.scale.setScalar(sz/FBL[kd.sh]);g.position.set(x,y,z);scene.add(g);
   const f={g,x,y,z,kd,sz,rot:Math.random()*6.283,th:0,tt:0,dy:0,flee:0,lure:false,arrived:false,off:Math.random()*10,t:0};f.th=f.rot;fishes.push(f);return f;}
-function killFish(f){const i=fishes.indexOf(f);if(i>=0)fishes.splice(i,1);scene.remove(f.g);}
+// Cada peixe é construído com geometrias e materiais próprios em mkFishModel.
+// Reúne recursos com Set para evitar descarte duplicado em grupos hierárquicos.
+function disposeFishModel(g){
+  if(!g)return;
+  const geometries=new Set(),materials=new Set();
+  g.traverse(o=>{
+    if(o.geometry)geometries.add(o.geometry);
+    const ms=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    for(const m of ms)materials.add(m);
+  });
+  for(const geo of geometries)geo.dispose();
+  for(const mat of materials)mat.dispose();
+}
+function killFish(f){const i=fishes.indexOf(f);if(i>=0)fishes.splice(i,1);if(f&&f.g){scene.remove(f.g);disposeFishModel(f.g);f.g=null;}}
 function spawnSchool(){if(!fishCand.length)return;
   for(let tr=0;tr<30;tr++){const c=fishCand[Math.floor(Math.random()*fishCand.length)];if(get(c[0],c[1],c[2])!==8||get(c[0],c[1]-1,c[2])!==8)continue;
     const kd=pickFishKind(),sc=FSCH[kd.sh],k=sc[0]+Math.floor(Math.random()*(sc[1]+1));
