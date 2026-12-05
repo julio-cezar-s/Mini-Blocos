@@ -43,7 +43,13 @@ window.__ldr=(function(){
   function busy(){bar.classList.add('busy');}
   function fail(msg,canSkip){clearInterval(tm);bar.classList.remove('busy');el.classList.add('err');st.textContent=msg;act.style.display='flex';document.getElementById('ldrskip').style.display=canSkip?'':'none';}
   var REQ=['W','B','rnd','hm','spawnSpot','S','waterTex','matT','scene','camera','P','updateWater'];
-  function finish(){   // confere se o jogo realmente iniciou antes de liberar
+  function finish(){   // espera a montagem progressiva do mundo antes de liberar
+    if(window.__worldBuildDone!==true){
+      if(!window.__worldBuildWait)window.__worldBuildWait=0;
+      if(++window.__worldBuildWait>1800){fail('A montagem do mundo demorou demais. Recarregue a página.',false);return;}
+      requestAnimationFrame(finish);return;
+    }
+    // confere se o jogo realmente iniciou antes de liberar
     var miss=[];REQ.forEach(function(n){try{if((0,eval)('typeof '+n)==='undefined')miss.push(n);}catch(e){miss.push(n);}});
     if(!window.THREE||String(THREE.REVISION)!=='128'||miss.length){fail('Não foi possível iniciar o jogo'+(window.THREE?'':' (three.js não carregou)')+(miss.length?' — faltando: '+miss.join(', '):'')+'. Verifique a internet e recarregue.',false);return;}
     set(.97,'Quase pronto…');
