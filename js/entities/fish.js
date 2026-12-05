@@ -15,7 +15,8 @@ const FKINDS=[
  {n:'Arraia',c1:'#6a7a8a',c2:'#c8d0d8',sh:'ray',y:3,w:1,sz:[.5,.75],v:.6}];
 const FBL={std:.34,deep:.3,puffer:.24,eel:.9,ray:.55};   // comprimento do modelo base de cada forma
 const FSCH={std:[3,3],deep:[2,2],puffer:[1,2],eel:[1,2],ray:[1,1]};   // tamanho do cardume: mínimo e variação
-let fishInit=false,fishCand=[],FISH_N=0,fishRespT=0;
+const FISH_CAND_LIMIT=1200;   // amostra limitada para evitar milhões de posições na memória
+let fishInit=false,fishCand=[],fishCandTotal=0,FISH_N=0,fishRespT=0;
 function mkFishModel(kd){const g=new THREE.Group(),c1=kd.c1,c2=kd.c2,sh=kd.sh;g.rotation.order='YXZ';
   const eye=(dx,dy,dz,sz)=>{for(const s of[-1,1])g.add(bx(.02,sz,sz,'#111',s*dx,dy,dz));};
   if(sh==='std'||sh==='deep'){const d=sh==='deep',bh=d?.22:.16;
@@ -64,8 +65,13 @@ function spawnSchool(){if(!fishCand.length)return;
       if(get(Math.floor(x),Math.floor(y),Math.floor(z))===8)spawnFishAt(x,y,z,kd);}
     return;}}
 function initFish(){fishInit=true;   // cria os peixes depois que o mundo (ou o save) já está carregado
-  for(let x=0;x<W;x++)for(let z=0;z<D;z++)for(let y=1;y<H;y++)if(B[idx(x,y,z)]===8&&B[idx(x,y-1,z)]===8)fishCand.push([x,y,z]);
-  FISH_N=fishCand.length<30?0:Math.min(26,Math.floor(fishCand.length/40));
+  // Amostragem de reservatório: mantém posições distribuídas pelo mapa sem guardar todos os blocos de água.
+  for(let x=0;x<W;x++)for(let z=0;z<D;z++)for(let y=1;y<H;y++)if(B[idx(x,y,z)]===8&&B[idx(x,y-1,z)]===8){
+    fishCandTotal++;
+    if(fishCand.length<FISH_CAND_LIMIT)fishCand.push([x,y,z]);
+    else{const j=Math.floor(Math.random()*fishCandTotal);if(j<FISH_CAND_LIMIT)fishCand[j]=[x,y,z];}
+  }
+  FISH_N=fishCandTotal<30?0:Math.min(26,Math.floor(fishCandTotal/40));
   for(let i=0;i<8&&fishes.length<FISH_N;i++)spawnSchool();}
 // peixe mais próximo (de uma isca) dentro de maxD blocos
 function nearestFish(x,y,z,maxD){let best=null,bd=maxD;for(const f of fishes){const d=Math.hypot(f.x-x,f.y-y,f.z-z);if(d<bd){bd=d;best=f;}}return best;}
