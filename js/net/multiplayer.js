@@ -106,7 +106,7 @@ function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Nu
   if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}   // mundo diferente: recarrega já com a seed da sala
   netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f};netStatus('Baixando o mundo… 0/'+m.n);
   setTimeout(()=>{if(netSnap&&!netReady)netStatus('A transferência do mundo demorou demais. Saia da sala e tente novamente.');},120000);}
-function netOnSnap(m){if(!netSnap||!Number.isInteger(m.k))return;
+function netOnSnap(m){if(!netSnap||m.f!==netSnap.host||!Number.isInteger(m.k))return;
   if(m.k===-1){if(!m.meta||typeof m.meta!=='object'||Array.isArray(m.meta))return;netSnap.meta=m.meta;netSend({t:'ack',to:netSnap.host,k:-1});}
   else if(m.k>=0&&m.k<netSnap.n&&typeof m.d==='string'&&m.d.length>0&&m.d.length<=NET_MAX_PART_CHARS){if(!netSnap.parts[m.k]){netSnap.parts[m.k]=m.d;netSnap.got++;}netSend({t:'ack',to:netSnap.host,k:m.k});}else return;
   netStatus('Baixando o mundo… '+netSnap.got+'/'+netSnap.n);
