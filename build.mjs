@@ -23,8 +23,12 @@ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?
 const onDisk=[...walk('js'),...walk('css')].filter(f=>/\.(js|css)$/.test(f));
 const listed=new Set([...CSS,...JS]);
 const dup=[...listed].length!==CSS.length+JS.length;if(dup)fail('Há um arquivo repetido nas listas do index.html.');
-const missing=onDisk.filter(f=>!listed.has(f));
-if(missing.length)fail('Estes arquivos existem mas NÃO estão nas listas do index.html (o jogo não os carregaria):\n   - '+missing.join('\n   - ')+'\n   Adicione o caminho de cada um na lista certa (a ordem importa).');
+// Workers são carregados em tempo de execução, não entram no bundle principal.
+const workerRefs=new Set();
+for(const f of JS){const src=read(f);for(const m of src.matchAll(/new\\s+Worker\\s*\\(\\s*(['"])([^'"]+)\\1/g))workerRefs.add(m[2]);}
+for(const f of workerRefs)if(!fs.existsSync(f))fail('Web Worker referenciado, mas não encontrado: '+f);
+const missing=onDisk.filter(f=>!listed.has(f)&&!workerRefs.has(f));
+if(missing.length)fail('Estes arquivos existem mas NÃO estão nas listas do index.html nem são Web Workers referenciados:\\n   - '+missing.join('\\n   - ')+'\\n   Confira se devem ser registrados na lista correta.');
 
 // 3) junta CSS e JS
 const css=CSS.map(f=>'/* ===== '+f+' ===== */\n'+read(f)).join('\n');
@@ -44,6 +48,7 @@ const cssName='game.'+hash(css)+'.css',jsName='game.'+hash(js)+'.js';
 fs.writeFileSync('dist/'+cssName,css);fs.writeFileSync('dist/'+jsName,js);
 const localThree=fs.existsSync('lib/three.min.js');
 if(fs.existsSync('lib'))fs.cpSync('lib','dist/lib',{recursive:true});
+for(const f of workerRefs){const dest=path.join('dist',f);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(f,dest);}
 const THREE_CDN='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 const threeSrc=localThree?'lib/three.min.js':THREE_CDN;
 const threeSize=localThree?fs.statSync('lib/three.min.js').size:610000;   // tamanho aproximado do CDN (só para a barra)
