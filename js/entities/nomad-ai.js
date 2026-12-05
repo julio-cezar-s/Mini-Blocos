@@ -1,6 +1,8 @@
 /* MiniBlocos · Nômades inteligentes: cada nômade tem um OFÍCIO e uma rotina.
    🪓 lenhador (derruba árvores) · ⛏️ minerador (pedra e minérios) · 🎣 pescador · 🧺 coletor (maçãs e abóboras) · 🔨 artesão (fabrica na bancada e assa peixe na fogueira)
    🐑 pastor (constrói um CURRAL com cerca e portão perto da aldeia, traz animais amarrados numa corda, solta no curral, alimenta e cuida deles; conserta a cerca se quebrar)
+   🏗️ construtor (constrói casas novas e galpões perto da praça, bloco por bloco, gastando tábuas do baú; as casas novas viram moradias e a aldeia cresce)
+   O artesão também fabrica FERRAMENTAS (pá, machado, picareta, espada...) com o material do baú e entrega ao jogador que não as tiver.
    Rotina: de dia trabalham e levam o que juntaram para o BAÚ DA ALDEIA (na praça, ao lado da bancada); no fim da tarde se reúnem na fogueira;
    à noite dormem em casa. Fogem dos predadores para a fogueira. Desviam de obstáculos (paredes, água, buracos), pulam degraus de 1 bloco e desistem de alvos inalcançáveis.
    Eles dão ao jogador comida pronta (peixe assado, maçã) e o baú pode ser aberto por você (madeira, tábuas, cercas, pedra, minérios...).
@@ -9,19 +11,31 @@
 if(typeof VILLAGE==='undefined'||!VILLAGE||!SPEC.nomad)return;
 
 // ---------- ajustes ----------
-const WALK=1.8,RUN=3.2;      // multiplicadores da velocidade (1 = o andar lento original)
+const WALK=2.1,RUN=3.4;      // multiplicadores da velocidade (1 = o andar lento original)
 const VR=VILLAGE.R?VILLAGE.R+4:21;   // raio protegido da vila (blocos): ninguém corta nem minera aqui
-const SEARCH=VR+32;           // até que distância da praça procuram trabalho
-const CAP={lenhador:8,minerador:6,pescador:3,coletor:4,artesao:0,pastor:0};   // quanto carregam antes de levar ao baú
+const searchR=()=>VR+RULES.dist;           // até que distância da praça procuram trabalho
+const CAP={lenhador:20,minerador:16,pescador:6,coletor:8,artesao:0,pastor:0,construtor:0};   // quanto carregam antes de levar ao baú
 const CRAFTS=['Tábua','Cerca','Pedra lapidada','Fogueira'];            // receitas (nomes de RECIPES) que o artesão sabe fazer
-const QUOTA={tree:2,rock:24};   // por nômade e por dia: evita desmatar a região e esburacar as montanhas
-const JOBS=['lenhador','minerador','pescador','coletor','artesao','pastor'];
-const ICON={lenhador:'🪓',minerador:'⛏️',pescador:'🎣',coletor:'🧺',artesao:'🔨',pastor:'🐑'};
+const QUOTA={get tree(){return RULES.treeq;},get rock(){return RULES.rockq;}};   // por nômade e por dia (ajustável no 📖 Livro de Regras): evita desmatar a região e esburacar as montanhas
+const JOBS=['lenhador','minerador','pescador','coletor','artesao','pastor','construtor'];
+const ICON={lenhador:'🪓',minerador:'⛏️',pescador:'🎣',coletor:'🧺',artesao:'🔨',pastor:'🐑',construtor:'🏗️'};
 const rnd=Math.random,CX=VILLAGE.cx,CZ=VILLAGE.cz,Y0=VILLAGE.y0,TAU2=Math.PI*2;
 const online=()=>noSave||(typeof netOn!=='undefined'&&netOn);
 const hour=()=>typeof dayT==='number'?(dayT*24)%24:12;
 const tnow=()=>performance.now()/1000;
-const phase=()=>{const h=hour();return(h>=6.2&&h<17.5)?'work':(h>=17.5&&h<21)?'social':'sleep';};
+// ---------- 📖 regras do Livro (valores padrão; o que você confirma no livro fica salvo no navegador) ----------
+const RULE_KEY='miniblocos_regras_nomades';
+const RULES_DEF={tree:1,rock:1,fish:1,pump:1,fruit:1,craft:1,ranch:1,build:1,bcost:1,tools:1,sleep:1,social:1,panic:1,gift:1,talk:1,bmax:4,dist:32,treeq:6,rockq:60,pen:5,wake:6.2,bed:21,kinds:{pig:1,cow:1,sheep:1,goat:1,chicken:1}};
+const RULE_OPTS={dist:[[16,'Perto'],[32,'Médio'],[48,'Longe'],[64,'Muito longe']],treeq:[[2,'2'],[4,'4'],[6,'6'],[10,'10'],[20,'20']],rockq:[[24,'24'],[40,'40'],[60,'60'],[100,'100'],[160,'160']],pen:[[1,'1'],[3,'3'],[5,'5'],[8,'8']],bmax:[[2,'2'],[4,'4'],[6,'6'],[10,'10']],wake:[[5.2,'5h'],[6.2,'6h'],[7.2,'7h'],[8.2,'8h']],bed:[[20,'20h'],[21,'21h'],[22,'22h'],[23,'23h']]};
+const RULES=JSON.parse(JSON.stringify(RULES_DEF));window.NOMAD_RULES=RULES;   // nomads.js lê RULES.talk (conversas)
+function mergeRules(src){if(!src||typeof src!=='object')return;   // copia para RULES só valores válidos
+  for(const k in RULES_DEF){
+    if(k==='kinds'){if(src.kinds&&typeof src.kinds==='object')for(const q in RULES_DEF.kinds)if(q in src.kinds)RULES.kinds[q]=src.kinds[q]?1:0;}
+    else if(RULE_OPTS[k]){if(RULE_OPTS[k].some(o=>o[0]===src[k]))RULES[k]=src[k];}
+    else if(k in src)RULES[k]=src[k]?1:0;}}
+try{mergeRules(JSON.parse(localStorage.getItem(RULE_KEY)||'null'));}catch(e){}
+const phase=()=>{const h=hour(),ev=18;let p=(h>=RULES.wake&&h<ev)?'work':(h>=ev&&h<RULES.bed)?'social':'sleep';
+  if(p==='sleep'&&!RULES.sleep)p='work';if(p==='social'&&!RULES.social)p='work';return p;};   // regras desligadas: o nômade segue trabalhando
 
 // ---------- baú, bancada e estoque da aldeia ----------
 const cxi=Math.floor(CX),czi=Math.floor(CZ),cy=Y0+1;
@@ -178,7 +192,7 @@ const free=(k,a)=>(!claims.has(k)||claims.get(k)===a)&&!isBad(k);
 const fruitCd=new Map();
 
 // ---------- procura de alvos ----------
-function scanArea(fn){const R=SEARCH,x0=Math.max(2,Math.floor(CX-R)),x1=Math.min(W-3,Math.floor(CX+R)),z0=Math.max(2,Math.floor(CZ-R)),z1=Math.min(D-3,Math.floor(CZ+R));
+function scanArea(fn){const R=searchR(),x0=Math.max(2,Math.floor(CX-R)),x1=Math.min(W-3,Math.floor(CX+R)),z0=Math.max(2,Math.floor(CZ-R)),z1=Math.min(D-3,Math.floor(CZ+R));
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const dv=dVil(x+.5,z+.5);if(dv<VR||dv>R)continue;fn(x,z);}}
 // listas em cache (refeitas a cada 8 s e compartilhadas por todos os nômades): evita varrer o mapa a cada busca
 const cache={};
@@ -233,7 +247,7 @@ function findPumpkin(a){let best=null,bd=1e9;
   return best;}
 
 // ---------- trabalhos: duração e efeito ----------
-const DUR={tree:3.4,rock:2.4,fish:9,fruit:2.6,pumpkin:1.6};
+const DUR={tree:2.6,rock:1.6,fish:7,fruit:2,pumpkin:1.2};
 const gain=(a,id,n)=>{const c=a.ai.carry;c[id]=(c[id]||0)+n;};
 const carried=a=>{let n=0;for(const k in a.ai.carry)n+=a.ai.carry[k];return n;};
 const matOf=id=>typeof SND!=='undefined'?SND.mat(id):'stone';
@@ -289,11 +303,11 @@ function pose(a,dt){const ai=a.ai;if(!ai)return;
     if(j==='pescador')ai.arm.rotation.x=-1.0+Math.sin(t*1.5)*.06;
     else if(j==='coletor')ai.arm.rotation.x=-.7+Math.sin(t*5)*.35;
     else ai.arm.rotation.x=-.5-(.5+.5*Math.sin(t*9))*1.2;}
-  else if(ai.st==='ranch'&&ai.r&&ai.r.act)ai.arm.rotation.x=-.6+Math.sin(t*5)*.35;
+  else if((ai.st==='ranch'||ai.st==='obra')&&ai.r&&ai.r.act)ai.arm.rotation.x=-.6+Math.sin(t*5)*.35;
   updRope(a);}
 
 function danger(a){for(const b of animals){const s=SPEC[b.k];if(!s||!s.pred)continue;if(Math.abs(b.y-a.y)<8&&Math.hypot(b.x-a.x,b.z-a.z)<13)return true;}return false;}
-function setIdle(a){const ai=a.ai;release(a);ai.st='idle';ai.cool=1+rnd()*2;ai.pi=undefined;ai.pd=1e9;ai.sk=0;ai.wt=0;ai.vi=0;ai.pp=null;ai.lg=null;}
+function setIdle(a){const ai=a.ai;release(a);ai.st='idle';ai.cool=.3+rnd()*.7;ai.pi=undefined;ai.pd=1e9;ai.sk=0;ai.wt=0;ai.vi=0;ai.pp=null;ai.lg=null;}
 // ponto de passeio válido: chão livre (sem árvore, pedra, parede ou água) — tenta várias vezes
 function spotOK(x,z){const xi=Math.floor(x),zi=Math.floor(z);if(!inb(xi,zi)||wet(x,z))return false;const y=topY(xi,zi)+1;return standOK(xi,y,zi)&&standOK(Math.floor(x+.5),y,zi)&&standOK(Math.floor(x-.5),y,zi)&&standOK(xi,y,Math.floor(z+.5))&&standOK(xi,y,Math.floor(z-.5));}
 function wander(a,R0,R1){let p=null;for(let i=0;i<10;i++){const ang=rnd()*TAU2,r=R0+rnd()*(R1-R0);p={x:CX+Math.sin(ang)*r,z:CZ+Math.cos(ang)*r};if(spotOK(p.x,p.z))return p;}return{x:CX+(rnd()-.5)*4,z:CZ+3+rnd()*2};}
@@ -372,7 +386,7 @@ function fxTick(){const n=performance.now(),dt=Math.min(.1,fxLast?(n-fxLast)/100
   for(let i=fxList.length-1;i>=0;i--){const f=fxList[i];f.t+=dt;f.sp.position.y+=.7*dt;f.sp.material.opacity=Math.max(0,1-f.t/1.6);if(f.t>1.6){scene.remove(f.sp);f.sp.material.dispose();fxList.splice(i,1);}}}
 // vigia: se o portão ficou aberto sem ninguém cuidando, fecha
 function ranchTick(){const p=RANCH.pen;if(!p||!p.open)return;
-  if(animals.some(n=>n.k==='nomad'&&n.ai&&n.ai.r)){p.oi=0;return;}
+  if(animals.some(n=>n.k==='nomad'&&n.ai&&n.ai.st==='ranch'&&n.ai.r)){p.oi=0;return;}
   if(!p.oi)p.oi=tnow();if(tnow()-p.oi>6&&!gateBusy(p)){gateOpen(p,false);p.oi=0;}}
 
 // ---- corda: o animal segue o pastor pelo mesmo caminho que ele fez ----
@@ -405,8 +419,8 @@ function animalRanch(a,dt){if(a.rn)leadFollow(a,dt);else if(a.pen)penKeep(a,dt);
 
 // ---- escolha de tarefas ----
 function findAnimal(a,p,inside){let best=null,bd=1e9;const cnt={};inside.forEach(b=>{cnt[b.k]=(cnt[b.k]||0)+1;});
-  for(const an of animals){if(!RKINDS.includes(an.k)||an.pen||an.rn||an.leash||an.rider||an.flee>0||(an.badT||0)>tnow())continue;
-    if(dVil(an.x,an.z)>SEARCH-6||inPen(p,an.x,an.z,1)||Math.abs(an.y-a.y)>6||wet(an.x,an.z))continue;
+  for(const an of animals){if(!RULES.kinds[an.k]||an.pen||an.rn||an.leash||an.rider||an.flee>0||(an.badT||0)>tnow())continue;
+    if(dVil(an.x,an.z)>searchR()-6||inPen(p,an.x,an.z,1)||Math.abs(an.y-a.y)>6||wet(an.x,an.z))continue;
     const d=Math.hypot(an.x-a.x,an.z-a.z)*(1+.6*(cnt[an.k]||0));   // prefere espécies que ainda não estão no curral
     if(d<bd){bd=d;best=an;}}
   return best;}
@@ -421,7 +435,7 @@ function pastorPick(a){
   p.built=true;
   const inside=penAnimals(p);
   if(inside.length&&now>=p.nextFeed){startRanch(a,{ph:'f0'});return true;}   // hora de alimentar e cuidar
-  if(inside.length<RCAP&&now>=RANCH.nextFetch){
+  if(inside.length<RULES.pen&&now>=RANCH.nextFetch){
     const an=findAnimal(a,p,inside);if(an){startRanch(a,{ph:'fgo',an,kind:'lead'});return true;}
     RANCH.nextFetch=now+40;}
   return false;}
@@ -524,6 +538,101 @@ function ranchStep(a,dt){
   default:ranchFail(a);}
 }
 
+// ============================================================================================
+// 🏗️ CONSTRUTOR: constrói casas novas (cabana de tábuas) e galpões perto da praça, bloco por bloco, gastando tábuas do baú.
+// Cada obra é guardada no navegador (se parar no meio, continua depois). Casa pronta vira moradia: entra na lista de casas e a aldeia ganha mais um nômade.
+// ============================================================================================
+const OBK='miniblocos_obras_'+SEED;
+const OBRAS=[],OBAD=[];let obrasInit=false,obraNext=0,obraMsg=0;
+function loadObras(){if(noSave)return;
+  try{const s=JSON.parse(localStorage.getItem(OBK)||'null');
+    if(Array.isArray(s))s.forEach(o=>{if(o&&(o.k==='cabana'||o.k==='galpao')&&[o.x,o.z,o.y,o.fx,o.fz,o.i].every(Number.isInteger)&&inb(o.x-6,o.z-6)&&inb(o.x+6,o.z+6))
+      OBRAS.push({k:o.k,x:o.x,z:o.z,y:o.y,fx:o.fx,fz:o.fz,i:o.i,paid:!!o.paid,gl:!!o.gl,done:!!o.done});});}catch(e){}}
+function saveObras(){if(noSave)return;try{localStorage.setItem(OBK,JSON.stringify(OBRAS.map(o=>({k:o.k,x:o.x,z:o.z,y:o.y,fx:o.fx,fz:o.fz,i:o.i,paid:o.paid,gl:o.gl,done:o.done}))));}catch(e){}}
+// lista de blocos da obra, de baixo para cima: [x,y,z,id]. i = lado, j = profundidade (j=+2 é a parede da porta, virada para a praça)
+function obraList(o){const L=[],y0=o.y,lc=(i,j)=>[o.x+o.fx*j-o.fz*i,o.z+o.fz*j+o.fx*i];
+  const put=(i,j,dy,id)=>{const p=lc(i,j);L.push([p[0],y0+dy,p[1],id]);};
+  if(o.k==='cabana'){
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)put(i,j,0,6);                        // piso de tábuas (no lugar da grama)
+    for(let y=1;y<=4;y++)for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+      if(Math.max(Math.abs(i),Math.abs(j))!==2)continue;
+      if(j===2&&i===0&&y<=3)continue;                                                 // porta: 1 de largura por 3 de altura (o nômade tem ~2,9 de altura)
+      if(y===2&&j===0&&Math.abs(i)===2){if(o.gl)put(i,j,y,17);continue;}              // janelas: vidro se havia no baú, senão um vão aberto
+      put(i,j,y,6);}
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)put(i,j,5,6);                        // telhado em 2 camadas
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)put(i,j,6,6);
+  }else{                                                                              // galpão: 4 pilares e telhado
+    for(const i of[-2,2])for(const j of[-2,2])for(let y=1;y<=3;y++)put(i,j,y,6);
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)put(i,j,4,6);}
+  return L;}
+function obraCost(o){const c={};obraList(o).forEach(e=>{c[e[3]]=(c[e[3]]||0)+1;});return c;}
+// o terreno 7x7 (e a chegada em frente à porta) está livre e plano? devolve a direção da porta [fx,fz] ou null
+function obraFits(cx,cz){
+  if(!inb(cx-7,cz-7)||!inb(cx+7,cz+7))return null;
+  for(const b of OBAD)if(Math.abs(b.x-cx)<6&&Math.abs(b.z-cz)<6)return null;
+  for(const h of(VILLAGE.houses||[]))if(Math.abs(h.x-cx-.5)<9&&Math.abs(h.z-cz-.5)<9)return null;   // longe das casas (telhado em beiral incluso)
+  for(const o of OBRAS)if(Math.abs(o.x-cx)<8&&Math.abs(o.z-cz)<8)return null;
+  const p=RANCH.pen;if(p&&Math.abs(p.x0+PW/2-cx)<10&&Math.abs(p.z0+PD/2-cz)<9)return null;
+  const dx=CX-cx-.5,dz=CZ-cz-.5,fx=Math.abs(dx)>Math.abs(dz)?Math.sign(dx):0,fz=fx?0:Math.sign(dz),g0=gY(cx,cz);
+  for(let x=cx-3;x<=cx+3;x++)for(let z=cz-3;z<=cz+3;z++){
+    if(!pitOK(x,z,g0)||gY(x,z)!==g0||B[idx(x,g0,z)]===34)return null;      // chão plano, sem estrada de cascalho
+    for(let y=g0+4;y<=g0+8;y++)if(B[idx(x,y,z)])return null;}
+  for(let k=4;k<=5;k++)if(!pitOK(cx+fx*k,cz+fz*k,g0))return null;           // chegada livre em frente à porta
+  return[fx,fz];}
+function obraSite(){   // do mais perto da praça para o mais longe
+  for(let rr=12;rr<=VR+8;rr+=2)for(let k=0;k<24;k++){
+    const ang=(k+rr*.37)*TAU2/24,cx=Math.floor(CX+Math.sin(ang)*rr),cz=Math.floor(CZ+Math.cos(ang)*rr),f=obraFits(cx,cz);
+    if(f)return{x:cx,z:cz,y:gY(cx,cz),fx:f[0],fz:f[1]};}
+  return null;}
+// casa pronta vira moradia: os nômades dormem nela e a aldeia ganha mais um morador
+function obraHome(o){if(o.k!=='cabana'||o.reg)return;o.reg=true;
+  const c={x:o.x+.5,z:o.z+.5};
+  HOMES.push({path:[{x:c.x+o.fx*4,z:c.z+o.fz*4},{x:c.x+o.fx*2,z:c.z+o.fz*2},{x:c.x,z:c.z}],c,n:0});
+  if(VILLAGE.houses)VILLAGE.houses.push({x:c.x,z:c.z,fx:o.fx,fz:o.fz});
+  if(VILLAGE.doors)VILLAGE.doors.push({x:c.x+o.fx*5,z:c.z+o.fz*5});}
+function obraRefund(o){if(!RULES.bcost||!o.paid||o.i>0||!chestOK())return;const st=store(),c=obraCost(o);for(const k in c)st[k]=(st[k]||0)+c[k];}
+function builderPick(a){
+  const now=tnow();if(hour()>16.3)return false;
+  if(!obrasInit){obrasInit=true;loadObras();
+    OBRAS.forEach(o=>{if(o.done&&o.k==='cabana'&&B[idx(o.x+o.fx*2-o.fz*2,o.y+1,o.z+o.fz*2+o.fx*2)]===6)obraHome(o);});}   // refaz as moradias das casas que já existem
+  let o=OBRAS.find(q=>!q.done);
+  if(!o){
+    if(now<obraNext)return false;obraNext=now+20;
+    const done=OBRAS.filter(q=>q.done);if(done.length>=RULES.bmax)return false;
+    const nC=done.filter(q=>q.k==='cabana').length,nG=done.length-nC,k=nC<=2*nG+1?'cabana':'galpao';   // a cada 2 casas, 1 galpão
+    const st=store(),gl=(st[17]||0)>=2,need=obraCost({k,x:0,z:0,y:0,fx:1,fz:0,gl}),np=need[6]||0;
+    if(RULES.bcost&&(!chestOK()||(st[6]||0)<np)){
+      if(now-obraMsg>300){obraMsg=now;try{toast('🏗️ '+a.nm+' precisa de '+np+' tábuas no baú para a próxima obra ('+(st[6]||0)+' no baú)');}catch(_){}}
+      return false;}
+    const s=obraSite();
+    if(!s){obraNext=now+90;if(now-obraMsg>300){obraMsg=now;try{toast('🏗️ '+a.nm+' não achou terreno livre e plano perto da praça');}catch(_){}}return false;}
+    o={k,x:s.x,z:s.z,y:s.y,fx:s.fx,fz:s.fz,i:0,paid:false,gl,done:false};OBRAS.push(o);}
+  if(!o.paid){if(RULES.bcost){const st=store(),c=obraCost(o);for(const q in c)st[q]=Math.max(0,(st[q]||0)-c[q]);}o.paid=true;saveObras();}   // paga o material de uma vez
+  const ai=a.ai;ai.st='obra';ai.r={ph:'ogo',o,t:0,kind:'obra'};ai.pp=null;ai.lg=null;ai.sk=0;ai.pd=1e9;ai.pi=undefined;
+  return true;}
+function obraStep(a,dt){
+  const ai=a.ai,r=ai.r,o=r&&r.o;
+  if(!o||o.done){ai.r=null;setIdle(a);return;}
+  r.t+=dt;r.act=false;
+  if(r.t>260){ranchFail(a);return;}
+  const cx=o.x+.5,cz=o.z+.5;
+  if(r.ph==='ogo'){
+    const s=travel(a,cx+o.fx*4,cz+o.fz*4,2.2,WALK);   // vai até em frente à porta
+    if(s==='arrived'){r.ph='oput';r.tm=0;r.L=obraList(o);}
+    else if(s==='stuck'){o.fails=(o.fails||0)+1;
+      if(o.fails>=3&&o.i===0){obraRefund(o);OBAD.push({x:o.x,z:o.z});OBRAS.splice(OBRAS.indexOf(o),1);saveObras();}   // local inalcançável: desiste e escolhe outro
+      ranchFail(a);}
+    return;}
+  a.mv=false;a.gz=false;a.th=Math.atan2(cx-a.x,cz-a.z);r.act=true;r.tm+=dt;
+  if(r.tm<.2)return;r.tm=0;
+  let placed=false;
+  while(o.i<r.L.length&&!placed){const e=r.L[o.i++],cur=B[idx(e[0],e[1],e[2])];
+    if(cur===0||(e[1]===o.y&&(cur===1||cur===2||cur===7||cur===9))){putBlock(e[0],e[1],e[2],e[3]);sfx(a,'wood','place');placed=true;}}
+  if(o.i>=r.L.length){o.done=true;obraHome(o);saveObras();ai.r=null;
+    try{toast('🏗️ '+a.nm+' terminou '+(o.k==='cabana'?'uma casa nova!':'um galpão!'));}catch(_){}
+    setIdle(a);return;}
+  if(o.i%12===0)saveObras();}
+
 // ---------- IA principal ----------
 function think(a,dt){
   if(a.flee>.02){if(a.ai){a.ai.st='idle';release(a);}return 1;}   // levou pancada: foge como antes
@@ -538,15 +647,22 @@ function think(a,dt){
 
   // presente para o jogador
   ai.gift=Math.max(0,(ai.gift||0)-dt);
-  if(live&&pd<3.2&&ai.gift<=0&&(FOOD.cooked>0||FOOD.apples>0)&&ai.gw===undefined)ai.gw=1.6;
+  if(live&&RULES.gift&&pd<3.2&&ai.gift<=0&&(FOOD.cooked>0||FOOD.apples>0)&&ai.gw===undefined)ai.gw=1.6;
   if(ai.gw!==undefined){ai.gw-=dt;a.mv=false;a.th=Math.atan2(P.x-a.x,P.z-a.z);
     if(ai.gw<=0){ai.gw=undefined;ai.gift=150+rnd()*60;
       if(FOOD.cooked>0&&(rnd()<.6||FOOD.apples<=0)){const n=Math.min(FOOD.cooked,1+Math.floor(rnd()*2));FOOD.cooked-=n;cooked+=n;toast('🍖 '+a.nm+' te deu '+n+(n>1?' peixes assados!':' peixe assado!'));}
       else if(FOOD.apples>0){const n=Math.min(FOOD.apples,1+Math.floor(rnd()*2));FOOD.apples-=n;apples+=n;toast('🍎 '+a.nm+' te deu '+n+(n>1?' maçãs!':' maçã!'));}}
     return 1;}
 
+  // conversa: fala com o jogador quando ele chega perto ou fica olhando (sem parar o trabalho; o texto e o limite entre falas vêm do nomads.js)
+  if(RULES.talk&&window.NOMAD_TALK&&ai.st!=='panic')window.NOMAD_TALK.check(a,false);
+
+  // ferramenta pronta (o artesão fabricou): entrega quando o jogador chega perto
+  if(ai.toolHold!==undefined&&live&&pd<3.2&&ai.gw===undefined){const ti=ai.toolHold;ai.toolHold=undefined;
+    if(typeof OWN!=='undefined'&&!OWN[ti]){OWN[ti]=true;TD[ti]=TOOLS[ti].mx||0;TWARN[ti]=false;toast('🔨 '+a.nm+' fabricou e te deu: '+TOOLS[ti].n+'!');try{setTool(tool===0?ti:tool);}catch(_){}}}
+
   // perigo: corre para a fogueira da praça
-  if(ai.st!=='panic'&&danger(a)&&dVil(a.x,a.z)>5){release(a);ai.st='panic';ai.safeT=0;ai.pi=undefined;}
+  if(ai.st!=='panic'&&RULES.panic&&danger(a)&&dVil(a.x,a.z)>5){release(a);ai.st='panic';ai.safeT=0;ai.pi=undefined;}
   if(ai.st==='panic'){ai.safeT=danger(a)?0:ai.safeT+dt;
     const r=travel(a,CX+Math.sin(a.ai.t)*2.5,CZ+2.5,2.2,RUN);if(ai.safeT>5||(r==='arrived'&&!danger(a)))setIdle(a);return RUN;}
 
@@ -575,14 +691,17 @@ function think(a,dt){
       if(ai.cool>0)break;
       if(carried(a)>=CAP[ai.job]&&CAP[ai.job]>0||(carried(a)>0&&ai.job!=='artesao'&&ai.nojob>2)){if(chestOK()){ai.st='deposit';ai.pi=undefined;ai.wt=0;ai.nojob=0;break;}}
       let tg=null;
-      if(ai.job==='lenhador'&&canEdit&&ai.q<QUOTA.tree)tg=findTree(a,false);
-      else if(ai.job==='minerador'&&canEdit&&ai.q<QUOTA.rock)tg=findRock(a);
-      else if(ai.job==='pescador')tg=findShore(a);
-      else if(ai.job==='coletor')tg=(canEdit&&findPumpkin(a))||findTree(a,true);
-      else if(ai.job==='pastor'){if(canEdit&&pastorPick(a))break;}
-      else if(ai.job==='artesao'){
-        if(FOOD.fish>0){ai.tg={kind:'cook',key:'cook',x:CX,z:CZ,stand:{x:CX,z:CZ+1.6,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}   // peixe primeiro (vira presente)
-        const rc=chestOK()?pickCraft():null;
+      if(ai.job==='lenhador'&&canEdit&&RULES.tree&&ai.q<QUOTA.tree)tg=findTree(a,false);
+      else if(ai.job==='minerador'&&canEdit&&RULES.rock&&ai.q<QUOTA.rock)tg=findRock(a);
+      else if(ai.job==='pescador'&&RULES.fish)tg=findShore(a);
+      else if(ai.job==='coletor')tg=(canEdit&&RULES.pump&&findPumpkin(a))||(RULES.fruit&&findTree(a,true))||null;
+      else if(ai.job==='pastor'){if(canEdit&&RULES.ranch&&pastorPick(a))break;}
+      else if(ai.job==='construtor'){if(canEdit&&RULES.build&&builderPick(a))break;}
+      else if(ai.job==='artesao'&&(RULES.craft||RULES.tools)){
+        if(RULES.craft&&FOOD.fish>0){ai.tg={kind:'cook',key:'cook',x:CX,z:CZ,stand:{x:CX,z:CZ+1.6,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}   // peixe primeiro (vira presente)
+        const tr=(RULES.tools&&chestOK()&&ai.toolHold===undefined)?pickTool():null;   // ferramenta que o jogador não tem
+        if(tr){ai.tg={kind:'tool',key:'tool',rc:tr,x:BENCH.x+.5,z:BENCH.z+.5,stand:{x:BENCH.x+.5+1.3,z:BENCH.z+.5,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}
+        const rc=(RULES.craft&&chestOK())?pickCraft():null;
         if(rc){ai.tg={kind:'craft',key:'craft',rc,x:BENCH.x+.5,z:BENCH.z+.5,stand:{x:BENCH.x+.5+1.3,z:BENCH.z+.5,y:cy}};ai.st='goto';ai.pd=1e9;ai.sk=0;break;}}
       if(tg){claims.set(tg.key,a);ai.tg=tg;ai.st='goto';ai.pd=1e9;ai.sk=0;ai.nojob=0;break;}
       ai.nojob=(ai.nojob||0)+1;ai.st='wander';ai.wp=wander(a,4,ai.job==='artesao'?7:16);ai.pd=1e9;ai.sk=0;break;}
@@ -597,6 +716,8 @@ function think(a,dt){
       a.mv=false;a.gz=false;a.th=Math.atan2(tg.x-a.x,tg.z-a.z);ai.wt+=dt;
       if(tg.kind==='craft'){if(ai.wt%.7<dt)sfx(a,'wood','dig');if(ai.wt>=5){const rc=tg.rc,st=store();
           if(chestOK()&&Object.keys(rc.inp).every(k=>(st[k]||0)>=rc.inp[k]*1)){for(const k in rc.inp)st[k]-=rc.inp[k];st[rc.out[0]]=(st[rc.out[0]]||0)+rc.out[1];sfx(a,'wood','place');}setIdle(a);}break;}
+      if(tg.kind==='tool'){if(ai.wt%.6<dt)sfx(a,'wood','dig');if(ai.wt>=6){const rc=tg.rc,st=store();
+          if(chestOK()&&!OWN[rc.tool]&&Object.keys(rc.inp).every(k=>(st[k]||0)>=rc.inp[k])){for(const k in rc.inp)st[k]-=rc.inp[k];ai.toolHold=rc.tool;toolCd[rc.tool]=tnow()+400;sfx(a,'wood','place');}setIdle(a);}break;}
       if(tg.kind==='cook'){if(ai.wt%.9<dt)sfx(a,'leaf','dig',.5);if(ai.wt>=4){if(FOOD.fish>0){FOOD.fish--;FOOD.cooked++;}setIdle(a);}break;}
       tick(a,tg);
       if(ai.wt>=DUR[tg.kind]*(tg.kind==='fish'?(.7+rnd()*.6):1)){finish(a,tg);const k=tg.key;release(a);
@@ -608,13 +729,93 @@ function think(a,dt){
       else if(r==='stuck'){setIdle(a);}
       break;}
     case'ranch':ranchStep(a,dt);break;
+    case'obra':obraStep(a,dt);break;
     default:setIdle(a);}
   return ai.sp;
 }
+const toolCd={};   // ferramentas fabricadas há pouco (não repete)
+function pickTool(){if(typeof TOOL_RECIPES==='undefined'||typeof OWN==='undefined')return null;const st=store();
+  for(const r of TOOL_RECIPES){if(OWN[r.tool]||(toolCd[r.tool]||0)>tnow())continue;
+    if(Object.keys(r.inp).every(k=>(st[k]||0)>=r.inp[k]))return r;}
+  return null;}
 function pickCraft(){const st=store();
-  for(const n of CRAFTS){const r=RECIPES.find(q=>q.n===n);if(!r)continue;if((st[r.out[0]]||0)>=40)continue;
+  for(const n of CRAFTS){const r=RECIPES.find(q=>q.n===n);if(!r)continue;if((st[r.out[0]]||0)>=(r.out[0]===6&&RULES.build&&RULES.bcost?160:40))continue;   // tábuas: junta mais quando há obras para pagar
     if(Object.keys(r.inp).every(k=>(st[k]||0)>=r.inp[k]*2))return r;}   // só fabrica se sobrar o dobro: guarda matéria-prima
   return null;}
+
+// ============================================================================================
+// 📖 LIVRO DE REGRAS: você escolhe o que os nômades podem fazer e confirma (botão "📖 Regras" no inventário).
+// As escolhas ficam salvas no navegador. Sempre valem, sem opção de desligar: não mexer em blocos perto das suas construções e respeitar a área da aldeia.
+// ============================================================================================
+const BOOK=[
+ ['Trabalho',[['b','tree','🪓 Cortar árvores'],['b','rock','⛏️ Minerar pedra e minérios'],['b','fish','🎣 Pescar'],['b','pump','🧺 Colher abóboras'],['b','fruit','🍎 Colher maçãs das árvores'],['b','craft','🔨 Fabricar na bancada e assar peixe'],['b','ranch','🐑 Cuidar do curral (cerca, trazer e alimentar animais)'],['b','build','🏗️ Construir casas novas e galpões'],['b','bcost','📦 Gastar tábuas do baú ao construir (desligado: obra grátis)'],['b','tools','🛠️ Fabricar ferramentas e me dar quando eu não tiver']]],
+ ['Limites',[['c','dist','📏 Distância máxima do trabalho'],['c','treeq','🌳 Árvores por dia (cada lenhador)'],['c','rockq','🪨 Pedras por dia (cada minerador)'],['c','pen','🐾 Animais no curral'],['c','bmax','🏠 Obras novas (máximo)']]],
+ ['Animais que o pastor pode pegar',[['k','kinds','']]],
+ ['Rotina',[['b','sleep','🛏️ Dormir em casa à noite'],['c','wake','⏰ Acordar às'],['c','bed','🌙 Ir dormir às'],['b','social','🔥 Reunir na fogueira no fim da tarde'],['b','panic','🏃 Fugir dos predadores para a fogueira']]],
+ ['Comigo',[['b','gift','🎁 Dar comida de presente'],['b','talk','💬 Conversar quando eu chegar perto']]]];
+const KIND_LB=[['pig','🐖'],['cow','🐄'],['sheep','🐑'],['goat','🐐'],['chicken','🐔']];
+let bookEl=null,draft=null;
+function buildBook(){if(bookEl)return;
+  const st=document.createElement('style');st.id='rlv-css';
+  st.textContent='#rlv{position:fixed;inset:0;z-index:700;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-family:system-ui,-apple-system,sans-serif}'
+   +'#rlb{width:min(94vw,460px);max-height:88vh;display:flex;flex-direction:column;background:#f3e6c4;color:#3b2a14;border:4px solid #6b4a1e;border-radius:12px;box-shadow:0 0 0 3px #000,0 12px 30px #000a}'
+   +'#rlb h2{margin:0;padding:12px 14px 2px;font-size:19px;text-align:center}'
+   +'#rlb .rsub{padding:0 14px 8px;font-size:12px;opacity:.75;text-align:center}'
+   +'#rlbody{overflow:auto;padding:2px 12px;-webkit-overflow-scrolling:touch}'
+   +'#rlb .rg{font-weight:700;font-size:12px;margin:10px 0 2px;color:#6b4a1e;text-transform:uppercase;letter-spacing:.5px}'
+   +'#rlb .rr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 6px;border-bottom:1px solid #00000018;font-size:14px;cursor:pointer}'
+   +'#rlb .rr .rt{flex:1}'
+   +'#rlb .rck{width:46px;height:26px;border-radius:13px;background:#b9a57a;position:relative;flex:none;border:2px solid #6b4a1e;box-sizing:border-box;pointer-events:none}'
+   +'#rlb .rck::after{content:"";position:absolute;top:1px;left:1px;width:20px;height:20px;border-radius:50%;background:#fff}'
+   +'#rlb .rck.on{background:#5fa032}#rlb .rck.on::after{left:21px}'
+   +'#rlb .rch{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}'
+   +'#rlb .rch b{padding:6px 10px;border-radius:7px;background:#e3d3a8;border:2px solid #6b4a1e;font-size:13px;font-weight:600;cursor:pointer;min-width:34px;text-align:center}'
+   +'#rlb .rch b.on{background:#5fa032;color:#fff}'
+   +'#rlb .rnote{font-size:12px;opacity:.75;padding:10px 6px 6px}'
+   +'#rlf{display:flex;gap:8px;padding:10px 12px 12px}'
+   +'#rlf div{flex:1;text-align:center;padding:11px 6px;border-radius:9px;font-weight:700;cursor:pointer;border:2px solid #000;font-size:14px;background:#e3d3a8}'
+   +'#rlf #rlok{background:#5fa032;color:#fff}';
+  document.head.appendChild(st);
+  bookEl=document.createElement('div');bookEl.id='rlv';
+  bookEl.innerHTML='<div id="rlb"><h2>📖 Livro de Regras da Aldeia</h2><div class="rsub">Escolha o que os nômades podem fazer e toque em Confirmar: eles passam a seguir.</div><div id="rlbody"></div>'
+    +'<div id="rlf"><div id="rlok">✅ Confirmar</div><div id="rldef">↩ Padrão</div><div id="rlcx">✕ Fechar</div></div></div>';
+  document.body.appendChild(bookEl);
+  document.getElementById('rlok').onclick=confirmBook;
+  document.getElementById('rldef').onclick=()=>{draft=JSON.parse(JSON.stringify(RULES_DEF));renderBook();};
+  document.getElementById('rlcx').onclick=closeBook;}
+function renderBook(){const body=document.getElementById('rlbody');body.innerHTML='';
+  BOOK.forEach(([title,rows])=>{
+    const h=document.createElement('div');h.className='rg';h.textContent=title;body.appendChild(h);
+    rows.forEach(([type,key,label])=>{
+      const row=document.createElement('div');row.className='rr';
+      if(type==='k'){row.style.cursor='default';row.style.justifyContent='center';
+        const w=document.createElement('div');w.className='rch';
+        KIND_LB.forEach(([q,em])=>{const b=document.createElement('b');b.textContent=em;b.className=draft.kinds[q]?'on':'';
+          b.onclick=()=>{draft.kinds[q]=draft.kinds[q]?0:1;b.className=draft.kinds[q]?'on':'';};w.appendChild(b);});
+        row.appendChild(w);}
+      else{const t=document.createElement('span');t.className='rt';t.textContent=label;row.appendChild(t);
+        if(type==='b'){const s=document.createElement('div');s.className='rck'+(draft[key]?' on':'');row.appendChild(s);
+          row.onclick=()=>{draft[key]=draft[key]?0:1;s.className='rck'+(draft[key]?' on':'');};}
+        else{row.style.cursor='default';const w=document.createElement('div');w.className='rch';
+          RULE_OPTS[key].forEach(([v,lb])=>{const b=document.createElement('b');b.textContent=lb;b.className=draft[key]===v?'on':'';
+            b.onclick=()=>{draft[key]=v;[...w.children].forEach(c=>{c.className='';});b.className='on';};w.appendChild(b);});
+          row.appendChild(w);}}
+      body.appendChild(row);});});
+  const f=document.createElement('div');f.className='rnote';
+  f.textContent='🔒 Sempre respeitam: suas construções (não cortam árvores nem mexem em blocos perto delas), a área protegida da aldeia e o baú. Ofício sem permissão fica sem trabalho e só passeia.';
+  body.appendChild(f);}
+function openBook(){buildBook();draft=JSON.parse(JSON.stringify(RULES));renderBook();bookEl.style.display='flex';}
+function closeBook(){if(bookEl)bookEl.style.display='none';}
+// aplica na hora: limpa as listas em cache e manda quem está no meio de um trabalho recomeçar a decidir
+function applyRules(){for(const k in cache)delete cache[k];
+  animals.forEach(a=>{if(a.k==='nomad'&&a.ai&&['goto','work','wander','deposit','ranch'].includes(a.ai.st))setIdle(a);});}
+function confirmBook(){mergeRules(draft);try{localStorage.setItem(RULE_KEY,JSON.stringify(RULES));}catch(e){}
+  applyRules();closeBook();try{toast('📖 Os nômades leram as regras e vão segui-las');}catch(_){}}
+(function(){const bar=document.getElementById('invact');if(!bar||document.getElementById('rulesopen'))return;
+  const sib=bar.firstElementChild,b=document.createElement('div');b.id='rulesopen';b.textContent='📖 Regras';
+  if(sib){b.className=sib.className;
+    try{const cs=getComputedStyle(sib);['padding','backgroundColor','backgroundImage','color','border','borderRadius','font','textAlign','cursor','boxShadow','margin','flex'].forEach(p=>{b.style[p]=cs[p];});}catch(e){}}
+  b.onclick=openBook;bar.appendChild(b);})();
 
 // ---------- liga na atualização dos animais ----------
 const _updA=updA;
@@ -633,9 +834,9 @@ updA=function(a,dt){
 };
 window.NOMAD_AI={FOOD,CHEST,BENCH,claims,RANCH};
 
-// garante 6 moradores (um para cada ofício, inclusive o pastor): se a aldeia nasceu com menos, chega mais um nômade
+// garante 7 moradores (um para cada ofício, inclusive pastor e construtor): se a aldeia nasceu com menos, chega mais um nômade
 (function(){let n=0;animals.forEach(b=>{if(b.k==='nomad')n++;});
-  if(n>0&&n<6){const g=mk('nomad');scene.add(g);
+  if(n>0&&n<7){const g=mk('nomad');scene.add(g);
     animals.push({k:'nomad',g,x:CX-2.5,y:Y0+1.01,z:CZ,vy:0,th:Math.random()*6.28,tt:Math.random()*3,mv:false,gr:false,bl:0,
       nm:['Rashid','Layla','Jamal','Soraya','Idris'][Math.floor(Math.random()*5)],talkT:0,giftT:0});}})();
 })();
