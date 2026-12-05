@@ -166,36 +166,59 @@ function getNomadDialogue(a,looking){
   return randomTalk(TALK.humor);
 }
 
+// fala com o jogador quando ele chega perto (ou fica olhando para o nômade).
+// stop=true: o nômade para e encara o jogador (jeito antigo). A IA de ofícios (nomad-ai.js) chama com stop=false, para a conversa não interromper o trabalho.
+// Devolve true se o jogador está no alcance da conversa.
+function talkCheck(a,stop){
+  const live=typeof playing!=='undefined'&&playing&&hp>0;
+  if(!live||(window.NOMAD_RULES&&!window.NOMAD_RULES.talk))return false;
+  const dx=P.x-a.x,dz=P.z-a.z,dist=Math.hypot(dx,dz);
+  if(dist>=9||Math.abs(P.y-a.y)>=3)return false;
+
+  // Verifica se o jogador está olhando para o nômade
+  let looking=false;
+  if(typeof camera!=='undefined'){
+    camera.getWorldDirection(_nomadDir);
+    _nomadLook.set(a.g.position.x-camera.position.x,a.g.position.y+1.1-camera.position.y,a.g.position.z-camera.position.z).normalize();
+    looking=_nomadDir.dot(_nomadLook)>.94;
+  }
+  if(!(dist<4||looking))return false;
+
+  if(stop){a.mv=false;a.gz=false;a.tt=2.5;a.th=Math.atan2(dx,dz);}
+
+  // Evita conversas repetidas e excesso de mensagens
+  const now=performance.now();
+  if(a.talkT<=0&&now-lastTalk>8000){
+    const first=!a.metPlayer;
+    a.metPlayer=true;
+    const message=first?randomTalk(TALK.chegada):getNomadDialogue(a,looking);
+    a.talkT=60;
+    lastTalk=now;
+    toast('🧕 '+a.nm+': “'+message+'”',7000);
+
+    // Presentes ocasionais
+    if(a.giftT<=0&&Math.random()<.20){
+      a.giftT=150;
+      setTimeout(()=>{
+        if(typeof apples!=='undefined'){
+          apples++;
+          toast('🍎 '+a.nm+' te presenteou com uma maçã!');
+        }
+      },2200);
+    }
+  }
+  return true;
+}
+window.NOMAD_TALK={check:talkCheck};
+
 updA=function(a,dt){
   if(a.k!=='nomad'){
     _updA(a,dt);
     return;
   }
 
-  const dx=P.x-a.x;
-  const dz=P.z-a.z;
-  const dist=Math.hypot(dx,dz);
-  const now=performance.now();
-
   a.talkT=Math.max(0,a.talkT-dt);
   a.giftT=Math.max(0,a.giftT-dt);
-
-  const live=typeof playing!=='undefined'&&playing&&hp>0;
-
-  // Verifica se o jogador está olhando para o nômade
-  let looking=false;
-
-  if(live&&dist<9&&typeof camera!=='undefined'){
-    camera.getWorldDirection(_nomadDir);
-
-    _nomadLook.set(
-      a.g.position.x-camera.position.x,
-      a.g.position.y+1.1-camera.position.y,
-      a.g.position.z-camera.position.z
-    ).normalize();
-
-    looking=_nomadDir.dot(_nomadLook)>.94;
-  }
 
   if(!(a.flee>0)){
     if(Math.hypot(a.x-VILLAGE.cx,a.z-VILLAGE.cz)>20){
@@ -204,47 +227,7 @@ updA=function(a,dt){
       a.gz=false;
       a.tt=2;
     }
-    else if(live&&
-      (dist<4||(looking&&dist<9))&&
-      Math.abs(P.y-a.y)<3){
-
-      a.mv=false;
-      a.gz=false;
-      a.tt=2.5;
-      a.th=Math.atan2(dx,dz);
-
-      // Evita conversas repetidas e excesso de mensagens
-      if(a.talkT<=0&&now-lastTalk>8000){
-
-        const first=!a.metPlayer;
-        a.metPlayer=true;
-
-        let message;
-
-        if(first){
-          message=randomTalk(TALK.chegada);
-        }else{
-          message=getNomadDialogue(a,looking);
-        }
-
-        a.talkT=60;
-        lastTalk=now;
-
-        toast('🧕 '+a.nm+': “'+message+'”',7000);
-
-        // Presentes ocasionais
-        if(a.giftT<=0&&Math.random()<.20){
-          a.giftT=150;
-
-          setTimeout(()=>{
-            if(typeof apples!=='undefined'){
-              apples++;
-              toast('🍎 '+a.nm+' te presenteou com uma maçã!');
-            }
-          },2200);
-        }
-      }
-    }
+    else talkCheck(a,true);
   }
 
   _updA(a,dt);
@@ -262,7 +245,7 @@ updA=function(a,dt){
     if(chkT<30)return;
     chkT=0;
 
-    if(count()<MAXN){
+    if(count()<Math.max(MAXN,VILLAGE.doors.length)){   // casas novas (construídas pelo construtor) ganham morador
       const d=VILLAGE.doors[
         Math.floor(Math.random()*VILLAGE.doors.length)
       ];
