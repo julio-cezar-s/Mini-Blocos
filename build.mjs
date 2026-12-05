@@ -25,7 +25,7 @@ const listed=new Set([...CSS,...JS]);
 const dup=[...listed].length!==CSS.length+JS.length;if(dup)fail('Há um arquivo repetido nas listas do index.html.');
 // Workers são carregados em tempo de execução, não entram no bundle principal.
 const workerRefs=new Set();
-for(const f of JS){const src=read(f);for(const m of src.matchAll(/new\\s+Worker\\s*\\(\\s*(['"])([^'"]+)\\1/g))workerRefs.add(m[2]);}
+for(const f of JS){const src=read(f);for(const m of src.matchAll(/new\s+Worker\s*\(\s*(['"])([^'"]+)\1/g))workerRefs.add(m[2]);}
 for(const f of workerRefs)if(!fs.existsSync(f))fail('Web Worker referenciado, mas não encontrado: '+f);
 const missing=onDisk.filter(f=>!listed.has(f)&&!workerRefs.has(f));
 if(missing.length)fail('Estes arquivos existem mas NÃO estão nas listas do index.html nem são Web Workers referenciados:\\n   - '+missing.join('\\n   - ')+'\\n   Confira se devem ser registrados na lista correta.');
