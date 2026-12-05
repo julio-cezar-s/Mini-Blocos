@@ -106,8 +106,21 @@ function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Nu
   if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}   // mundo diferente: recarrega já com a seed da sala
   netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f};netStatus('Baixando o mundo… 0/'+m.n);
   setTimeout(()=>{if(netSnap&&!netReady)netStatus('A transferência do mundo demorou demais. Saia da sala e tente novamente.');},120000);}
+function netValidMeta(m){
+  if(!m||typeof m!=='object'||Array.isArray(m))return false;
+  if(m.doors!==undefined&&(!Array.isArray(m.doors)||m.doors.length>1000))return false;
+  if(m.wd!==undefined&&(!Array.isArray(m.wd)||m.wd.length>30000||m.wd.length%2!==0))return false;
+  if(m.chests!==undefined){
+    if(!m.chests||typeof m.chests!=='object'||Array.isArray(m.chests))return false;
+    const keys=Object.keys(m.chests);if(keys.length>2000)return false;
+    for(const k of keys){const c=m.chests[k];if(!/^\\d+,\\d+,\\d+$/.test(k)||!c||typeof c!=='object'||Array.isArray(c))return false;
+      const items=Object.keys(c);if(items.length>64)return false;
+      for(const q of items)if(!Number.isFinite(+c[q])||+c[q]<0||+c[q]>99999)return false;}
+  }
+  return true;
+}
 function netOnSnap(m){if(!netSnap||m.f!==netSnap.host||!Number.isInteger(m.k))return;
-  if(m.k===-1){if(!m.meta||typeof m.meta!=='object'||Array.isArray(m.meta))return;netSnap.meta=m.meta;netSend({t:'ack',to:netSnap.host,k:-1});}
+  if(m.k===-1){if(!netValidMeta(m.meta))return;netSnap.meta=m.meta;netSend({t:'ack',to:netSnap.host,k:-1});}
   else if(m.k>=0&&m.k<netSnap.n&&typeof m.d==='string'&&m.d.length>0&&m.d.length<=NET_MAX_PART_CHARS){if(!netSnap.parts[m.k]){netSnap.parts[m.k]=m.d;netSnap.got++;}netSend({t:'ack',to:netSnap.host,k:m.k});}else return;
   netStatus('Baixando o mundo… '+netSnap.got+'/'+netSnap.n);
   if(netSnap.meta&&netSnap.got===netSnap.n)netApplySnap();}
