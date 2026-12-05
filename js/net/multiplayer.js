@@ -87,7 +87,7 @@ async function netServe(to){const enc=netEncodeWorld();
   await netSleep(250);netSend({t:'snap',to,k:-1,meta});
   for(let k=0;k<enc.length;k++){await netSleep(170);netSend({t:'snap',to,k,d:enc[k]});}}
 // quem entra
-function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<0||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT))return;
+function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<0||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
   clearTimeout(netWait);clearTimeout(netHello);
   if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}   // mundo diferente: recarrega já com a seed da sala
   netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT};netStatus('Baixando o mundo… 0/'+m.n);
@@ -107,7 +107,7 @@ function netApplySnap(){const sn=netSnap;
     for(let x=0;x<W;x++)for(let z=0;z<D;z++){let y=H-1;while(y>0&&!B[idx(x,y,z)])y--;hm[x*D+z]=y;}
     const md=sn.meta;doors.length=0;if(Array.isArray(md.doors))md.doors.forEach(netDoorRec);
     for(const k in chests)delete chests[k];
-    if(md.chests&&typeof md.chests==='object')for(const k in md.chests){const c=md.chests[k];if(!/^\d+,\d+,\d+$/.test(k)||!c||typeof c!=='object')continue;const o={};for(const q in c){const v=Math.floor(+c[q]);if(v>0&&Object.prototype.hasOwnProperty.call(inv,q))o[q]=Math.min(v,99999);}chests[k]=o;}
+    if(md.chests&&typeof md.chests==='object'&&!Array.isArray(md.chests)){let count=0;for(const k in md.chests){if(++count>2000)break;const m=/^(\d+),(\d+),(\d+)$/.exec(k),c=md.chests[k];if(!m||+m[1]>=W||+m[2]>=H||+m[3]>=D||!c||typeof c!=='object'||Array.isArray(c))continue;const o={};let items=0;for(const q in c){if(++items>64)break;const v=Math.floor(+c[q]);if(v>0&&Object.prototype.hasOwnProperty.call(inv,q))o[q]=Math.min(v,99999);}chests[k]=o;}}
     for(const f of fires.slice())removeFire(f.x,f.y,f.z);
     for(let i=0;i<B.length;i++)if(B[i]===14)addFire(i%W,Math.floor(i/(W*D)),Math.floor(i/W)%D);else if(B[i]===15)addLamp(i%W,Math.floor(i/(W*D)),Math.floor(i/W)%D);
     if(Array.isArray(md.wd))waterFromSave(md.wd);
@@ -203,7 +203,7 @@ function netSetItem(p){const a=p.av;a.item.visible=false;for(const k in a.tools)
   if(p.k){let m=a.tools[p.k];if(!m){m=netToolModel(p.k);m.position.set(0,-.9,-.12);a.armR.add(m);a.tools[p.k]=m;}m.visible=true;}   // ferramenta tem prioridade
   else if(p.h){a.item.visible=true;a.item.material.color.set(T[p.h][1]);}}
 function netFreeAv(a){scene.remove(a.g);a.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});}
-function netPeer(m){if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||!Number.isFinite(m.z)||m.x<0||m.x>W||m.y<-10||m.y>H+20||m.z<0||m.z>D||!Number.isFinite(m.r)||!Number.isFinite(m.p)||typeof m.n!=='string'||m.n.length>64)return;let p=netPeers[m.f];
+function netPeer(m){if(!netPeers[m.f]&&Object.keys(netPeers).length>=16)return;if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||!Number.isFinite(m.z)||m.x<0||m.x>W||m.y<-10||m.y>H+20||m.z<0||m.z>D||!Number.isFinite(m.r)||!Number.isFinite(m.p)||typeof m.n!=='string'||m.n.length>64)return;let p=netPeers[m.f];
   const nm=netCleanName(m.n)||'Jogador',cl=netCleanCol(m.c);
   if(!p){p={av:netAvatar(m.f,nm,cl),nm,cl,x:m.x,y:m.y,z:m.z,r:m.r||0,sp:0,ph:0,pi:0,tp:0,h:0,k:0,hb:0};scene.add(p.av.g);netPeers[m.f]=p;toast('👤 '+nm+' entrou na sala');netRefresh();}
   else if(p.nm!==nm||p.cl!==cl){netFreeAv(p.av);p.av=netAvatar(m.f,nm,cl);p.nm=nm;p.cl=cl;scene.add(p.av.g);netSetItem(p);}   // o outro mudou de nome ou de cor
