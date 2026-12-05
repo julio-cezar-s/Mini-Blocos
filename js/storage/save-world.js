@@ -1,19 +1,37 @@
 /* MiniBlocos · Salvar o mundo (automático e botões) */
-// salvar e restaurar estado
-function saveWorld(msg){if(noSave)return;
-  try{const rle=[];const n=B.length;let i=0;while(i<n){const v=B[i];let c=1;while(i+c<n&&B[i+c]===v&&c<255)c++;rle.push(v,c);i+=c;}
-    const u=Uint8Array.from(rle);let str='';for(let k=0;k<u.length;k+=8192)str+=String.fromCharCode.apply(null,u.subarray(k,k+8192));
-    localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,w:W,d:D,h:H,seed:SEED,b:btoa(str),p:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch},
-      s:{hp,food,air,meat,apples,cooked,dayT,inv,names,cur,tool,bFull,arrows,chests,bedPos,doors,cooks:cooksToSave(),fuelLeft,furns:furnsToSave(),pin:pin,wd:waterToSave(),tw:twToSave()}}));
-    if(msg)toast('\ud83d\udcbe Mundo salvo');}
-  catch(e){if(msg)toast('N\u00e3o foi poss\u00edvel salvar neste navegador');}}
+// A compressão RLE roda em Worker; o formato v1 continua compatível com saves antigos.
+function saveMeta(){return {v:1,w:W,d:D,h:H,seed:SEED,p:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch},
+  s:{hp,food,air,meat,apples,cooked,dayT,inv,names,cur,tool,bFull,arrows,chests,bedPos,doors,cooks:cooksToSave(),fuelLeft,furns:furnsToSave(),pin:pin,wd:waterToSave(),tw:twToSave()}};}
+function encodeWorldSync(source){const rle=[];const n=source.length;let i=0;while(i<n){const v=source[i];let c=1;while(i+c<n&&source[i+c]===v&&c<255)c++;rle.push(v,c);i+=c;}
+  const u=Uint8Array.from(rle);let str='';for(let k=0;k<u.length;k+=8192)str+=String.fromCharCode.apply(null,u.subarray(k,k+8192));return btoa(str);}
+function saveWorldSync(msg){if(noSave)return;try{const o=saveMeta();o.b=encodeWorldSync(B);localStorage.setItem(SAVE_KEY,JSON.stringify(o));if(msg)toast('💾 Mundo salvo');return true;}
+  catch(e){if(msg)toast('Não foi possível salvar neste navegador');console.error('[MiniBlocos] falha no salvamento:',e);return false;}}
+let saveWorker=null,saveBusy=false,saveQueued=false,saveQueuedMsg=false,saveSeq=0,saveMetaPending=null,saveMsgPending=false;
+function stopSaveWorker(){saveSeq++;if(saveWorker){saveWorker.terminate();saveWorker=null;}saveBusy=false;saveMetaPending=null;}
+function startWorkerSave(msg){if(noSave)return;
+  try{
+    if(!saveWorker){saveWorker=new Worker('js/storage/save-worker.js');
+      saveWorker.onmessage=e=>{const d=e.data;if(!saveBusy||!d||d.id!==saveSeq)return;
+        if(d.error){const show=saveMsgPending||saveQueuedMsg;stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(show);return;}
+        try{const o=JSON.parse(saveMetaPending);o.b=d.b;localStorage.setItem(SAVE_KEY,JSON.stringify(o));if(saveMsgPending)toast('💾 Mundo salvo');}
+        catch(err){if(saveMsgPending)toast('Não foi possível salvar neste navegador');console.error('[MiniBlocos] falha ao gravar save:',err);}
+        saveBusy=false;saveMetaPending=null;const again=saveQueued,show=saveQueuedMsg;saveQueued=false;saveQueuedMsg=false;if(again)startWorkerSave(show);
+      };
+      saveWorker.onerror=()=>{const show=saveMsgPending||saveQueuedMsg;stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(show);};
+    }
+    saveBusy=true;saveMsgPending=!!msg;saveMetaPending=JSON.stringify(saveMeta());
+    const snapshot=B.slice(),id=++saveSeq;saveWorker.postMessage({id,buffer:snapshot.buffer},[snapshot.buffer]);
+  }catch(e){stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(msg);}
+}
+function saveWorld(msg){if(noSave)return;if(saveBusy){saveQueued=true;saveQueuedMsg=saveQueuedMsg||!!msg;return;}startWorkerSave(msg);}
+function saveWorldEmergency(){if(noSave)return;stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(false);}
 setInterval(()=>saveWorld(false),15000);
-addEventListener('pagehide',()=>saveWorld(false));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorld(false);});
+addEventListener('pagehide',saveWorldEmergency);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorldEmergency();});
 document.getElementById('savenow').onclick=()=>saveWorld(true);
 let nwAsk=0;const nwEl=document.getElementById('newworld');
-nwEl.onclick=()=>{if(!nwAsk){nwAsk=1;nwEl.textContent='\u26a0\ufe0f Apagar tudo? Toque de novo';setTimeout(()=>{nwAsk=0;nwEl.textContent='\ud83d\uddd1 Novo mundo';},3500);}
-  else{noSave=true;try{localStorage.removeItem(SAVE_KEY);}catch(e){}location.reload();}};
+nwEl.onclick=()=>{if(!nwAsk){nwAsk=1;nwEl.textContent='⚠️ Apagar tudo? Toque de novo';setTimeout(()=>{nwAsk=0;nwEl.textContent='🗑 Novo mundo';},3500);}
+  else{noSave=true;stopSaveWorker();try{localStorage.removeItem(SAVE_KEY);}catch(e){}location.reload();}};
 // restauração tolerante: cada campo é validado; o que estiver inválido mantém o valor padrão
 const _num=(v,d,lo,hi)=>(typeof v==='number'&&isFinite(v))?Math.min(hi,Math.max(lo,v)):d;
 const _int=(v,d,lo,hi)=>Math.floor(_num(v,d,lo,hi));
