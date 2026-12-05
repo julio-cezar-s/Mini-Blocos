@@ -7,6 +7,7 @@ const netEl=id=>document.getElementById(id);
 let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netWait=0,netHello=0,netAuto=NETQ.get('sala')||'';
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
+const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
 const NET_MAX_PARTS=Math.ceil(B.length*2/36000)+1,NET_MAX_PART_CHARS=48000,NET_MAX_BUF=120;
 // perfil do jogador (nome e cor da camisa): fica salvo neste celular e vai junto com a posição para os outros
 const NETCOLS=['#d93636','#e8892b','#e6c619','#3aa655','#2fa3d6','#3b5bdb','#9c4bd6','#e86fb0','#f2f2f2','#444444'];
@@ -69,7 +70,8 @@ function netLeave(){try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(n
 // ---------- mensagens ----------
 function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='string'||!NET_ID_RE.test(m.f)||m.f===netId)return;
   switch(m.t){
-    case 'hello':if(netHost&&netReady&&m.i===m.f)netServe(m.f);break;
+    case 'hello':if(netHost&&netReady&&m.i===m.f){if(Object.keys(netPeers).length>=NET_MAX_PEERS)netSend({t:'full',to:m.f});else netServe(m.f);}break;
+    case 'full':if(m.to===netId){clearTimeout(netWait);clearTimeout(netHello);if(netCl&&netCh)netCl.removeChannel(netCh);netCh=null;netOn=false;netReady=false;netRefresh();netStatus('Esta sala já atingiu o limite de 15 jogadores.');}break;
     case 'welcome':if(m.to===netId&&!netReady&&!netSnap)netOnWelcome(m);break;
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
     case 'blk':if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
@@ -203,7 +205,7 @@ function netSetItem(p){const a=p.av;a.item.visible=false;for(const k in a.tools)
   if(p.k){let m=a.tools[p.k];if(!m){m=netToolModel(p.k);m.position.set(0,-.9,-.12);a.armR.add(m);a.tools[p.k]=m;}m.visible=true;}   // ferramenta tem prioridade
   else if(p.h){a.item.visible=true;a.item.material.color.set(T[p.h][1]);}}
 function netFreeAv(a){scene.remove(a.g);a.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});}
-function netPeer(m){if(!netPeers[m.f]&&Object.keys(netPeers).length>=16)return;if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||!Number.isFinite(m.z)||m.x<0||m.x>W||m.y<-10||m.y>H+20||m.z<0||m.z>D||!Number.isFinite(m.r)||!Number.isFinite(m.p)||typeof m.n!=='string'||m.n.length>64)return;let p=netPeers[m.f];
+function netPeer(m){if(!netPeers[m.f]&&Object.keys(netPeers).length>=NET_MAX_PEERS)return;if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||!Number.isFinite(m.z)||m.x<0||m.x>W||m.y<-10||m.y>H+20||m.z<0||m.z>D||!Number.isFinite(m.r)||!Number.isFinite(m.p)||typeof m.n!=='string'||m.n.length>64)return;let p=netPeers[m.f];
   const nm=netCleanName(m.n)||'Jogador',cl=netCleanCol(m.c);
   if(!p){p={av:netAvatar(m.f,nm,cl),nm,cl,x:m.x,y:m.y,z:m.z,r:m.r||0,sp:0,ph:0,pi:0,tp:0,h:0,k:0,hb:0};scene.add(p.av.g);netPeers[m.f]=p;toast('👤 '+nm+' entrou na sala');netRefresh();}
   else if(p.nm!==nm||p.cl!==cl){netFreeAv(p.av);p.av=netAvatar(m.f,nm,cl);p.nm=nm;p.cl=cl;scene.add(p.av.g);netSetItem(p);}   // o outro mudou de nome ou de cor
