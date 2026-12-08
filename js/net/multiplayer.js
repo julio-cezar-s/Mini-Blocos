@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'';
+let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -50,7 +50,7 @@ function netFailConnection(message,ch){
   for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
-  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';
+  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;
   netBuf.length=0;netQ.clear();netDr.length=0;
   netRefresh();netStatus(message);
 }
@@ -77,7 +77,26 @@ function netConnect(cb){
 }
 const netRand=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s;};
 function netCreate(){netHost=true;netCode=netRand();
-  netConnect(()=>{netReady=true;netRefresh();toast('🌐 Sala '+netCode+' criada');});}
+  netConnect(async()=>{
+    try{
+      const auth=await netCl.auth.getSession();
+      if(auth.error||!auth.data.session||!auth.data.session.access_token)throw auth.error||new Error('Sessão autenticada indisponível.');
+      const result=await netCl.functions.invoke('create-world-session',{
+        body:{room_code:netCode,seed:String(SEED),player_name:netProf.n},
+        headers:{Authorization:'Bearer '+auth.data.session.access_token}
+      });
+      if(result.error)throw result.error;
+      const registered=result.data;
+      if(!registered||registered.ok!==true||!registered.session_id)throw new Error('Resposta inválida ao registrar a sala.');
+      netSessionId=registered.session_id;
+      netEpoch=Number(registered.epoch)||1;
+      netRevision=Number(registered.revision)||0;
+      netReady=true;netRefresh();toast('🌐 Sala '+netCode+' criada');
+    }catch(e){
+      console.error('[MiniBlocos] registro da sala:',e);
+      netFailConnection('Não foi possível registrar a sala no servidor. A sala não foi criada; tente novamente.',netCh);
+    }
+  });}
 function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(netCode.length<4){netStatus('Digite o código da sala.');return;}
   netConnect(()=>{netStatus('Procurando a sala…');let tries=0;
@@ -86,7 +105,7 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
 function netLeave(){try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
-  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netBuf.length=0;netQ.clear();netDr.length=0;
+  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netBuf.length=0;netQ.clear();netDr.length=0;
   if(NETQ.get('sala')){location.replace(location.pathname);return;}   // volta ao seu mundo salvo
   netStatus('Desconectado.');netRefresh();}
 // ---------- mensagens ----------
