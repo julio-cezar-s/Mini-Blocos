@@ -1,9 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS", "Content-Type":"application/json" };
+const cors={ "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS", "Content-Type":"application/json" };
 const reply=(body:Record<string,unknown>,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
 Deno.serve(async(req:Request)=>{
- if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
- if(req.method!=="POST") return reply({error:"method_not_allowed"},405);
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return reply({error:"method_not_allowed"},405);
  try{
   const m=(req.headers.get("Authorization")??"").match(/^Bearer\s+(.+)$/i);if(!m)return reply({error:"missing_bearer_token"},401);
   const url=Deno.env.get("SUPABASE_URL"),pubRaw=Deno.env.get("SUPABASE_PUBLISHABLE_KEYS"),secRaw=Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -15,7 +15,7 @@ Deno.serve(async(req:Request)=>{
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if(typeof b.reservation_id!=="string"||!uuid.test(b.reservation_id))return reply({error:"invalid_reservation_id"},400);
   const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:r,error:re}=await admin.from("world_storage_reservations").select("reservation_id,user_id,storage_path,reserved_bytes,status,expires_at").eq("reservation_id",b.reservation_id).eq("user_id",ud.user.id).maybeSingle();
+  const {data:r,error:re}=await admin.rpc("get_world_snapshot_reservation",{p_reservation_id:b.reservation_id,p_user_id:ud.user.id});
   if(re||!r)return reply({error:"reservation_not_found"},404);
   if(r.status!=="reserved"||new Date(r.expires_at).getTime()<=Date.now())return reply({error:"reservation_not_active"},409);
   const {data:file,error:fe}=await admin.storage.from("world-snapshots").download(r.storage_path);
