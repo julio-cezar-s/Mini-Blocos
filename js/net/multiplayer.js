@@ -99,9 +99,32 @@ function netCreate(){netHost=true;netCode=netRand();
   });}
 function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(netCode.length<4){netStatus('Digite o código da sala.');return;}
-  netConnect(()=>{netStatus('Procurando a sala…');let tries=0;
-    const hello=()=>{if(netReady||netSnap||tries>=3)return;tries++;netSend({t:'hello',i:netId});netHello=setTimeout(hello,2500);};hello();
-    netWait=setTimeout(()=>{if(!netReady&&!netSnap)netFailConnection('Não achei a sala. Confira o código e se o criador está com o jogo aberto. Você pode tentar novamente.',netCh);},9000);});}
+  netConnect(async()=>{
+    try{
+      netStatus('Registrando sua entrada na sala…');
+      const auth=await netCl.auth.getSession();
+      if(auth.error||!auth.data.session||!auth.data.session.access_token)throw auth.error||new Error('Sessão autenticada indisponível.');
+      const result=await netCl.functions.invoke('join-world-session',{
+        body:{room_code:netCode,player_name:netProf.n},
+        headers:{Authorization:'Bearer '+auth.data.session.access_token}
+      });
+      if(result.error)throw result.error;
+      const registered=result.data;
+      if(!registered||registered.ok!==true||!registered.session_id)throw new Error('Resposta inválida ao registrar a entrada.');
+      netSessionId=registered.session_id;
+      netEpoch=Number(registered.epoch)||1;
+      netRevision=Number(registered.revision)||0;
+      netStatus('Procurando o anfitrião…');let tries=0;
+      const hello=()=>{if(netReady||netSnap||tries>=3)return;tries++;netSend({t:'hello',i:netId});netHello=setTimeout(hello,2500);};hello();
+      netWait=setTimeout(()=>{if(!netReady&&!netSnap)netFailConnection('Não achei o anfitrião. Sua entrada foi registrada, mas confira se o criador está com o jogo aberto e tente novamente.',netCh);},9000);
+    }catch(e){
+      console.error('[MiniBlocos] registro da entrada:',e);
+      const message=String(e&&e.message||'');
+      const full=/room_full|409/i.test(message);
+      const missing=/room_not_available|404/i.test(message);
+      netFailConnection(full?'Esta sala já atingiu o limite de 15 jogadores.':missing?'Sala não encontrada ou não está mais disponível.':'Não foi possível registrar sua entrada na sala. Confira o código e tente novamente.',netCh);
+    }
+  });}
 function netLeave(){try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
