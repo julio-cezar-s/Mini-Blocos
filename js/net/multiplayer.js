@@ -42,6 +42,7 @@ function netCfg(){
   try{const pl=JSON.parse(atob(key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(pl.role==='service_role')return{err:'⚠️ Essa é a chave service_role (secreta). Use a chave "anon public" em config.js.'};}catch(e){}
   return{url,key};}
 function netFailConnection(message,ch){
+  if(ch&&netCh!==ch)return;
   if(ch&&netCl){try{netCl.removeChannel(ch);}catch(e){}}
   if(!ch||netCh===ch)netCh=null;
   clearTimeout(netWait);clearTimeout(netHello);
@@ -72,7 +73,7 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
   if(netCode.length<4){netStatus('Digite o código da sala.');return;}
   netConnect(()=>{netStatus('Procurando a sala…');let tries=0;
     const hello=()=>{if(netReady||netSnap||tries>=3)return;tries++;netSend({t:'hello',i:netId});netHello=setTimeout(hello,2500);};hello();
-    netWait=setTimeout(()=>{if(!netReady&&!netSnap)netStatus('Não achei a sala. Confira o código e se o criador está com o jogo aberto.');},9000);});}
+    netWait=setTimeout(()=>{if(!netReady&&!netSnap)netFailConnection('Não achei a sala. Confira o código e se o criador está com o jogo aberto. Você pode tentar novamente.',netCh);},9000);});}
 function netLeave(){try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
@@ -85,7 +86,7 @@ function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='
     case 'hello':if(netHost&&netReady&&m.i===m.f&&!netPeers[m.f]&&!netPending.has(m.f)){if(Object.keys(netPeers).length+netPending.size>=NET_MAX_PEERS)netSend({t:'full',to:m.f});else{netPending.add(m.f);setTimeout(()=>netPending.delete(m.f),30000);netServe(m.f);}}break;
     case 'ack':if(m.to===netId){const tr=netTransfers.get(m.f);if(tr&&Number.isInteger(m.k)&&tr.waiting===m.k)tr.acked=true;}break;
     case 'full':if(m.to===netId){clearTimeout(netWait);clearTimeout(netHello);if(netCl&&netCh)netCl.removeChannel(netCh);netCh=null;netOn=false;netReady=false;netRefresh();netStatus('Esta sala já atingiu o limite de 15 jogadores.');}break;
-    case 'transfer_fail':if(m.to===netId&&!netReady){netSnap=null;netStatus('A conexão não conseguiu receber todas as partes do mundo. Saia e tente novamente.');}break;
+    case 'transfer_fail':if(m.to===netId&&!netReady)netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);break;
     case 'welcome':if(m.to===netId&&!netReady&&!netSnap)netOnWelcome(m);break;
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
     case 'blk':if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
@@ -118,7 +119,7 @@ function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Nu
   clearTimeout(netWait);clearTimeout(netHello);
   if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}   // mundo diferente: recarrega já com a seed da sala
   netHostId=m.f;netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f};netStatus('Baixando o mundo… 0/'+m.n);
-  setTimeout(()=>{if(netSnap&&!netReady)netStatus('A transferência do mundo demorou demais. Saia da sala e tente novamente.');},120000);}
+  setTimeout(()=>{if(netSnap&&!netReady)netFailConnection('A transferência do mundo demorou demais. A conexão foi encerrada; tente entrar novamente.',netCh);},120000);}
 function netValidMeta(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return false;
   if(m.doors!==undefined){
