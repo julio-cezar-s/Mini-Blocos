@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netWait=0,netHello=0,netAuto=NETQ.get('sala')||'';
+let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'';
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -64,7 +64,7 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
     netWait=setTimeout(()=>{if(!netReady&&!netSnap)netStatus('Não achei a sala. Confira o código e se o criador está com o jogo aberto.');},9000);});}
 function netLeave(){try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
-  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netBuf.length=0;netQ.clear();netDr.length=0;
+  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netBuf.length=0;netQ.clear();netDr.length=0;
   if(NETQ.get('sala')){location.replace(location.pathname);return;}   // volta ao seu mundo salvo
   netStatus('Desconectado.');netRefresh();}
 // ---------- mensagens ----------
@@ -79,7 +79,7 @@ function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='
     case 'blk':if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
     case 'ps':if(netReady)netPeer(m);break;
     case 'bye':netDropPeer(m.f);break;
-    case 'tm':if(netReady&&!netHost&&Number.isFinite(m.d))dayT=((m.d%1)+1)%1;break;}}
+    case 'tm':if(netReady&&!netHost&&m.f===netHostId&&Number.isFinite(m.d)&&m.d>=0&&m.d<=1)dayT=m.d;break;}}
 // anfitrião: envia o mundo atual para quem entrou
 function netEncodeWorld(){const rle=[],n=B.length;let i=0;while(i<n){const v=B[i];let c=1;while(i+c<n&&B[i+c]===v&&c<255)c++;rle.push(v,c);i+=c;}
   const u=Uint8Array.from(rle),out=[],CH=36000;
@@ -104,7 +104,7 @@ async function netServe(to){const enc=netEncodeWorld(),tr={waiting:null,acked:fa
 function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
   clearTimeout(netWait);clearTimeout(netHello);
   if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}   // mundo diferente: recarrega já com a seed da sala
-  netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f};netStatus('Baixando o mundo… 0/'+m.n);
+  netHostId=m.f;netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f};netStatus('Baixando o mundo… 0/'+m.n);
   setTimeout(()=>{if(netSnap&&!netReady)netStatus('A transferência do mundo demorou demais. Saia da sala e tente novamente.');},120000);}
 function netValidMeta(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return false;
