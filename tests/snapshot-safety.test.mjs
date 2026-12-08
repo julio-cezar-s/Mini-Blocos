@@ -12,6 +12,7 @@ const cleanup = read('supabase/functions/cleanup-test-world-snapshot/index.ts');
 const quota = read('supabase/migrations/20261208225000_add_atomic_world_snapshot_reservations.sql');
 const finalize = read('supabase/migrations/20261208231000_finalize_world_snapshot_uploads.sql');
 const isolated = read('supabase/migrations/20261209001000_add_isolated_test_snapshot_cleanup.sql');
+const storage = read('supabase/migrations/20261208220000_create_world_snapshot_storage.sql');
 
 test('painel de teste só pode aparecer quando solicitado e na sessão fictícia', () => {
   assert.match(client, /get\('snapshotTest'\)==='1'/);
@@ -58,7 +59,7 @@ test('limpeza só remove fixture do dono, sala e tamanho permitidos', () => {
 
 test('limites de armazenamento permanecem restritos ao plano de teste', () => {
   assert.match(quota, /p_size_bytes > 20971520/);
-  assert.match(quota, /209715200/);
+  assert.match(storage, /max_bytes bigint not null default 209715200/);
   assert.match(isolated, /revoke all on function public\.reserve_test_world_snapshot/);
   assert.match(isolated, /grant execute on function public\.reserve_test_world_snapshot[\s\S]*to service_role/);
 });
