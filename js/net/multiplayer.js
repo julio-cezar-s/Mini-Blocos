@@ -41,19 +41,30 @@ function netCfg(){
   if(/\s/.test(key)||key.length<20)return{err:'⚠️ A chave do Supabase em config.js está errada (tem espaço, ficou cortada ou é curta demais). Copie de novo a chave "anon public".'};
   try{const pl=JSON.parse(atob(key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(pl.role==='service_role')return{err:'⚠️ Essa é a chave service_role (secreta). Use a chave "anon public" em config.js.'};}catch(e){}
   return{url,key};}
+function netFailConnection(message,ch){
+  if(ch&&netCl){try{netCl.removeChannel(ch);}catch(e){}}
+  if(!ch||netCh===ch)netCh=null;
+  clearTimeout(netWait);clearTimeout(netHello);
+  for(const tr of netTransfers.values())tr.cancelled=true;
+  netTransfers.clear();netPending.clear();
+  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';
+  netBuf.length=0;netQ.clear();netDr.length=0;
+  netRefresh();netStatus(message);
+}
 function netConnect(cb){
   const cf=netCfg();if(cf.err){netStatus(cf.err);return;}
   netStatus('Conectando…');
   netLoadLib(()=>{try{
     netCl=supabase.createClient(cf.url,cf.key,{realtime:{params:{eventsPerSecond:30}}});
-    netCh=netCl.channel('mb-'+netCode,{config:{broadcast:{self:false,ack:false}}});
-    netCh.on('broadcast',{event:'m'},ev=>{try{netRecv(ev.payload);}catch(e){console.error('[MiniBlocos] rede:',e);}});
-    netCh.subscribe(st=>{
-      if(st==='SUBSCRIBED'){if(!netOn){netOn=true;netLast.set(B);cb();}}
-      else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')netStatus('Falha na conexão ('+st+'). Confira a URL e a chave em js/net/config.js e a internet.');
-      else if(st==='CLOSED'&&netOn)netStatus('Conexão encerrada.');});
-  }catch(e){netStatus('Erro ao conectar: '+e.message);}});}
-function netSend(m){if(!netCh||!netOn)return;m.f=netId;try{netCh.send({type:'broadcast',event:'m',payload:m});}catch(e){}}
+    const ch=netCl.channel('mb-'+netCode,{config:{broadcast:{self:false,ack:false}}});
+    netCh=ch;
+    ch.on('broadcast',{event:'m'},ev=>{try{netRecv(ev.payload);}catch(e){console.error('[MiniBlocos] rede:',e);}});
+    ch.subscribe(st=>{
+      if(st==='SUBSCRIBED'){if(netCh===ch&&!netOn){netOn=true;netLast.set(B);cb();}}
+      else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')netFailConnection('Falha na conexão ('+st+'). Confira a URL, a chave e a internet. Tente novamente.',ch);
+      else if(st==='CLOSED'&&netOn&&netCh===ch)netFailConnection('Conexão encerrada. Você pode tentar novamente.',ch);});
+  }catch(e){netFailConnection('Erro ao conectar: '+e.message,netCh);}});
+}
 const netRand=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s;};
 function netCreate(){netHost=true;netCode=netRand();
   netConnect(()=>{netReady=true;netRefresh();toast('🌐 Sala '+netCode+' criada');});}
