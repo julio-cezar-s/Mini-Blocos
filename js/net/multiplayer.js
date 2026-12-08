@@ -56,9 +56,16 @@ function netFailConnection(message,ch){
 }
 function netConnect(cb){
   const cf=netCfg();if(cf.err){netStatus(cf.err);return;}
-  netStatus('Conectando…');
-  netLoadLib(()=>{try{
-    netCl=supabase.createClient(cf.url,cf.key,{realtime:{params:{eventsPerSecond:30}}});
+  netStatus('Autenticando e conectando…');
+  netLoadLib(async()=>{try{
+    netCl=supabase.createClient(cf.url,cf.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:30}}});
+    const current=await netCl.auth.getSession();
+    if(current.error)throw current.error;
+    if(!current.data.session){
+      const auth=await netCl.auth.signInAnonymously();
+      if(auth.error)throw auth.error;
+      if(!auth.data.user)throw new Error('O Supabase não retornou uma identidade para este jogador.');
+    }
     const ch=netCl.channel('mb-'+netCode,{config:{broadcast:{self:false,ack:false}}});
     netCh=ch;
     ch.on('broadcast',{event:'m'},ev=>{try{netRecv(ev.payload);}catch(e){console.error('[MiniBlocos] rede:',e);}});
@@ -66,7 +73,7 @@ function netConnect(cb){
       if(st==='SUBSCRIBED'){if(netCh===ch&&!netOn){netOn=true;netLast.set(B);cb();}}
       else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')netFailConnection('Falha na conexão ('+st+'). Confira a URL, a chave e a internet. Tente novamente.',ch);
       else if(st==='CLOSED'&&netOn&&netCh===ch)netFailConnection('Conexão encerrada. Você pode tentar novamente.',ch);});
-  }catch(e){netFailConnection('Erro ao conectar: '+e.message,netCh);}});
+  }catch(e){console.error('[MiniBlocos] autenticação/conexão:',e);netFailConnection('Não foi possível autenticar ou conectar ao Supabase. Confira a internet e se o login anônimo está ativado.',netCh);}});
 }
 const netRand=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s;};
 function netCreate(){netHost=true;netCode=netRand();
