@@ -78,7 +78,7 @@ function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
     case 'blk':if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
     case 'ps':if(netReady)netPeer(m);break;
-    case 'bye':netDropPeer(m.f);break;
+    case 'bye':if(!netHost&&m.f===netHostId){netLeave();netStatus('O anfitrião encerrou a sala. Você foi desconectado.');toast('🌐 O anfitrião encerrou a sala.');}else netDropPeer(m.f);break;
     case 'tm':if(netReady&&!netHost&&m.f===netHostId&&Number.isFinite(m.d)&&m.d>=0&&m.d<=1)dayT=m.d;break;}}
 // anfitrião: envia o mundo atual para quem entrou
 function netEncodeWorld(){const rle=[],n=B.length;let i=0;while(i<n){const v=B[i];let c=1;while(i+c<n&&B[i+c]===v&&c<255)c++;rle.push(v,c);i+=c;}
