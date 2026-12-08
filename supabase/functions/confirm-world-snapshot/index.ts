@@ -1,0 +1,30 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS", "Content-Type":"application/json" };
+const reply=(body:Record<string,unknown>,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
+ if(req.method!=="POST") return reply({error:"method_not_allowed"},405);
+ try{
+  const m=(req.headers.get("Authorization")??"").match(/^Bearer\s+(.+)$/i);if(!m)return reply({error:"missing_bearer_token"},401);
+  const url=Deno.env.get("SUPABASE_URL"),pubRaw=Deno.env.get("SUPABASE_PUBLISHABLE_KEYS"),secRaw=Deno.env.get("SUPABASE_SECRET_KEYS");
+  if(!url||!pubRaw||!secRaw)return reply({error:"server_configuration_error"},500);
+  const pub=JSON.parse(pubRaw).default,secret=JSON.parse(secRaw).default;if(!pub||!secret)return reply({error:"server_configuration_error"},500);
+  const auth=createClient(url,pub,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:ud,error:ue}=await auth.auth.getUser(m[1]);if(ue||!ud.user)return reply({error:"invalid_user_token"},401);
+  let b:Record<string,unknown>;try{b=await req.json()}catch{return reply({error:"invalid_json"},400)}
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if(typeof b.reservation_id!=="string"||!uuid.test(b.reservation_id))return reply({error:"invalid_reservation_id"},400);
+  const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:r,error:re}=await admin.from("world_storage_reservations").select("reservation_id,user_id,storage_path,reserved_bytes,status,expires_at").eq("reservation_id",b.reservation_id).eq("user_id",ud.user.id).maybeSingle();
+  if(re||!r)return reply({error:"reservation_not_found"},404);
+  if(r.status!=="reserved"||new Date(r.expires_at).getTime()<=Date.now())return reply({error:"reservation_not_active"},409);
+  const {data:file,error:fe}=await admin.storage.from("world-snapshots").download(r.storage_path);
+  if(fe||!file)return reply({error:"uploaded_snapshot_not_found"},404);
+  if(file.size!==r.reserved_bytes||file.size>20971520)return reply({error:"snapshot_size_mismatch"},409);
+  const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+  const checksum=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const {data:done,error:de}=await admin.rpc("finalize_world_snapshot",{p_reservation_id:r.reservation_id,p_user_id:ud.user.id,p_actual_size:file.size,p_checksum:checksum});
+  if(de){console.error("snapshot finalize failed",de.message);return reply({error:"snapshot_validation_failed"},409)}
+  return reply({ok:true,...done});
+ }catch(e){console.error("confirm-world-snapshot failed",e);return reply({error:"internal_server_error"},500)}
+});
