@@ -64,6 +64,7 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
     netWait=setTimeout(()=>{if(!netReady&&!netSnap)netStatus('Não achei a sala. Confira o código e se o criador está com o jogo aberto.');},9000);});}
 function netLeave(){try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
+  netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
   netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netBuf.length=0;netQ.clear();netDr.length=0;
   if(NETQ.get('sala')){location.replace(location.pathname);return;}   // volta ao seu mundo salvo
   netStatus('Desconectado.');netRefresh();}
@@ -86,20 +87,21 @@ function netEncodeWorld(){const rle=[],n=B.length;let i=0;while(i<n){const v=B[i
   for(let k=0;k<u.length;k+=CH){const sub=u.subarray(k,Math.min(k+CH,u.length));let s='';for(let j=0;j<sub.length;j+=8192)s+=String.fromCharCode.apply(null,sub.subarray(j,j+8192));out.push(btoa(s));}
   return out;}
 async function netSendSnapPart(to,k,payload,tr){
-  for(let attempt=0;attempt<4;attempt++){
+  for(let attempt=0;attempt<4&&!tr.cancelled;attempt++){
     tr.waiting=k;tr.acked=false;netSend({t:'snap',to,k,...payload});
-    for(let wait=0;wait<20;wait++){await netSleep(100);if(tr.acked)return true;}
+    for(let wait=0;wait<20&&!tr.cancelled;wait++){await netSleep(100);if(tr.acked)return true;}
   }
   return false;
 }
-async function netServe(to){const enc=netEncodeWorld(),tr={waiting:null,acked:false};netTransfers.set(to,tr);
+async function netServe(to){const enc=netEncodeWorld(),tr={waiting:null,acked:false,cancelled:false};netTransfers.set(to,tr);
   const wd=waterToSave(),meta={doors:doors.map(d=>({cells:d.cells,s:d.s===-1?-1:1})),chests:chests,wd:wd.length<=30000?wd:[]};
   netSend({t:'welcome',to,seed:SEED,n:enc.length,pos:[P.x,P.y,P.z],dayT});
   await netSleep(250);
+  if(tr.cancelled)return;
   let ok=await netSendSnapPart(to,-1,{meta},tr);
   for(let k=0;ok&&k<enc.length;k++)ok=await netSendSnapPart(to,k,{d:enc[k]},tr);
   netTransfers.delete(to);
-  if(!ok){netPending.delete(to);netSend({t:'transfer_fail',to});}}
+  if(!ok&&!tr.cancelled){netPending.delete(to);netSend({t:'transfer_fail',to});}}
 // quem entra
 function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
   clearTimeout(netWait);clearTimeout(netHello);
@@ -244,7 +246,7 @@ function netPeer(m){if(!netPeers[m.f]&&Object.keys(netPeers).length>=NET_MAX_PEE
   const h=(Number.isInteger(m.h)&&T[m.h])?m.h:0,k=(Number.isInteger(m.k)&&m.k>0&&m.k<TOOLS.length)?m.k:0;if(p.h!==h||p.k!==k||!p.hs){p.h=h;p.k=k;p.hs=1;netSetItem(p);}
   p.tx=m.x;p.ty=m.y;p.tz=m.z;p.tr=Math.atan2(Math.sin(m.r),Math.cos(m.r));p.seen=performance.now();}
 function netFreeGhost(p){if(!p.gh)return;scene.remove(p.gh);p.gh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});p.gh=null;}
-function netDropPeer(id,quiet){netPending.delete(id);const p=netPeers[id];if(!p)return;netFreeAv(p.av);netFreeGhost(p);
+function netDropPeer(id,quiet){netPending.delete(id);const tr=netTransfers.get(id);if(tr)tr.cancelled=true;netTransfers.delete(id);const p=netPeers[id];if(!p)return;netFreeAv(p.av);netFreeGhost(p);
   delete netPeers[id];if(!quiet){toast('👤 Um jogador saiu da sala');netRefresh();}}
 function netUpdPeers(dt,now){const k=1-Math.exp(-dt*12);
   for(const id in netPeers){const p=netPeers[id];if(now-p.seen>6000){netDropPeer(id);continue;}
