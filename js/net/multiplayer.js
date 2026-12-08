@@ -108,8 +108,14 @@ function netOnWelcome(m){if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Nu
   setTimeout(()=>{if(netSnap&&!netReady)netStatus('A transferência do mundo demorou demais. Saia da sala e tente novamente.');},120000);}
 function netValidMeta(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return false;
-  if(m.doors!==undefined&&(!Array.isArray(m.doors)||m.doors.length>1000))return false;
-  if(m.wd!==undefined&&(!Array.isArray(m.wd)||m.wd.length>30000||m.wd.length%2!==0))return false;
+  if(m.doors!==undefined){
+    if(!Array.isArray(m.doors)||m.doors.length>1000)return false;
+    for(const d of m.doors)if(!d||typeof d!=='object'||Array.isArray(d)||!Array.isArray(d.cells)||d.cells.length!==6||(d.s!==1&&d.s!==-1)||!d.cells.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&p[0]>=0&&p[0]<W&&p[1]>=0&&p[1]<H&&p[2]>=0&&p[2]<D))return false;
+  }
+  if(m.wd!==undefined){
+    if(!Array.isArray(m.wd)||m.wd.length>30000||m.wd.length%2!==0)return false;
+    for(let i=0;i<m.wd.length;i+=2)if(!Number.isInteger(m.wd[i])||m.wd[i]<0||m.wd[i]>=B.length||!Number.isInteger(m.wd[i+1])||m.wd[i+1]<1||m.wd[i+1]>8)return false;
+  }
   if(m.chests!==undefined){
     if(!m.chests||typeof m.chests!=='object'||Array.isArray(m.chests))return false;
     const keys=Object.keys(m.chests);if(keys.length>2000)return false;
