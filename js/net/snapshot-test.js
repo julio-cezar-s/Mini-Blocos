@@ -28,7 +28,7 @@
   const getPending=()=>{try{return sessionStorage.getItem(pendingKey)||'';}catch(e){return '';}};
   const setPending=id=>{try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey);}catch(e){}};
   const validRoom=()=>typeof netSessionId!=='undefined'&&netSessionId===TEST_SESSION&&
-    typeof netCode!=='undefined'&&netCode==='RDNCA'&&typeof netCl!=='undefined'&&!!netCl;
+    typeof netCode!=='undefined'&&netCode==='RDNCA'&&typeof netCl!=='undefined'&&!!netCl&&netOn===true&&netReady===true;
 
   async function cleanup(id){
     const result=await netCl.functions.invoke('cleanup-test-world-snapshot',{
