@@ -21,6 +21,7 @@ const netSleep=ms=>new Promise(r=>setTimeout(r,ms));
 const netOkId=v=>Number.isInteger(v)&&(v===0||!!T[v]||(v>=26&&v<=33));
 const netLink=()=>location.origin+location.pathname+'?sala='+netCode+'&seed='+SEED;
 function netStatus(s){const e=netEl('nst');if(e)e.textContent=s;}
+function netSend(m){if(!netOn||!netCh)return;const payload=Object.assign({},m,{f:netId});try{return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio:',e));}catch(e){console.warn('[MiniBlocos] envio:',e);}}
 function netRefresh(){const inRoom=netOn&&netReady,n=Object.keys(netPeers).length;
   netEl('nbtns').style.display=netOn?'none':'flex';netEl('njoin').style.display=netOn?'none':'flex';
   netEl('nroom').style.display=(netOn&&netHost)?'block':'none';netEl('nleave').style.display=netOn||NETQ.get('sala')?'block':'none';
