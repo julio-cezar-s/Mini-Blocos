@@ -236,13 +236,13 @@ function netSetItem(p){const a=p.av;a.item.visible=false;for(const k in a.tools)
   if(p.k){let m=a.tools[p.k];if(!m){m=netToolModel(p.k);m.position.set(0,-.9,-.12);a.armR.add(m);a.tools[p.k]=m;}m.visible=true;}   // ferramenta tem prioridade
   else if(p.h){a.item.visible=true;a.item.material.color.set(T[p.h][1]);}}
 function netFreeAv(a){scene.remove(a.g);a.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});}
-function netPeer(m){if(!netPeers[m.f]&&Object.keys(netPeers).length>=NET_MAX_PEERS)return;netPending.delete(m.f);if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||!Number.isFinite(m.z)||m.x<0||m.x>W||m.y<-10||m.y>H+20||m.z<0||m.z>D||!Number.isFinite(m.r)||!Number.isFinite(m.p)||typeof m.n!=='string'||m.n.length>64)return;let p=netPeers[m.f];
+function netPeer(m){if(!netPeers[m.f]&&Object.keys(netPeers).length>=NET_MAX_PEERS)return;netPending.delete(m.f);if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||!Number.isFinite(m.z)||m.x<0||m.x>W||m.y<-10||m.y>H+20||m.z<0||m.z>D||!Number.isFinite(m.r)||Math.abs(m.r)>1e6||!Number.isFinite(m.p)||typeof m.n!=='string'||m.n.length>64||(m.rd!==0&&m.rd!==1)||(m.rd===1&&(!Number.isFinite(m.hr)||Math.abs(m.hr)>1e6)))return;let p=netPeers[m.f];
   const nm=netCleanName(m.n)||'Jogador',cl=netCleanCol(m.c);
   if(!p){p={av:netAvatar(m.f,nm,cl),nm,cl,x:m.x,y:m.y,z:m.z,r:m.r||0,sp:0,ph:0,pi:0,tp:0,h:0,k:0,hb:0};scene.add(p.av.g);netPeers[m.f]=p;toast('👤 '+nm+' entrou na sala');netRefresh();}
   else if(p.nm!==nm||p.cl!==cl){netFreeAv(p.av);p.av=netAvatar(m.f,nm,cl);p.nm=nm;p.cl=cl;scene.add(p.av.g);netSetItem(p);}   // o outro mudou de nome ou de cor
-  p.tp=Number.isFinite(m.p)?Math.max(-1.3,Math.min(1.3,m.p)):0;p.rd=m.rd?1:0;if(Number.isFinite(m.hr))p.hr=m.hr;
+  p.tp=Math.max(-1.3,Math.min(1.3,m.p));p.rd=m.rd;if(m.rd===1)p.hr=Math.atan2(Math.sin(m.hr),Math.cos(m.hr));
   const h=(Number.isInteger(m.h)&&T[m.h])?m.h:0,k=(Number.isInteger(m.k)&&m.k>0&&m.k<TOOLS.length)?m.k:0;if(p.h!==h||p.k!==k||!p.hs){p.h=h;p.k=k;p.hs=1;netSetItem(p);}
-  p.tx=m.x;p.ty=m.y;p.tz=m.z;p.tr=Number.isFinite(m.r)?m.r:p.r;p.seen=performance.now();}
+  p.tx=m.x;p.ty=m.y;p.tz=m.z;p.tr=Math.atan2(Math.sin(m.r),Math.cos(m.r));p.seen=performance.now();}
 function netFreeGhost(p){if(!p.gh)return;scene.remove(p.gh);p.gh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});p.gh=null;}
 function netDropPeer(id,quiet){netPending.delete(id);const p=netPeers[id];if(!p)return;netFreeAv(p.av);netFreeGhost(p);
   delete netPeers[id];if(!quiet){toast('👤 Um jogador saiu da sala');netRefresh();}}
