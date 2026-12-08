@@ -46,6 +46,7 @@ function netFailConnection(message,ch){
   if(ch&&netCl){try{netCl.removeChannel(ch);}catch(e){}}
   if(!ch||netCh===ch)netCh=null;
   clearTimeout(netWait);clearTimeout(netHello);
+  for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
   netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';
@@ -85,7 +86,7 @@ function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='
   switch(m.t){
     case 'hello':if(netHost&&netReady&&m.i===m.f&&!netPeers[m.f]&&!netPending.has(m.f)){if(Object.keys(netPeers).length+netPending.size>=NET_MAX_PEERS)netSend({t:'full',to:m.f});else{netPending.add(m.f);setTimeout(()=>netPending.delete(m.f),30000);netServe(m.f);}}break;
     case 'ack':if(m.to===netId){const tr=netTransfers.get(m.f);if(tr&&Number.isInteger(m.k)&&tr.waiting===m.k)tr.acked=true;}break;
-    case 'full':if(m.to===netId){clearTimeout(netWait);clearTimeout(netHello);if(netCl&&netCh)netCl.removeChannel(netCh);netCh=null;netOn=false;netReady=false;netRefresh();netStatus('Esta sala já atingiu o limite de 15 jogadores.');}break;
+    case 'full':if(m.to===netId)netFailConnection('Esta sala já atingiu o limite de 15 jogadores.',netCh);break;
     case 'transfer_fail':if(m.to===netId&&!netReady)netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);break;
     case 'welcome':if(m.to===netId&&!netReady&&!netSnap)netOnWelcome(m);break;
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
@@ -165,7 +166,7 @@ function netApplySnap(){const sn=netSnap;
     netQ.clear();netDr.length=0;netSnap=null;netReady=true;
     netBuf.splice(0).forEach(netApplyBlocks);
     netRefresh();toast('🌐 Você entrou na sala '+netCode);
-  }catch(e){console.error('[MiniBlocos] snapshot:',e);netSnap=null;netStatus('Não consegui carregar o mundo da sala ('+e.message+'). Saia e tente de novo.');}}
+  }catch(e){console.error('[MiniBlocos] snapshot:',e);netFailConnection('Não consegui carregar o mundo da sala ('+e.message+'). A conexão foi encerrada; tente novamente.',netCh);}}
 // ---------- blocos e portas ----------
 function netDoorRec(r){if(!r||!Array.isArray(r.cells)||r.cells.length!==6||(r.s!==1&&r.s!==-1)||doors.length>=1000)return;
   if(!r.cells.every(c=>Array.isArray(c)&&c.length===3&&c.every(Number.isInteger)&&c[0]>=0&&c[0]<W&&c[1]>=0&&c[1]<H&&c[2]>=0&&c[2]<D))return;
