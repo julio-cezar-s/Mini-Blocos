@@ -153,10 +153,10 @@ function netApplySnap(){const sn=netSnap;
     netRefresh();toast('🌐 Você entrou na sala '+netCode);
   }catch(e){console.error('[MiniBlocos] snapshot:',e);netSnap=null;netStatus('Não consegui carregar o mundo da sala ('+e.message+'). Saia e tente de novo.');}}
 // ---------- blocos e portas ----------
-function netDoorRec(r){if(!r||!Array.isArray(r.cells)||r.cells.length!==6||doors.length>=1000)return;
+function netDoorRec(r){if(!r||!Array.isArray(r.cells)||r.cells.length!==6||(r.s!==1&&r.s!==-1)||doors.length>=1000)return;
   if(!r.cells.every(c=>Array.isArray(c)&&c.length===3&&c.every(Number.isInteger)&&c[0]>=0&&c[0]<W&&c[1]>=0&&c[1]<H&&c[2]>=0&&c[2]<D))return;
   const c0=r.cells[0],d=doors.find(q=>q.cells[0][0]===c0[0]&&q.cells[0][1]===c0[1]&&q.cells[0][2]===c0[2]);
-  if(d)d.s=r.s===-1?-1:1;else doors.push({cells:r.cells.map(c=>[c[0],c[1],c[2]]),s:r.s===-1?-1:1});}
+  if(d)d.s=r.s;else doors.push({cells:r.cells.map(c=>[c[0],c[1],c[2]]),s:r.s});}
 function netApplyBlocks(m){if(!Array.isArray(m.d)||m.d.length>6000||m.d.length%2!==0||(m.dr!==undefined&&(!Array.isArray(m.dr)||m.dr.length>100)))return;
   const d=m.d,ch=new Set(),fireAt=[];netApply=true;
   try{if(Array.isArray(m.dr))m.dr.forEach(netDoorRec);
