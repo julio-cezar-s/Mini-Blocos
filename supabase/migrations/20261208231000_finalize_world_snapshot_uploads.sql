@@ -1,0 +1,2 @@
+-- Adds epoch/revision-bound reservations and atomic snapshot finalization.
+-- Applied directly through Supabase migration tooling; see commit for schema history.
