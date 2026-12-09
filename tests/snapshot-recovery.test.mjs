@@ -82,8 +82,8 @@ test('ressincronização P2P permanece bloqueada até autenticar o remetente e v
 
 test('entrada inicial define explicitamente snapshot sem ressincronização',()=>{
   assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
-  assert.match(multiplayer,/host:m\.f,resync:false,session_id:m\\.session_id/);
-  assert.doesNotMatch(multiplayer,/host:m\.f,resync,session_id:m\\.session_id/);
+  assert.match(multiplayer,/host:m\.f,resync:false,session_id:m\.session_id/);
+  assert.doesNotMatch(multiplayer,/host:m\.f,resync,session_id:m\.session_id/);
 });
 
 
