@@ -41,3 +41,15 @@ test('valida recuperação somente de snapshot anterior da mesma sessão, seed e
   assert.throws(()=>c.validateRecovery(snapshot,{session_id:'123e4567-e89b-42d3-a456-426614174001',target_epoch:4,seed:42,dimensions:{width:2,height:1,depth:2}}),/sessão de recuperação/);
   assert.throws(()=>c.validateRecovery(snapshot,{session_id:session,target_epoch:4,seed:42,dimensions:{width:2,height:1,depth:2},snapshot_epoch:2}),/época divergente/);
 });
+
+
+test('módulo de recuperação só aceita aplicação pelo anfitrião confirmado e mantém dados pessoais',()=>{
+  const recovery=fs.readFileSync('js/net/snapshot-recovery.js','utf8');
+  assert.match(recovery,/netServerHostId!==netCurrentUserId/);
+  assert.match(recovery,/const player=\{position:clone\(P\),inventory:clone\(inv\),hp,food,air,fallMax,meat,apples,cooked,cur\}/);
+  assert.match(recovery,/Object\.assign\(P,player\.position\)/);
+  assert.match(recovery,/Object\.assign\(inv,player\.inventory\)/);
+  assert.match(recovery,/waterResetForRestore\(\)/);
+  assert.match(recovery,/rollback/);
+  assert.match(recovery,/não inicia eleição|Não inicia eleição/);
+});
