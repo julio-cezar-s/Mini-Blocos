@@ -40,13 +40,14 @@ var MBWorldSnapshot = (function(){
     const blocks=input.blocks;
     if(!blocks.length||blocks.length>MAX_BLOCKS)fail('tamanho do mundo');
     validateMetadata(input.metadata,blocks.length);
-    const runs=[];
+    // Pré-aloca no máximo 2 bytes por bloco; evita milhões de números boxed em arrays JS.
+    const rleBuffer=new Uint8Array(blocks.length*2);let rleLength=0;
     for(let i=0;i<blocks.length;){
       const value=blocks[i];let count=1;
       while(i+count<blocks.length&&blocks[i+count]===value&&count<255)count++;
-      runs.push(value,count);i+=count;
+      rleBuffer[rleLength++]=value;rleBuffer[rleLength++]=count;i+=count;
     }
-    const rle=Uint8Array.from(runs),meta=encoder.encode(JSON.stringify(input.metadata));
+    const rle=rleBuffer.subarray(0,rleLength),meta=encoder.encode(JSON.stringify(input.metadata));
     const total=HEADER+rle.length+meta.length;
     if(meta.length>MAX_META||total>MAX_BYTES)fail('snapshot excede limite de 20 MiB');
     const out=new Uint8Array(total),view=new DataView(out.buffer);
