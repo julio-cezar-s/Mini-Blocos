@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0;
+let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -46,7 +46,11 @@ async function netHeartbeatTick(generation){
     if(result.error)throw result.error;
     if(generation!==netHeartbeatGeneration)return;
     const data=result.data;
-    if(!data||data.ok!==true||!data.heartbeat||data.heartbeat.session_id!==netSessionId)throw new Error('Resposta inválida do heartbeat.');
+    if(!data||data.ok!==true||!data.heartbeat||data.heartbeat.session_id!==netSessionId||typeof data.heartbeat.host_user_id!=='string'||!/^[0-9a-f-]{36}$/i.test(data.heartbeat.host_user_id))throw new Error('Resposta inválida do heartbeat.');
+    const previousServerHost=netServerHostId;
+    netServerHostId=data.heartbeat.host_user_id;
+    if(previousServerHost&&previousServerHost!==netServerHostId)console.info('[MiniBlocos] anfitrião oficial atualizado pelo servidor.');
+    if(netHost&&netCurrentUserId&&netServerHostId!==netCurrentUserId){netHost=false;netRefresh();netStatus('A liderança foi alterada pelo servidor. A sincronização do novo anfitrião ainda está em andamento.');}
     netHeartbeatFailures=0;
     netLastHeartbeatAt=Date.now();
     if(Number.isInteger(data.heartbeat.epoch))netEpoch=data.heartbeat.epoch;
@@ -96,7 +100,7 @@ function netFailConnection(message,ch){
   for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
-  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;
+  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';
   netBuf.length=0;netQ.clear();netDr.length=0;
   netRefresh();netStatus(message);
 }
@@ -112,6 +116,9 @@ function netConnect(cb){
       if(auth.error)throw auth.error;
       if(!auth.data.user)throw new Error('O Supabase não retornou uma identidade para este jogador.');
     }
+    const identity=await netCl.auth.getUser();
+    if(identity.error||!identity.data.user)throw identity.error||new Error('Identidade autenticada indisponível.');
+    netCurrentUserId=identity.data.user.id;
     const ch=netCl.channel('mb-'+netCode,{config:{broadcast:{self:false,ack:false}}});
     netCh=ch;
     ch.on('broadcast',{event:'m'},ev=>{try{netRecv(ev.payload);}catch(e){console.error('[MiniBlocos] rede:',e);}});
