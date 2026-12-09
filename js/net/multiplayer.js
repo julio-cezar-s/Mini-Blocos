@@ -149,6 +149,17 @@ function netEncodeWorld(){const rle=[],n=B.length;let i=0;while(i<n){const v=B[i
   const u=Uint8Array.from(rle),out=[],CH=36000;
   for(let k=0;k<u.length;k+=CH){const sub=u.subarray(k,Math.min(k+CH,u.length));let s='';for(let j=0;j<sub.length;j+=8192)s+=String.fromCharCode.apply(null,sub.subarray(j,j+8192));out.push(btoa(s));}
   return out;}
+// Monta somente o estado compartilhado. Inventário, vida, fome, ferramentas e posição pessoal ficam fora.
+function netBuildWorldSnapshot(){
+  const metadata={
+    format_version:1,seed:SEED,dayT,
+    dimensions:{width:W,height:H,depth:D},
+    doors:doors.map(d=>({cells:d.cells.map(c=>[c[0],c[1],c[2]]),s:d.s===-1?-1:1})),
+    chests:JSON.parse(JSON.stringify(chests)),
+    water:waterToSave()
+  };
+  return MBWorldSnapshot.encode({blocks:B,metadata});
+}
 async function netSendSnapPart(to,k,payload,tr){
   for(let attempt=0;attempt<4&&!tr.cancelled;attempt++){
     tr.waiting=k;tr.acked=false;netSend({t:'snap',to,k,...payload});
