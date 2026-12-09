@@ -127,7 +127,7 @@ test('download de snapshot é manual, exige participante conectado e nunca resta
  assert.match(manualDownload,/confirm\('Baixar a cópia mais recente/);
  assert.match(manualDownload,/download-world-snapshot/);
  assert.match(manualDownload,/fetch\(data\.download_url/);
- assert.ok(manualDownload.includes('crypto.subtle.digest("SHA-256"'));
+ assert.ok(manualDownload.includes("crypto.subtle.digest('SHA-256'"));
  assert.match(manualDownload,/MBWorldSnapshot\.decode\(bytes\)/);
  assert.match(manualDownload,/meta\.session_id!==expectedSession/);
  assert.match(manualDownload,/Mundo atual preservado; nenhuma restauração foi feita/);
