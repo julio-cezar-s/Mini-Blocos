@@ -118,3 +118,18 @@ test('liberação de reserva autentica JWT e deriva usuário do token',()=>{
  assert.match(release,/p_user_id:ud\.user\.id/);
  assert.ok(release.includes('Bearer\\s+(.+)'));
 });
+
+const manualDownload=read('js/net/snapshot-download.js');
+test('download de snapshot é manual, exige participante conectado e nunca restaura automaticamente',()=>{
+ assert.match(manualDownload,/get\('snapshotDownload'\)!=='1'/);
+ assert.match(manualDownload,/netOn===true&&netReady===true/);
+ assert.match(manualDownload,/button\.addEventListener\('click'/);
+ assert.match(manualDownload,/confirm\('Baixar a cópia mais recente/);
+ assert.match(manualDownload,/download-world-snapshot/);
+ assert.match(manualDownload,/fetch\(data\.download_url/);
+ assert.match(manualDownload,/crypto\.subtle\.digest\('SHA-256'/);
+ assert.match(manualDownload,/MBWorldSnapshot\.decode\(bytes\)/);
+ assert.match(manualDownload,/meta\.session_id!==expectedSession/);
+ assert.match(manualDownload,/Mundo atual preservado; nenhuma restauração foi feita/);
+ assert.doesNotMatch(manualDownload,/\bB\s*=|localStorage\.setItem|saveMeta\(|netApplyBlocks\(/);
+});
