@@ -62,3 +62,12 @@ test('mundo completo 320×320×36 cabe no limite mesmo no pior caso de RLE',()=>
  assert.equal(decoded.blocks[0],0);
  assert.equal(decoded.blocks[decoded.blocks.length-1],1);
 });
+
+test('validador do mundo é local e nunca faz upload ou grava dados',()=>{
+ const preview=read('js/net/snapshot-preview.js');
+ assert.match(preview,/get\('snapshotPreview'\)==='1'/);
+ assert.match(preview,/netBuildWorldSnapshot\(\)/);
+ assert.match(preview,/crypto\.subtle\.digest\('SHA-256'/);
+ assert.match(preview,/Nada foi enviado nem salvo/);
+ for(const forbidden of ['functions.invoke','storage.from(','fetch(','localStorage','sessionStorage','uploadToSignedUrl'])assert.equal(preview.includes(forbidden),false,'validador local não pode usar '+forbidden);
+});
