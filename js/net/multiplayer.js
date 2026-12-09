@@ -270,7 +270,7 @@ function netApplySnap(){const sn=netSnap;
     if(Number.isFinite(sn.dayT))dayT=((sn.dayT%1)+1)%1;
     const ps=sn.pos||[SP0[0],0,SP0[1]],sp=safeSpawn(ps[0]+1.5,ps[2])||safeSpawn(SP0[0],SP0[1]);
     if(sp){P.x=sp.x;P.y=sp.y;P.z=sp.z;P.vx=P.vy=P.vz=0;fallMax=P.y;stepOff=0;}
-    netQ.clear();netDr.length=0;netSnap=null;netReady=true;
+    netQ.clear();netDr.length=0;netSnap=null;netReady=true;netStartHeartbeat();
     netBuf.splice(0).forEach(netApplyBlocks);
     netRefresh();toast('🌐 Você entrou na sala '+netCode);
   }catch(e){console.error('[MiniBlocos] snapshot:',e);netFailConnection('Não consegui carregar o mundo da sala ('+e.message+'). A conexão foi encerrada; tente novamente.',netCh);}}
