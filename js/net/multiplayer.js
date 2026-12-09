@@ -176,6 +176,14 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
       netSessionId=registered.session_id;
       netEpoch=Number(registered.epoch)||1;
       netRevision=Number(registered.revision)||0;
+      const pulse=await netCl.functions.invoke('heartbeat-world-session',{
+        body:Object.assign({session_id:netSessionId},netPeerPublicKey?{peer_id:netId,public_key:netPeerPublicKey}:{}),
+        headers:{Authorization:'Bearer '+auth.data.session.access_token}
+      });
+      if(pulse.error||!pulse.data||pulse.data.ok!==true||!pulse.data.heartbeat||pulse.data.heartbeat.session_id!==netSessionId||typeof pulse.data.heartbeat.host_user_id!=='string'||!/^[0-9a-f-]{36}$/i.test(pulse.data.heartbeat.host_user_id)||pulse.data.heartbeat.epoch!==netEpoch)throw pulse.error||new Error('Não foi possível confirmar a identidade do anfitrião no servidor.');
+      netServerHostId=pulse.data.heartbeat.host_user_id;
+      netRevision=Number.isSafeInteger(pulse.data.heartbeat.revision)?pulse.data.heartbeat.revision:netRevision;
+      netLastHeartbeatAt=Date.now();
       netStatus('Procurando o anfitrião…');let tries=0;
       const hello=()=>{if(netReady||netSnap||tries>=3)return;tries++;netSend({t:'hello',i:netId});netHello=setTimeout(hello,2500);};hello();
       netWait=setTimeout(()=>{if(!netReady&&!netSnap)netFailConnection('Não achei o anfitrião. Sua entrada foi registrada, mas confira se o criador está com o jogo aberto e tente novamente.',netCh);},9000);
