@@ -152,7 +152,7 @@ function netEncodeWorld(){const rle=[],n=B.length;let i=0;while(i<n){const v=B[i
 // Monta somente o estado compartilhado. Inventário, vida, fome, ferramentas e posição pessoal ficam fora.
 function netBuildWorldSnapshot(){
   const metadata={
-    format_version:1,seed:SEED,dayT,
+    format_version:1,session_id:netSessionId,epoch:netEpoch,revision:netRevision,seed:SEED,dayT,
     dimensions:{width:W,height:H,depth:D},
     doors:doors.map(d=>({cells:d.cells.map(c=>[c[0],c[1],c[2]]),s:d.s===-1?-1:1})),
     chests:JSON.parse(JSON.stringify(chests)),
