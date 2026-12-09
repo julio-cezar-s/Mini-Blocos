@@ -8,6 +8,8 @@ var MBWorldSnapshot = (function(){
   function fail(message){throw new Error('snapshot inválido: '+message);}
   function validateMetadata(m,blockLength){
     if(!m||typeof m!=='object'||Array.isArray(m)||m.format_version!==VERSION)fail('versão dos metadados');
+    const allowed=['format_version','seed','dayT','dimensions','doors','chests','water'];
+    if(Object.keys(m).some(key=>!allowed.includes(key)))fail('campo individual ou desconhecido');
     if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900)fail('seed');
     if(typeof m.dayT!=='number'||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)fail('dia/noite');
     const d=m.dimensions;
