@@ -132,3 +132,21 @@ test('cliente gera chave ECDSA P-256 e envia a chave pública no heartbeat auten
   assert.match(multiplayer,/peer_id:netId,public_key:netPeerPublicKey/);
   assert.match(multiplayer,/heartbeat-world-session/);
 });
+
+
+test('utilitário criptográfico P-256 canonicaliza, assina, verifica e rejeita adulteração',async()=>{
+  const {webcrypto}=await import('node:crypto');
+  const context={TextEncoder,Uint8Array,JSON,Object,Array,Number,String,TypeError,RangeError,Error,btoa,atob,crypto:webcrypto};
+  vm.runInNewContext(fs.readFileSync('js/net/peer-crypto.js','utf8'),context);
+  const api=context.MBPeerCrypto;
+  assert.equal(api.canonicalize({z:1,a:{y:true,x:'ok'}}),'{"a":{"x":"ok","y":true},"z":1}');
+  const pair=await api.createKeyPair();
+  const payload={t:'welcome',session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:4,transfer_id:'transfer-01'};
+  const signature=await api.sign(pair.privateKey,payload);
+  assert.equal(await api.verify(pair.publicKey,payload,signature),true);
+  assert.equal(await api.verify(pair.publicKey,{...payload,epoch:5},signature),false);
+  assert.equal(await api.verify(pair.publicKey,payload,signature.slice(0,-1)+'A'),false);
+  assert.equal(await api.digest({b:2,a:1}),await api.digest({a:1,b:2}));
+  assert.match(api.randomId(),/^[A-Za-z0-9_-]{22}$/);
+  assert.throws(()=>api.canonicalize({bad:Infinity}),/não finito/);
+});
