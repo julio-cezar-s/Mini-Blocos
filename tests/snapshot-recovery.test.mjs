@@ -72,19 +72,9 @@ test('download de recuperação exige autoridade recente, manifesto exato, orige
 });
 
 
-test('protocolo de ressincronização exige época e anfitrião oficial e preserva posição pessoal',()=>{
-  assert.match(multiplayer,/case 'resync_hello':if\(netHost&&netReady&&m\.session_id===netSessionId&&m\.epoch===netEpoch/);
-  assert.match(multiplayer,/netServerHostId!==netCurrentUserId/);
-  assert.match(multiplayer,/host_user_id:netCurrentUserId,session_id:netSessionId,epoch:netEpoch,revision:netRevision/);
-  assert.match(multiplayer,/m\.host_user_id!==netServerHostId/);
-  assert.match(multiplayer,/m\.session_id!==netSessionId/);
-  assert.match(multiplayer,/m\.epoch!==netEpoch/);
-  assert.match(multiplayer,/if\(!sn\.resync\)\{const ps=sn\.pos/);
-  assert.match(multiplayer,/netResyncNeeded&&Date\.now\(\)-netResyncAt>=2500/);
-  assert.match(multiplayer,/netHostId=sn\.host;netResyncNeeded=false/);
-});
-
-
-test('ressincronização enfileira deltas e reinicia com segurança se o buffer lotar',()=>{
-  assert.match(multiplayer,/if\(netSnap&&netSnap\.resync\)\{if\(netBuf\.length<NET_MAX_BUF\)netBuf\.push\(m\);else\{netSnap=null;netBuf\.length=0;netResyncNeeded=true;netResyncAt=Date\.now\(\);\}\}/);
+test('ressincronização P2P permanece bloqueada até autenticar o remetente e validar a transferência',()=>{
+  assert.match(multiplayer,/case 'resync_hello':break/);
+  assert.match(multiplayer,/case 'welcome':if\(m\.to===netId&&!netReady&&!netSnap&&m\.resync!==true\)netOnWelcome\(m\)/);
+  assert.match(multiplayer,/function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\)return/);
+  assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
 });
