@@ -37,6 +37,20 @@ var MBWorldSnapshot = (function(){
       !Number.isInteger(m.water[i+1])||m.water[i+1]<1||m.water[i+1]>8)fail('célula de água');
     return true;
   }
+  function validateRecovery(decoded,expected){
+    if(!decoded||!(decoded.blocks instanceof Uint8Array)||!decoded.metadata)fail('pacote de recuperação');
+    if(!expected||typeof expected!=='object')fail('contexto de recuperação');
+    const m=decoded.metadata;
+    validateMetadata(m,decoded.blocks.length);
+    if(typeof expected.session_id!=='string'||m.session_id!==expected.session_id)fail('sessão de recuperação');
+    if(!Number.isSafeInteger(expected.target_epoch)||expected.target_epoch<2||m.epoch>=expected.target_epoch)fail('época de origem não anterior à nova época');
+    if(!Number.isInteger(expected.seed)||m.seed!==expected.seed)fail('seed incompatível');
+    const d=expected.dimensions;
+    if(!d||m.dimensions.width!==d.width||m.dimensions.height!==d.height||m.dimensions.depth!==d.depth)fail('dimensões incompatíveis');
+    if(expected.snapshot_epoch!==undefined&&m.epoch!==expected.snapshot_epoch)fail('época divergente do manifesto');
+    if(expected.snapshot_revision!==undefined&&m.revision!==expected.snapshot_revision)fail('revisão divergente do manifesto');
+    return true;
+  }
   function encode(input){
     if(!input||!(input.blocks instanceof Uint8Array))fail('blocos');
     const blocks=input.blocks;
@@ -80,5 +94,5 @@ var MBWorldSnapshot = (function(){
     if(offset!==blockLength)fail('mundo incompleto');
     return {blocks,metadata:meta};
   }
-  return Object.freeze({encode,decode,validateMetadata,version:VERSION,maxBytes:MAX_BYTES});
+  return Object.freeze({encode,decode,validateMetadata,validateRecovery,version:VERSION,maxBytes:MAX_BYTES});
 })();
