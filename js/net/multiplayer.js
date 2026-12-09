@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0;
+let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusy=false,netHeartbeatFailures=0,netLastHeartbeatAt=0;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -21,6 +21,49 @@ const netSleep=ms=>new Promise(r=>setTimeout(r,ms));
 const netOkId=v=>Number.isInteger(v)&&(v===0||!!T[v]||(v>=26&&v<=33));
 const netLink=()=>location.origin+location.pathname+'?sala='+netCode+'&seed='+SEED;
 function netStatus(s){const e=netEl('nst');if(e)e.textContent=s;}
+function netStopHeartbeat(){
+  netHeartbeatGeneration++;
+  if(netHeartbeatTimer)clearTimeout(netHeartbeatTimer);
+  netHeartbeatTimer=0;netHeartbeatBusy=false;netHeartbeatFailures=0;
+}
+function netScheduleHeartbeat(generation,delay){
+  if(generation!==netHeartbeatGeneration||!netOn||!netReady||!netSessionId)return;
+  if(netHeartbeatTimer)clearTimeout(netHeartbeatTimer);
+  netHeartbeatTimer=setTimeout(()=>netHeartbeatTick(generation),delay);
+}
+async function netHeartbeatTick(generation){
+  if(generation!==netHeartbeatGeneration||!netOn||!netReady||!netSessionId)return;
+  if(netHeartbeatBusy){netScheduleHeartbeat(generation,3000);return;}
+  netHeartbeatBusy=true;
+  try{
+    const auth=await netCl.auth.getSession();
+    const token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
+    if(auth.error||!token)throw auth.error||new Error('Sessão de jogador indisponível.');
+    const result=await netCl.functions.invoke('heartbeat-world-session',{
+      body:{session_id:netSessionId},
+      headers:{Authorization:'Bearer '+token}
+    });
+    if(result.error)throw result.error;
+    const data=result.data;
+    if(!data||data.ok!==true||!data.heartbeat||data.heartbeat.session_id!==netSessionId)throw new Error('Resposta inválida do heartbeat.');
+    netHeartbeatFailures=0;
+    netLastHeartbeatAt=Date.now();
+    if(Number.isInteger(data.heartbeat.epoch))netEpoch=data.heartbeat.epoch;
+    if(Number.isInteger(data.heartbeat.revision))netRevision=data.heartbeat.revision;
+  }catch(e){
+    netHeartbeatFailures++;
+    if(netHeartbeatFailures===1||netHeartbeatFailures%3===0)console.warn('[MiniBlocos] heartbeat falhou ('+netHeartbeatFailures+'): ',e);
+  }finally{
+    netHeartbeatBusy=false;
+    netScheduleHeartbeat(generation,15000);
+  }
+}
+function netStartHeartbeat(){
+  netStopHeartbeat();
+  if(!netOn||!netReady||!netSessionId||!netCl)return;
+  const generation=netHeartbeatGeneration;
+  netScheduleHeartbeat(generation,0);
+}
 function netSend(m){if(!netOn||!netCh)return;const payload=Object.assign({},m,{f:netId});try{return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio:',e));}catch(e){console.warn('[MiniBlocos] envio:',e);}}
 function netRefresh(){const inRoom=netOn&&netReady,n=Object.keys(netPeers).length;
   netEl('nbtns').style.display=netOn?'none':'flex';netEl('njoin').style.display=netOn?'none':'flex';
@@ -44,6 +87,7 @@ function netCfg(){
   return{url,key};}
 function netFailConnection(message,ch){
   if(ch&&netCh!==ch)return;
+  netStopHeartbeat();
   if(ch&&netCl){try{netCl.removeChannel(ch);}catch(e){}}
   if(!ch||netCh===ch)netCh=null;
   clearTimeout(netWait);clearTimeout(netHello);
@@ -91,7 +135,7 @@ function netCreate(){netHost=true;netCode=netRand();
       netSessionId=registered.session_id;
       netEpoch=Number(registered.epoch)||1;
       netRevision=Number(registered.revision)||0;
-      netReady=true;netRefresh();toast('🌐 Sala '+netCode+' criada');
+      netReady=true;netStartHeartbeat();netRefresh();toast('🌐 Sala '+netCode+' criada');
     }catch(e){
       console.error('[MiniBlocos] registro da sala:',e);
       netFailConnection('Não foi possível registrar a sala no servidor. A sala não foi criada; tente novamente.',netCh);
@@ -125,7 +169,7 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
       netFailConnection(full?'Esta sala já atingiu o limite de 15 jogadores.':missing?'Sala não encontrada ou não está mais disponível.':'Não foi possível registrar sua entrada na sala. Confira o código e tente novamente.',netCh);
     }
   });}
-function netLeave(){try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
+function netLeave(){netStopHeartbeat();try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
   netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netBuf.length=0;netQ.clear();netDr.length=0;
