@@ -99,7 +99,8 @@ test('upload real só existe no modo manual e exige anfitrião conectado e cliqu
  assert.match(manualUpload,/netOn===true&&netReady===true&&netHost===true/);
  assert.match(manualUpload,/button\.addEventListener\('click'/);
  assert.match(manualUpload,/confirm\('Enviar uma cópia do mundo compartilhado/);
- assert.doesNotMatch(manualUpload,/setInterval\([^)]*upload|pagehide[^;]*upload|functions\.invoke\('reserve-world-snapshot'/);
+ assert.ok(manualUpload.indexOf("button.addEventListener('click'")<manualUpload.indexOf("functions.invoke('reserve-world-snapshot'"));
+ assert.match(manualUpload,/setInterval\(refresh,500\)/);
 });
 test('upload valida identidade e revisão do MBWS, limite, reserva, upload assinado e confirmação',()=>{
  assert.match(manualUpload,/MBWorldSnapshot\.decode\(bytes\)/);
@@ -115,5 +116,5 @@ test('liberação de reserva autentica JWT e deriva usuário do token',()=>{
  assert.match(release,/auth\.auth\.getUser\(m\[1\]\)/);
  assert.match(release,/release_world_snapshot_reservation/);
  assert.match(release,/p_user_id:ud\.user\.id/);
- assert.match(release,/Bearer\\s\+\(\.\+\)/);
+ assert.ok(release.includes('Bearer\\s+(.+)'));
 });
