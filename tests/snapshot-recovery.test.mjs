@@ -101,7 +101,7 @@ test('registro server-side vincula peer Realtime à identidade autenticada e à 
   assert.match(migration,/public\.register_world_peer/);
   assert.match(migration,/public\.authorize_world_peer/);
   assert.match(migration,/user_id=v_session\.host_user_id/);
-  assert.match(migration,/last_seen_at>=pg_catalog\.clock_timestamp\(\)-interval '45 seconds'/);
+  assert.match(migration,/last_seen_at\\s*>=\\s*pg_catalog\\.clock_timestamp\\(\\)\\s*-\\s*interval '45 seconds'/);
   assert.match(migration,/revoke all on function public\.register_world_peer/);
   assert.match(migration,/revoke all on function public\.authorize_world_peer/);
 });
