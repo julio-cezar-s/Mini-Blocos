@@ -55,3 +55,19 @@ test('limpeza de órfãos só remove snapshots de produção expirados, falhos e
  assert.ok(orphanCleanup.includes('bucket.remove([info.storage_path])'));
  assert.ok(orphanCleanup.includes('storage_object_still_exists'));
 });
+
+const versioning=read('supabase/migrations/20261209040000_advance_world_revision_on_snapshot_finalize.sql');
+test('reserva e finalização serializam locks na ordem sessão, quota e reserva',()=>{
+ const reserveFn=versioning.slice(versioning.indexOf('function public.reserve_world_snapshot'),versioning.indexOf('function public.finalize_world_snapshot'));
+ const finalizeFn=versioning.slice(versioning.indexOf('function public.finalize_world_snapshot'));
+ assert.ok(reserveFn.indexOf('from private.world_sessions where session_id=p_session_id for update')<reserveFn.indexOf('from private.world_storage_quota where singleton=true for update'));
+ assert.ok(finalizeFn.indexOf('from private.world_sessions where session_id=v_session_id for update')<finalizeFn.indexOf('from private.world_storage_quota where singleton=true for update'));
+ assert.ok(finalizeFn.indexOf('from private.world_storage_quota where singleton=true for update')<finalizeFn.indexOf('from private.world_storage_reservations'));
+});
+test('finalização avança revisão exatamente uma vez e repetição idêntica é idempotente',()=>{
+ assert.match(versioning,/set revision=revision\+1/);
+ assert.match(versioning,/v_res\.status='finalized'/);
+ assert.match(versioning,/v_snapshot_status='complete' and v_snapshot_checksum=p_checksum and v_snapshot_size=p_actual_size/);
+ assert.match(confirm,/r\.status!=="reserved"&&r\.status!=="finalized"/);
+ assert.match(confirm,/r\.status==="reserved"&&new Date\(r\.expires_at\)/);
+});
