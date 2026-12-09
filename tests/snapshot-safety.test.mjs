@@ -18,6 +18,7 @@ test('painel só aparece quando solicitado e em sala nova cujo usuário é anfit
  assert.match(client,/netSessionId/);
  assert.doesNotMatch(client,/RDNCA|62255c0e/);
 });
+test('resultado do teste não é sobrescrito pelo atualizador periódico do painel',()=>{ assert.match(client,/hasRun=true;busy=true/); assert.match(client,/if\(!busy&&!hasRun\)setStatus/); });
 test('cliente envia somente fixture binária fixa de 1 KiB',()=>{
  assert.match(client,/new Uint8Array\(1024\)/);assert.match(client,/bytes\.fill\(77\)/);assert.match(client,/blob\.size!==1024/);
  for(const forbidden of ['saveMeta(','netEncodeWorld(','miniblocos_v1','localStorage'])assert.equal(client.includes(forbidden),false,'cliente de teste não pode acessar '+forbidden);
