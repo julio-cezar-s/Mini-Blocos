@@ -42,11 +42,46 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "test_snapshot_not_found" }, 404);
     }
 
-    const { error: removeError } =
-      await admin.storage.from("world-snapshots").remove([info.storage_path]);
-    if (removeError) {
-      console.error("test snapshot object removal failed", removeError.message);
-      return reply({ error: "storage_cleanup_failed" }, 409);
+    if (info.reservation_id !== body.reservation_id ||
+        info.session_id !== "62255c0e-9fcd-4d17-b335-d6070c67efe9" ||
+        !["reserved", "uploaded", "finalized", "released"].includes(info.status)) {
+      return reply({ error: "test_snapshot_scope_mismatch" }, 409);
+    }
+    const pathParts = info.storage_path.split("/");
+    if (pathParts.length !== 4 ||
+        pathParts[0] !== info.session_id ||
+        !/^\\d+$/.test(pathParts[1]) ||
+        !/^\\d+$/.test(pathParts[2]) ||
+        pathParts[3] !== body.reservation_id + ".bin") {
+      return reply({ error: "test_snapshot_path_invalid" }, 409);
+    }
+
+    const bucket = admin.storage.from("world-snapshots");
+    const folder = pathParts.slice(0, 3).join("/");
+    const fileName = pathParts[3];
+    const { data: beforeRemoval, error: listBeforeError } =
+      await bucket.list(folder, { search: fileName, limit: 2 });
+    if (listBeforeError) {
+      console.error("test snapshot pre-cleanup verification failed", listBeforeError.message);
+      return reply({ error: "storage_verification_failed" }, 409);
+    }
+
+    if ((beforeRemoval ?? []).some((item) => item.name === fileName)) {
+      const { error: removeError } = await bucket.remove([info.storage_path]);
+      if (removeError) {
+        console.error("test snapshot object removal failed", removeError.message);
+        return reply({ error: "storage_cleanup_failed" }, 409);
+      }
+    }
+
+    const { data: afterRemoval, error: listAfterError } =
+      await bucket.list(folder, { search: fileName, limit: 2 });
+    if (listAfterError) {
+      console.error("test snapshot post-cleanup verification failed", listAfterError.message);
+      return reply({ error: "storage_verification_failed" }, 409);
+    }
+    if ((afterRemoval ?? []).some((item) => item.name === fileName)) {
+      return reply({ error: "storage_object_still_exists" }, 409);
     }
 
     const { data: cleaned, error: cleanupError } = await admin.rpc("cleanup_test_world_snapshot", {
