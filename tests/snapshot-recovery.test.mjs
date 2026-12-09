@@ -120,7 +120,8 @@ test('endpoint de autorização valida JWT e consulta o host oficial no servidor
   assert.match(endpoint,/admin\.rpc\("authorize_world_peer"/);
   assert.match(endpoint,/data\.peer_id !== peerId/);
   assert.match(endpoint,/data\.epoch !== epoch/);
-  assert.match(endpoint,/authorization\.match\(\/\^Bearer/);
+  assert.match(endpoint,/authorization\.match\(\/\^Bearer\\s\+/);
+  assert.doesNotMatch(endpoint,/Bearer\\\\s/);
   assert.match(endpoint,/authClient\.auth\.getUser/);
 });
 
