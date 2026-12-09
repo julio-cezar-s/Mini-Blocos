@@ -85,3 +85,10 @@ test('entrada inicial define explicitamente snapshot sem ressincronização',()=
   assert.match(multiplayer,/host:m\.f,resync:false,session_id:m\.session_id/);
   assert.doesNotMatch(multiplayer,/host:m\.f,resync,session_id:m\.session_id/);
 });
+
+
+test('join-world-session reconhece corretamente o prefixo Bearer do JWT',()=>{
+  const join=fs.readFileSync('supabase/functions/join-world-session/index.ts','utf8');
+  assert.match(join,/authorization\.match\(\/\^Bearer\\s\+\(\.\+\)\$\/i\)/);
+  assert.doesNotMatch(join,/authorization\.match\(\/\^Bearer\\\\s\+/);
+});
