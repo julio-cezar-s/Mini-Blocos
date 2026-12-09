@@ -194,7 +194,7 @@ function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='
     case 'transfer_fail':if(m.to===netId&&!netReady)netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);break;
     case 'welcome':if(m.to===netId&&((!netReady&&!netSnap)||m.resync===true))netOnWelcome(m);break;
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
-    case 'blk':if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
+    case 'blk':if(netSnap&&netSnap.resync){if(netBuf.length<NET_MAX_BUF)netBuf.push(m);else{netSnap=null;netBuf.length=0;netResyncNeeded=true;netResyncAt=Date.now();}}else if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
     case 'ps':if(netReady)netPeer(m);break;
     case 'bye':if(!netHost&&m.f===netHostId){netLeave();netStatus('O anfitrião encerrou a sala. Você foi desconectado.');toast('🌐 O anfitrião encerrou a sala.');}else netDropPeer(m.f);break;
     case 'tm':if(netReady&&!netHost&&m.f===netHostId&&Number.isFinite(m.d)&&m.d>=0&&m.d<=1)dayT=m.d;break;}}
