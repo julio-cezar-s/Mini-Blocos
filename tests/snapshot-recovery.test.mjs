@@ -123,3 +123,11 @@ test('endpoint de autorização valida JWT e consulta o host oficial no servidor
   assert.match(endpoint,/authorization\.match\(\/\^Bearer/);
   assert.match(endpoint,/authClient\.auth\.getUser/);
 });
+
+
+test('cliente gera chave ECDSA P-256 e envia a chave pública no heartbeat autenticado',()=>{
+  assert.match(multiplayer,/generateKey\(\{name:'ECDSA',namedCurve:'P-256'\},true,\['sign','verify'\]\)/);
+  assert.match(multiplayer,/exportKey\('jwk',netPeerKeyPair\.publicKey\)/);
+  assert.match(multiplayer,/peer_id:netId,public_key:netPeerPublicKey/);
+  assert.match(multiplayer,/heartbeat-world-session/);
+});
