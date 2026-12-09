@@ -52,6 +52,7 @@ async function netHeartbeatTick(generation){
     if(Number.isInteger(data.heartbeat.epoch))netEpoch=data.heartbeat.epoch;
     if(Number.isInteger(data.heartbeat.revision))netRevision=data.heartbeat.revision;
   }catch(e){
+    if(generation!==netHeartbeatGeneration)return;
     netHeartbeatFailures++;
     if(netHeartbeatFailures===1||netHeartbeatFailures%3===0)console.warn('[MiniBlocos] heartbeat falhou ('+netHeartbeatFailures+'): ',e);
   }finally{
