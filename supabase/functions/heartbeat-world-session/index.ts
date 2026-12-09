@@ -70,7 +70,29 @@ Deno.serve(async (req: Request) => {
       return response({ error: "member_not_active" }, 409);
     }
 
-    return response({ ok: true, heartbeat: data });
+    const peerId = typeof body.peer_id === "string" ? body.peer_id.trim() : "";
+    const publicKey = body.public_key;
+    let peerRegistered = false;
+    if (peerId || publicKey) {
+      if (!/^[a-z0-9]{6}$/.test(peerId) || !publicKey || typeof publicKey !== "object" || Array.isArray(publicKey)) {
+        return response({ error: "invalid_peer_registration" }, 400);
+      }
+      const { data: peerData, error: peerError } = await admin.rpc("register_world_peer", {
+        p_session_id: sessionId,
+        p_user_id: authData.user.id,
+        p_peer_id: peerId,
+        p_epoch: data.epoch,
+        p_public_key: publicKey,
+      });
+      if (peerError) {
+        console.error("World peer registration failed:", peerError.message);
+        return response({ error: "peer_registration_failed" }, 409);
+      }
+      peerRegistered = !!peerData && peerData.registered === true;
+      if (!peerRegistered) return response({ error: "peer_registration_rejected" }, 409);
+    }
+
+    return response({ ok: true, heartbeat: data, peer_registered: peerRegistered });
   } catch (error) {
     console.error("Unexpected heartbeat error:", error);
     return response({ error: "internal_server_error" }, 500);
