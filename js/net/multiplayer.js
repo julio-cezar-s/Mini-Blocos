@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusy=false,netHeartbeatFailures=0,netLastHeartbeatAt=0;
+let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -24,7 +24,7 @@ function netStatus(s){const e=netEl('nst');if(e)e.textContent=s;}
 function netStopHeartbeat(){
   netHeartbeatGeneration++;
   if(netHeartbeatTimer)clearTimeout(netHeartbeatTimer);
-  netHeartbeatTimer=0;netHeartbeatBusy=false;netHeartbeatFailures=0;
+  netHeartbeatTimer=0;netHeartbeatFailures=0;
 }
 function netScheduleHeartbeat(generation,delay){
   if(generation!==netHeartbeatGeneration||!netOn||!netReady||!netSessionId)return;
@@ -33,8 +33,8 @@ function netScheduleHeartbeat(generation,delay){
 }
 async function netHeartbeatTick(generation){
   if(generation!==netHeartbeatGeneration||!netOn||!netReady||!netSessionId)return;
-  if(netHeartbeatBusy){netScheduleHeartbeat(generation,3000);return;}
-  netHeartbeatBusy=true;
+  if(netHeartbeatBusyGeneration===generation){netScheduleHeartbeat(generation,3000);return;}
+  netHeartbeatBusyGeneration=generation;
   try{
     const auth=await netCl.auth.getSession();
     const token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
@@ -44,6 +44,7 @@ async function netHeartbeatTick(generation){
       headers:{Authorization:'Bearer '+token}
     });
     if(result.error)throw result.error;
+    if(generation!==netHeartbeatGeneration)return;
     const data=result.data;
     if(!data||data.ok!==true||!data.heartbeat||data.heartbeat.session_id!==netSessionId)throw new Error('Resposta inválida do heartbeat.');
     netHeartbeatFailures=0;
@@ -54,7 +55,7 @@ async function netHeartbeatTick(generation){
     netHeartbeatFailures++;
     if(netHeartbeatFailures===1||netHeartbeatFailures%3===0)console.warn('[MiniBlocos] heartbeat falhou ('+netHeartbeatFailures+'): ',e);
   }finally{
-    netHeartbeatBusy=false;
+    if(netHeartbeatBusyGeneration===generation)netHeartbeatBusyGeneration=0;
     netScheduleHeartbeat(generation,15000);
   }
 }
