@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0;
+let netWelcomeChecking=false,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -70,6 +70,8 @@ function netStartHeartbeat(){
   const generation=netHeartbeatGeneration;
   netScheduleHeartbeat(generation,0);
 }
+function netWelcomePayload(m){return{t:'welcome',f:m.f,to:m.to,seed:m.seed,n:m.n,pos:m.pos,dayT:m.dayT,resync:m.resync===true,host_user_id:m.host_user_id,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash};}
+function netSnapPartPayload(m,digest){return{session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k,digest};}
 function netSend(m){if(!netOn||!netCh)return;const payload=Object.assign({},m,{f:netId});try{return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio:',e));}catch(e){console.warn('[MiniBlocos] envio:',e);}}
 function netRefresh(){const inRoom=netOn&&netReady,n=Object.keys(netPeers).length;
   netEl('nbtns').style.display=netOn?'none':'flex';netEl('njoin').style.display=netOn?'none':'flex';
@@ -199,7 +201,7 @@ function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='
     case 'ack':if(m.to===netId){const tr=netTransfers.get(m.f);if(tr&&Number.isInteger(m.k)&&tr.waiting===m.k)tr.acked=true;}break;
     case 'full':if(m.to===netId)netFailConnection('Esta sala já atingiu o limite de 15 jogadores.',netCh);break;
     case 'transfer_fail':if(m.to===netId&&!netReady)netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);break;
-    case 'welcome':if(m.to===netId&&!netReady&&!netSnap&&m.resync!==true)netOnWelcome(m);break;
+    case 'welcome':if(m.to===netId&&!netReady&&!netSnap&&m.resync!==true)netOnWelcome(m).catch(e=>console.warn('[MiniBlocos] welcome rejeitado:',e));break;
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
     case 'blk':if(netSnap&&netSnap.resync){if(netBuf.length<NET_MAX_BUF)netBuf.push(m);else{netSnap=null;netBuf.length=0;netResyncNeeded=true;netResyncAt=Date.now();}}else if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
     case 'ps':if(netReady)netPeer(m);break;
@@ -222,29 +224,51 @@ function netBuildWorldSnapshot(){
   return MBWorldSnapshot.encode({blocks:B,metadata});
 }
 async function netSendSnapPart(to,k,payload,tr){
+  const body=k===-1?{meta:payload.meta}:{d:payload.d};
+  const digest=await MBPeerCrypto.digest(body);
+  const signed=netSnapPartPayload({session_id:netSessionId,epoch:netEpoch,transfer_id:tr.transfer_id,k},digest);
+  const signature=await MBPeerCrypto.sign(netPeerKeyPair.privateKey,signed);
   for(let attempt=0;attempt<4&&!tr.cancelled;attempt++){
-    tr.waiting=k;tr.acked=false;netSend({t:'snap',to,k,...payload});
+    tr.waiting=k;tr.acked=false;netSend({t:'snap',to,k,...body,transfer_id:tr.transfer_id,session_id:netSessionId,epoch:netEpoch,signature});
     for(let wait=0;wait<20&&!tr.cancelled;wait++){await netSleep(100);if(tr.acked)return true;}
   }
   return false;
 }
-async function netServe(to,resync){if(!to||netTransfers.has(to)||!netHost||!netReady||netServerHostId!==netCurrentUserId||!netLastHeartbeatAt||Date.now()-netLastHeartbeatAt>45000)return;
-  const enc=netEncodeWorld(),tr={waiting:null,acked:false,cancelled:false};netTransfers.set(to,tr);
-  const wd=waterToSave(),meta={doors:doors.map(d=>({cells:d.cells,s:d.s===-1?-1:1})),chests:chests,wd:wd.length<=30000?wd:[]};
-  netSend({t:'welcome',to,seed:SEED,n:enc.length,pos:[P.x,P.y,P.z],dayT,resync:resync===true,host_user_id:netCurrentUserId,session_id:netSessionId,epoch:netEpoch,revision:netRevision});
-  await netSleep(250);
-  if(tr.cancelled)return;
-  let ok=await netSendSnapPart(to,-1,{meta},tr);
-  for(let k=0;ok&&k<enc.length;k++)ok=await netSendSnapPart(to,k,{d:enc[k]},tr);
-  netTransfers.delete(to);
-  if(!ok&&!tr.cancelled){netPending.delete(to);netSend({t:'transfer_fail',to});}}
+async function netServe(to,resync){if(!to||netTransfers.has(to)||!netHost||!netReady||!netPeerKeyPair||!netServerHostId||netServerHostId!==netCurrentUserId||!netLastHeartbeatAt||Date.now()-netLastHeartbeatAt>45000)return;
+  const enc=netEncodeWorld(),wd=waterToSave(),meta={doors:doors.map(d=>({cells:d.cells,s:d.s===-1?-1:1})),chests:chests,wd:wd.length<=30000?wd:[]};
+  const tr={waiting:null,acked:false,cancelled:false,transfer_id:MBPeerCrypto.randomId()};netTransfers.set(to,tr);
+  try{
+    const manifest_hash=await MBPeerCrypto.digest({meta,parts:enc});
+    const welcome={t:'welcome',to,seed:SEED,n:enc.length,pos:[P.x,P.y,P.z],dayT,resync:resync===true,host_user_id:netCurrentUserId,session_id:netSessionId,epoch:netEpoch,revision:netRevision,transfer_id:tr.transfer_id,manifest_hash};
+    welcome.signature=await MBPeerCrypto.sign(netPeerKeyPair.privateKey,netWelcomePayload(Object.assign({f:netId},welcome)));
+    if(tr.cancelled)return;
+    netSend(welcome);
+    await netSleep(250);
+    if(tr.cancelled)return;
+    let ok=await netSendSnapPart(to,-1,{meta},tr);
+    for(let k=0;ok&&k<enc.length;k++)ok=await netSendSnapPart(to,k,{d:enc[k]},tr);
+    netTransfers.delete(to);
+    if(!ok&&!tr.cancelled){netPending.delete(to);netSend({t:'transfer_fail',to});}
+  }catch(error){netTransfers.delete(to);netPending.delete(to);console.error('[MiniBlocos] assinatura do snapshot:',error);netSend({t:'transfer_fail',to});}}
 // quem entra
-function netOnWelcome(m){if(m.resync===true||netReady||netSnap)return;
-  if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
-  clearTimeout(netWait);clearTimeout(netHello);
-  if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}   // mundo diferente: recarrega já com a seed da sala
-  netHostId=m.f;netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f,resync:false,session_id:m.session_id,epoch:m.epoch,revision:m.revision};netStatus('Baixando o mundo… 0/'+m.n);
-  setTimeout(()=>{if(netSnap&&!netReady)netFailConnection('A transferência do mundo demorou demais. A conexão foi encerrada; tente entrar novamente.',netCh);},120000);}
+async function netOnWelcome(m){if(m.resync===true||netReady||netSnap||netWelcomeChecking)return;
+  netWelcomeChecking=true;
+  try{
+    if(!netPeerKeyPair||!netCurrentUserId||!netSessionId||m.session_id!==netSessionId||m.epoch!==netEpoch||m.host_user_id!==netServerHostId||m.host_user_id===netCurrentUserId||!Number.isSafeInteger(m.revision)||m.revision<0||typeof m.transfer_id!=='string'||!/^[A-Za-z0-9_-]{22}$/.test(m.transfer_id)||typeof m.manifest_hash!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(m.manifest_hash)||typeof m.signature!=='string')return;
+    if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
+    const auth=await netCl.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
+    if(auth.error||!token)throw auth.error||new Error('sessão autenticada indisponível');
+    const result=await netCl.functions.invoke('authorize-world-peer',{body:{session_id:netSessionId,peer_id:m.f,epoch:m.epoch},headers:{Authorization:'Bearer '+token}});
+    if(result.error)throw result.error;
+    const binding=result.data&&result.data.authorization;
+    if(!result.data||result.data.ok!==true||!binding||binding.session_id!==netSessionId||binding.peer_id!==m.f||binding.epoch!==m.epoch||binding.host_user_id!==netServerHostId||!await MBPeerCrypto.verify(binding.public_key,netWelcomePayload(m),m.signature))return;
+    clearTimeout(netWait);clearTimeout(netHello);
+    if(m.seed!==SEED){netStatus('Entrando na sala…');location.replace(location.pathname+'?sala='+netCode+'&seed='+m.seed);return;}
+    netHostId=m.f;
+    netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f,resync:false,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash,public_key:binding.public_key,pending:new Set(),verified:false};
+    netStatus('Baixando o mundo… 0/'+m.n);
+    setTimeout(()=>{if(netSnap&&!netReady)netFailConnection('A transferência do mundo demorou demais. A conexão foi encerrada; tente entrar novamente.',netCh);},120000);
+  }finally{netWelcomeChecking=false;}}
 function netValidMeta(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return false;
   if(m.doors!==undefined){
@@ -264,11 +288,30 @@ function netValidMeta(m){
   }
   return true;
 }
-function netOnSnap(m){if(!netSnap||m.f!==netSnap.host||!Number.isInteger(m.k))return;
-  if(m.k===-1){if(!netValidMeta(m.meta))return;netSnap.meta=m.meta;netSend({t:'ack',to:netSnap.host,k:-1});}
-  else if(m.k>=0&&m.k<netSnap.n&&typeof m.d==='string'&&m.d.length>0&&m.d.length<=NET_MAX_PART_CHARS){if(!netSnap.parts[m.k]){netSnap.parts[m.k]=m.d;netSnap.got++;}netSend({t:'ack',to:netSnap.host,k:m.k});}else return;
-  netStatus('Baixando o mundo… '+netSnap.got+'/'+netSnap.n);
-  if(netSnap.meta&&netSnap.got===netSnap.n)netApplySnap();}
+async function netOnSnap(m){
+  const sn=netSnap;
+  if(!sn||m.f!==sn.host||m.to!==netId||m.transfer_id!==sn.transfer_id||m.session_id!==sn.session_id||m.epoch!==sn.epoch||!Number.isSafeInteger(m.k)||m.k< -1||m.k>=sn.n)return;
+  if(sn.pending.has(m.k))return;
+  if(m.k===-1){if(!netValidMeta(m.meta))return;}else if(typeof m.d!=='string'||m.d.length===0||m.d.length>NET_MAX_PART_CHARS)return;
+  if(m.k===-1?sn.meta!==null:!!sn.parts[m.k]){netSend({t:'ack',to:sn.host,k:m.k});return;}
+  sn.pending.add(m.k);
+  try{
+    const body=m.k===-1?{meta:m.meta}:{d:m.d};
+    const digest=await MBPeerCrypto.digest(body);
+    const signed=netSnapPartPayload({session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k},digest);
+    if(!await MBPeerCrypto.verify(sn.public_key,signed,m.signature))return;
+    if(netSnap!==sn)return;
+    if(m.k===-1)sn.meta=m.meta;else{sn.parts[m.k]=m.d;sn.got++;}
+    netSend({t:'ack',to:sn.host,k:m.k});
+    netStatus('Baixando o mundo… '+sn.got+'/'+sn.n);
+    if(sn.meta&&sn.got===sn.n&&!sn.verified){
+      const manifest=await MBPeerCrypto.digest({meta:sn.meta,parts:sn.parts});
+      if(manifest!==sn.manifest_hash)throw new Error('manifesto da transferência não confere');
+      sn.verified=true;netApplySnap();
+    }
+  }catch(error){console.warn('[MiniBlocos] parte do snapshot rejeitada:',error);}
+  finally{sn.pending.delete(m.k);}
+}
 function netApplySnap(){const sn=netSnap;
   try{let bin='';for(let k=0;k<sn.n;k++)bin+=atob(sn.parts[k]);
     const tmp=new Uint8Array(B.length);let pos=0;
