@@ -71,3 +71,22 @@ test('finalização avança revisão exatamente uma vez e repetição idêntica 
  assert.match(confirm,/r\.status!=="reserved"&&r\.status!=="finalized"/);
  assert.match(confirm,/r\.status==="reserved"&&new Date\(r\.expires_at\)/);
 });
+
+const latestMigration=read('supabase/migrations/20261209050000_add_latest_world_snapshot_lookup.sql');
+const download=read('supabase/functions/download-world-snapshot/index.ts');
+test('consulta do snapshot mais recente só permite membro ativo ou desconectado e exclui fixtures',()=>{
+ assert.match(latestMigration,/s\.status='complete'/);
+ assert.match(latestMigration,/s\.is_test=false/);
+ assert.match(latestMigration,/m\.member_status in \('online','disconnected'\)/);
+ assert.match(latestMigration,/m\.left_at is null/);
+ assert.match(latestMigration,/order by s\.epoch desc,s\.revision desc,s\.created_at desc/);
+ assert.match(latestMigration,/grant execute on function public\.get_latest_world_snapshot\(uuid,uuid\) to service_role/);
+});
+test('download exige JWT, valida membro no RPC e emite URL assinada curta sem expor storage path',()=>{
+ assert.match(download,/auth\.auth\.getUser\(match\[1\]\)/);
+ assert.match(download,/get_latest_world_snapshot/);
+ assert.match(download,/createSignedUrl\(snapshot\.storage_path,60\)/);
+ assert.match(download,/snapshot\.size_bytes>20971520/);
+ assert.match(download,/snapshot\.checksum/);
+ assert.doesNotMatch(download,/SUPABASE_SECRET_KEYS[^\n]*return/);
+});
