@@ -118,18 +118,20 @@ create or replace function public.complete_world_host_recovery(
 returns jsonb language plpgsql security definer set search_path to ''
 as $function$
 declare
-  v_status text; v_host uuid; v_seen timestamptz; v_epoch bigint; v_revision bigint; v_snapshot_id uuid;
+  v_status text; v_host uuid; v_seen timestamptz; v_revision bigint; v_snapshot_id uuid;
 begin
   if p_session_id is null or p_user_id is null or p_epoch is null or p_epoch<2 then
     raise exception 'invalid_recovery_confirmation' using errcode='22023';
   end if;
-  select status,host_user_id,epoch,revision into v_status,v_host,v_epoch,v_revision
+  select status,host_user_id,revision into v_status,v_host,v_revision
     from private.world_sessions where session_id=p_session_id for update;
   if not found then return pg_catalog.jsonb_build_object('ok',false,'reason','session_not_found'); end if;
   if v_host<>p_user_id or v_status<>'recovering' then
     return pg_catalog.jsonb_build_object('ok',false,'reason','host_recovery_not_owned');
   end if;
-  if v_epoch<>p_epoch then return pg_catalog.jsonb_build_object('ok',false,'reason','recovery_epoch_conflict'); end if;
+  if (select epoch from private.world_sessions where session_id=p_session_id)<>p_epoch then
+    return pg_catalog.jsonb_build_object('ok',false,'reason','recovery_epoch_conflict');
+  end if;
   select last_seen_at into v_seen from private.world_members
     where session_id=p_session_id and user_id=p_user_id and member_status='online' and left_at is null for update;
   if not found or v_seen<=pg_catalog.clock_timestamp()-interval '45 seconds' then
