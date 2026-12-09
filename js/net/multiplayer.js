@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0;
+let netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -40,7 +40,7 @@ async function netHeartbeatTick(generation){
     const token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
     if(auth.error||!token)throw auth.error||new Error('Sessão de jogador indisponível.');
     const result=await netCl.functions.invoke('heartbeat-world-session',{
-      body:{session_id:netSessionId},
+      body:Object.assign({session_id:netSessionId},netPeerPublicKey?{peer_id:netId,public_key:netPeerPublicKey}:{}),
       headers:{Authorization:'Bearer '+token}
     });
     if(result.error)throw result.error;
@@ -119,6 +119,13 @@ function netConnect(cb){
     const identity=await netCl.auth.getUser();
     if(identity.error||!identity.data.user)throw identity.error||new Error('Identidade autenticada indisponível.');
     netCurrentUserId=identity.data.user.id;
+    netPeerKeyPair=null;netPeerPublicKey=null;
+    if(globalThis.crypto&&crypto.subtle){
+      try{
+        netPeerKeyPair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+        netPeerPublicKey=await crypto.subtle.exportKey('jwk',netPeerKeyPair.publicKey);
+      }catch(keyError){console.warn('[MiniBlocos] chave efêmera do peer indisponível:',keyError);netPeerKeyPair=null;netPeerPublicKey=null;}
+    }
     const ch=netCl.channel('mb-'+netCode,{config:{broadcast:{self:false,ack:false}}});
     netCh=ch;
     ch.on('broadcast',{event:'m'},ev=>{try{netRecv(ev.payload);}catch(e){console.error('[MiniBlocos] rede:',e);}});
