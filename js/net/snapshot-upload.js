@@ -51,7 +51,10 @@
    netRevision=done.next_revision;
    const digest=await crypto.subtle.digest('SHA-256',bytes);
    const checksum=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
-   status.textContent='SALVAMENTO CONCLUÍDO · '+(bytes.length/1048576).toFixed(2)+' MiB · revisão '+done.revision+' → '+netRevision+' · SHA-256 '+checksum+'.';
+   const retention=done.retention&&done.retention.ok===true
+    ?' · LIMPEZA AUTOMÁTICA: '+(Number(done.retention.removed)||0)+' cópia(s) antiga(s) removida(s)'
+    :' · LIMPEZA PENDENTE: o salvamento foi preservado; a limpeza será tentada novamente no próximo salvamento';
+   status.textContent='SALVAMENTO CONCLUÍDO · '+(bytes.length/1048576).toFixed(2)+' MiB · revisão '+done.revision+' → '+netRevision+' · SHA-256 '+checksum+retention+'.';
   }catch(error){
    if(reservationId&&token&&!finalized)await release(token,reservationId);
    console.error('[MiniBlocos] salvamento manual:',error);
