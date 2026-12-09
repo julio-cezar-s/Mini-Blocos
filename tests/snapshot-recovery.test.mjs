@@ -70,3 +70,16 @@ test('download de recuperação exige autoridade recente, manifesto exato, orige
   assert.match(download,/MBWorldSnapshot\.validateRecovery\(decoded,expected\)/);
   assert.match(download,/return \{bytes,manifest,expected\}/);
 });
+
+
+test('protocolo de ressincronização exige época e anfitrião oficial e preserva posição pessoal',()=>{
+  assert.match(multiplayer,/case 'resync_hello':if\(netHost&&netReady&&m\.session_id===netSessionId&&m\.epoch===netEpoch/);
+  assert.match(multiplayer,/netServerHostId!==netCurrentUserId/);
+  assert.match(multiplayer,/host_user_id:netCurrentUserId,session_id:netSessionId,epoch:netEpoch,revision:netRevision/);
+  assert.match(multiplayer,/m\.host_user_id!==netServerHostId/);
+  assert.match(multiplayer,/m\.session_id!==netSessionId/);
+  assert.match(multiplayer,/m\.epoch!==netEpoch/);
+  assert.match(multiplayer,/if\(!sn\.resync\)\{const ps=sn\.pos/);
+  assert.match(multiplayer,/netResyncNeeded&&Date\.now\(\)-netResyncAt>=2500/);
+  assert.match(multiplayer,/netHostId=sn\.host;netResyncNeeded=false/);
+});
