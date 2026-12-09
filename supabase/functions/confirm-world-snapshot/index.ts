@@ -17,7 +17,8 @@ Deno.serve(async(req:Request)=>{
   const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:r,error:re}=await admin.rpc("get_world_snapshot_reservation",{p_reservation_id:b.reservation_id,p_user_id:ud.user.id});
   if(re||!r)return reply({error:"reservation_not_found"},404);
-  if(r.status!=="reserved"||new Date(r.expires_at).getTime()<=Date.now())return reply({error:"reservation_not_active"},409);
+  if(r.status!=="reserved"&&r.status!=="finalized")return reply({error:"reservation_not_active"},409);
+  if(r.status==="reserved"&&new Date(r.expires_at).getTime()<=Date.now())return reply({error:"reservation_not_active"},409);
   const {data:file,error:fe}=await admin.storage.from("world-snapshots").download(r.storage_path);
   if(fe||!file)return reply({error:"uploaded_snapshot_not_found"},404);
   if(file.size!==r.reserved_bytes||file.size>20971520)return reply({error:"snapshot_size_mismatch"},409);
