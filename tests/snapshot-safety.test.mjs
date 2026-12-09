@@ -10,6 +10,8 @@ const quota=read('supabase/migrations/20261208225000_add_atomic_world_snapshot_r
 const finalize=read('supabase/migrations/20261208231000_finalize_world_snapshot_uploads.sql');
 const isolated=read('supabase/migrations/20261209020000_generalize_test_snapshot_room.sql');
 const storage=read('supabase/migrations/20261208220000_create_world_snapshot_storage.sql');
+const orphanCleanup=read('supabase/functions/cleanup-expired-world-snapshot/index.ts');
+const orphanMigration=read('supabase/migrations/20261209030000_add_expired_snapshot_orphan_cleanup.sql');
 
 test('painel só aparece quando solicitado e em sala nova cujo usuário é anfitrião',()=>{
  assert.match(client,/get\('snapshotTest'\)==='1'/);
@@ -40,4 +42,16 @@ test('limpeza só remove fixture de 1 KiB do anfitrião e da sessão confirmada 
 test('limites de armazenamento e privilégios continuam restritos',()=>{
  assert.match(quota,/p_size_bytes > 20971520/);assert.match(storage,/max_bytes bigint not null default 209715200/);
  assert.match(isolated,/revoke all on function public\.reserve_test_world_snapshot/);assert.match(isolated,/grant execute on function public\.reserve_test_world_snapshot[\s\S]*to service_role/);
+});
+test('limpeza de órfãos só remove snapshots de produção expirados, falhos e do próprio usuário',()=>{
+ assert.match(orphanMigration,/r\.status = 'released'/);
+ assert.match(orphanMigration,/s\.status = 'failed'/);
+ assert.match(orphanMigration,/s\.is_test = false/);
+ assert.match(orphanMigration,/r\.created_at <=[\s\S]*interval '3 hours'/);
+ assert.match(orphanMigration,/r\.user_id = p_user_id/);
+ assert.match(orphanMigration,/s\.created_by = p_user_id/);
+ assert.match(orphanCleanup,/auth\.auth\.getUser\(token\)/);
+ assert.match(orphanCleanup,/get_expired_world_snapshot_cleanup_info/);
+ assert.ok(orphanCleanup.includes('bucket.remove([info.storage_path])'));
+ assert.ok(orphanCleanup.includes('storage_object_still_exists'));
 });
