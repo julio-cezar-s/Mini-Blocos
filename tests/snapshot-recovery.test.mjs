@@ -74,14 +74,14 @@ test('download de recuperação exige autoridade recente, manifesto exato, orige
 
 test('ressincronização P2P permanece bloqueada até autenticar o remetente e validar a transferência',()=>{
   assert.match(multiplayer,/case 'resync_hello':break/);
-  assert.match(multiplayer,/case 'welcome':if\(m\.to===netId&&!netReady&&!netSnap&&m\.resync!==true\)netOnWelcome\(m\)/);
-  assert.match(multiplayer,/function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\)return/);
+  assert.match(multiplayer,/case 'welcome':if\(m\.to===netId&&!netReady&&!netSnap&&m\.resync!==true\)netOnWelcome\(m\)\.catch/);
+  assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
   assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
 });
 
 
 test('entrada inicial define explicitamente snapshot sem ressincronização',()=>{
-  assert.match(multiplayer,/function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\)return/);
+  assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
   assert.match(multiplayer,/host:m\\.f,resync:false,session_id:m\\.session_id/);
   assert.doesNotMatch(multiplayer,/host:m\\.f,resync,session_id:m\\.session_id/);
 });
