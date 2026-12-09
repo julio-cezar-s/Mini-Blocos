@@ -64,7 +64,7 @@ test('mundo completo 320×320×36 cabe no limite mesmo no pior caso de RLE',()=>
 });
 
 test('validador do mundo é local e nunca faz upload ou grava dados',()=>{
- const preview=read('js/net/snapshot-preview.js');
+ const preview=fs.readFileSync('js/net/snapshot-preview.js','utf8');
  assert.match(preview,/get\('snapshotPreview'\)==='1'/);
  assert.match(preview,/netBuildWorldSnapshot\(\)/);
  assert.match(preview,/crypto\.subtle\.digest\('SHA-256'/);
