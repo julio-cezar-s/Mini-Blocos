@@ -90,3 +90,30 @@ test('download exige JWT, valida membro no RPC e emite URL assinada curta sem ex
  assert.match(download,/snapshot\.checksum/);
  assert.doesNotMatch(download,/SUPABASE_SECRET_KEYS[^\n]*return/);
 });
+
+
+const manualUpload=read('js/net/snapshot-upload.js');
+const release=read('supabase/functions/release-world-snapshot/index.ts');
+test('upload real só existe no modo manual e exige anfitrião conectado e clique explícito',()=>{
+ assert.match(manualUpload,/get\('snapshotUpload'\)!=='1'/);
+ assert.match(manualUpload,/netOn===true&&netReady===true&&netHost===true/);
+ assert.match(manualUpload,/button\.addEventListener\('click'/);
+ assert.match(manualUpload,/confirm\('Enviar uma cópia do mundo compartilhado/);
+ assert.doesNotMatch(manualUpload,/setInterval\([^)]*upload|pagehide[^;]*upload|functions\.invoke\('reserve-world-snapshot'/);
+});
+test('upload valida identidade e revisão do MBWS, limite, reserva, upload assinado e confirmação',()=>{
+ assert.match(manualUpload,/MBWorldSnapshot\.decode\(bytes\)/);
+ assert.match(manualUpload,/meta\.session_id!==expected\.session/);
+ assert.match(manualUpload,/bytes\.length>MBWorldSnapshot\.maxBytes/);
+ assert.match(manualUpload,/reserve-world-snapshot/);
+ assert.match(manualUpload,/uploadToSignedUrl\(r\.storage_path,r\.upload_token,bytes/);
+ assert.match(manualUpload,/confirm-world-snapshot/);
+ assert.match(manualUpload,/netRevision=done\.next_revision/);
+ assert.match(manualUpload,/release-world-snapshot/);
+});
+test('liberação de reserva autentica JWT e deriva usuário do token',()=>{
+ assert.match(release,/auth\.auth\.getUser\(m\[1\]\)/);
+ assert.match(release,/release_world_snapshot_reservation/);
+ assert.match(release,/p_user_id:ud\.user\.id/);
+ assert.match(release,/verify_jwt/===null);
+});
