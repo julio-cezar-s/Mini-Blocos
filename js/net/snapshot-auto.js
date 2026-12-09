@@ -73,10 +73,13 @@
    console.warn('[MiniBlocos] snapshot automático não concluído; nova tentativa no próximo ciclo:',error);
   }finally{busy=false;}
  }
- function schedule(){
+ function schedule(delay){
   if(stopped)return;
-  timer=setTimeout(async()=>{try{await save();}finally{schedule();}},INTERVAL);
+  timer=setTimeout(async()=>{
+   const wasEligible=eligible();
+   try{await save();}finally{schedule(wasEligible?INTERVAL:5000);}
+  },delay);
  }
- schedule();
+ schedule(5000);
  addEventListener('pagehide',()=>{stopped=true;if(timer)clearTimeout(timer);},{once:true});
 })();
