@@ -314,7 +314,7 @@ async function netOnSnap(m){
     netStatus('Baixando o mundo… '+sn.got+'/'+sn.n);
     if(sn.meta&&sn.got===sn.n&&!sn.verified){
       const manifest=await MBPeerCrypto.digest({meta:sn.meta,parts:sn.parts});
-      if(manifest!==sn.manifest_hash)throw new Error('manifesto da transferência não confere');
+      if(manifest!==sn.manifest_hash){netFailConnection('A integridade do mundo recebido não pôde ser confirmada. Tente entrar novamente.',netCh);return;}
       sn.verified=true;netApplySnap();
     }
   }catch(error){console.warn('[MiniBlocos] parte do snapshot rejeitada:',error);}
