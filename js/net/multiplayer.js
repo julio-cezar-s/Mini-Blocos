@@ -192,7 +192,7 @@ function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='
     case 'ack':if(m.to===netId){const tr=netTransfers.get(m.f);if(tr&&Number.isInteger(m.k)&&tr.waiting===m.k)tr.acked=true;}break;
     case 'full':if(m.to===netId)netFailConnection('Esta sala já atingiu o limite de 15 jogadores.',netCh);break;
     case 'transfer_fail':if(m.to===netId&&!netReady)netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);break;
-    case 'welcome':if(m.to===netId&&!netReady&&!netSnap)netOnWelcome(m);break;
+    case 'welcome':if(m.to===netId&&((!netReady&&!netSnap)||m.resync===true))netOnWelcome(m);break;
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
     case 'blk':if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
     case 'ps':if(netReady)netPeer(m);break;
