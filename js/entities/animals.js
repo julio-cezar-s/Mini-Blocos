@@ -126,8 +126,31 @@ function mk(k){const s=SPEC[k],g=new THREE.Group(),bg=new THREE.Group(),[bw,bh,b
   g.scale.setScalar((1/S)*(.92+rv()*.16));return g;}
 // rampas/escadas (ids 26-33) não são "sólidas" para o jogador (ele sobe pela superfície inclinada), mas para os animais valem como bloco cheio
 const aSlope=(x,y,z)=>{if(x<0||z<0||y<0||x>=W||z>=D||y>=H)return false;const b=B[idx(x,y,z)];return b>=26&&b<=33;};
+// Colisão física da cerca: o bloco não é uma caixa maciça. Considera os postes
+// e as travessas reais, permitindo que animais e nômades atravessem o vão do portão.
+function hitFence(px,py,pz,r,hh,x,y,z){
+  const lx=px-x,lz=pz-z,y0=py-y,y1=py+hh-y;
+  const overlap=(ax0,ax1,az0,az1)=>lx+r>ax0&&lx-r<ax1&&lz+r>az0&&lz-r<az1;
+  if(y0<1.5&&y1>0&&overlap(.375,.625,.375,.625))return true;   // poste central
+  const cn=[fenceConn(get(x+1,y,z),0),fenceConn(get(x-1,y,z),0),fenceConn(get(x,y,z+1),1),fenceConn(get(x,y,z-1),1)];
+  for(const[lo,hi]of[[.45,.65],[.95,1.15]]){
+    if(y0<hi&&y1>lo){
+      if(cn[0]&&overlap(.625,1,.45,.55))return true;
+      if(cn[1]&&overlap(0,.375,.45,.55))return true;
+      if(cn[2]&&overlap(.45,.55,.625,1))return true;
+      if(cn[3]&&overlap(.45,.55,0,.375))return true;
+    }
+  }
+  return false;
+}
 function hitB(px,py,pz,r,hh){
-  for(let x=Math.floor(px-r);x<=Math.floor(px+r);x++)for(let y=Math.floor(py);y<=Math.floor(py+hh);y++)for(let z=Math.floor(pz-r);z<=Math.floor(pz+r);z++)if(solid(x,y,z)||aSlope(x,y,z))return true;return false;}
+  for(let x=Math.floor(px-r);x<=Math.floor(px+r);x++)for(let y=Math.floor(py);y<=Math.floor(py+hh);y++)for(let z=Math.floor(pz-r);z<=Math.floor(pz+r);z++){
+    const t=get(x,y,z);
+    if(t===60){if(hitFence(px,py,pz,r,hh,x,y,z))return true;continue;}
+    if(solid(x,y,z)||aSlope(x,y,z))return true;
+  }
+  return false;
+}
 // Colisão horizontal dos animais com o jogador ou seu corpo de morte
 function hitPlayerAnimal(a,x,y,z,r,hh){
   if(a.rider)return false;

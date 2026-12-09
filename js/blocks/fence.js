@@ -40,8 +40,8 @@ function gateCell(t,x,y,z,v,tp,tc,tu,tf){
   const g=gateGeom(t),fb=fireB(x,y,z,[0,0,0]);
   // p = largura do portão, q = espessura (em x/z conforme o eixo)
   const gb=(p0,p1,y0,y1,q0,q1,sP0,sP1,sQ0,sQ1,nb)=>g.ax?fbox(x,y,z,v,fb,tp,tc,tu,tf,q0,q1,y0,y1,p0,p1,sQ0,sQ1,sP0,sP1,nb):fbox(x,y,z,v,fb,tp,tc,tu,tf,p0,p1,y0,y1,q0,q1,sP0,sP1,sQ0,sQ1,nb);
-  gb(0,.15,0,1.5,.375,.625,0,0,0,0,1);gb(.85,1,0,1.5,.375,.625,0,0,0,0,1);   // os dois postes
-  if(!g.open){for(const[r0,r1]of FRAILS)gb(.15,.85,r0,r1,.45,.55,1,1,0,0,0);gb(.45,.55,.65,.95,.45,.55,0,0,0,0,0);}   // travessas e barra central
+  gb(0,.08,0,1.5,.375,.625,0,0,0,0,1);gb(.92,1,0,1.5,.375,.625,0,0,0,0,1);   // os dois postes
+  if(!g.open){for(const[r0,r1]of FRAILS)gb(.08,.92,r0,r1,.45,.55,1,1,0,0,0);gb(.45,.55,.65,.95,.45,.55,0,0,0,0,0);}   // travessas e barra central
   else{const q0=g.s>0?.625:-.325,q1=g.s>0?1.325:.375,e0=g.s>0?q1-.1:q0,e1=g.s>0?q1:q0+.1;
     for(const[r0,r1]of FRAILS)gb(.04,.14,r0,r1,q0,q1,0,0,g.s>0,g.s<0,0);   // folha girada na dobradiça (poste do lado de p=0)
     gb(.04,.14,.45,1.15,e0,e1,0,0,0,0,0);}   // barra da ponta livre
@@ -51,7 +51,7 @@ function gateHitAt(px,py,pz,x,y,z){
   for(let dy=0;dy<=1;dy++)for(const[dx,dz]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const cx=x+dx,cy=y-dy,cz=z+dz,b=get(cx,cy,cz);if(b<64||b>67)continue;
     const g=gateGeom(b),ly=py-cy;if(ly<0||ly>1.5)continue;
     const lx=px-cx,lz=pz-cz,p=g.ax?lz:lx,q=g.ax?lx:lz,q0=g.s>0?.375:-.325,q1=g.s>0?1.325:.625;
-    if((p<=.15&&q>=q0&&q<=q1)||(p>=.85&&q>=.375&&q<=.625))return[cx,cy,cz];}
+    if((p<=.14&&q>=q0&&q<=q1)||(p>=.92&&q>=.375&&q<=.625))return[cx,cy,cz];}
   return null;}
 function placeGate(r){if(inv[61]<=0||!r.prev)return;const[x,y,z]=r.prev,old=B[idx(x,y,z)];
   if((old&&old!==8)||x<0||z<0||x>=W||z>=D||y<1||y>=H)return;
