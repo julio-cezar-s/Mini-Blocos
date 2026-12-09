@@ -82,8 +82,8 @@ test('ressincronização P2P permanece bloqueada até autenticar o remetente e v
 
 test('entrada inicial define explicitamente snapshot sem ressincronização',()=>{
   assert.match(multiplayer,/function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\)return/);
-  assert.match(multiplayer,/host:m\.f,resync:false,session_id:m\.session_id/);
-  assert.doesNotMatch(multiplayer,/host:m\.f,resync,session_id:m\.session_id/);
+  assert.match(multiplayer,/host:m\\.f,resync:false,session_id:m\\.session_id/);
+  assert.doesNotMatch(multiplayer,/host:m\\.f,resync,session_id:m\\.session_id/);
 });
 
 
@@ -149,4 +149,31 @@ test('utilitário criptográfico P-256 canonicaliza, assina, verifica e rejeita 
   assert.equal(await api.digest({b:2,a:1}),await api.digest({a:1,b:2}));
   assert.match(api.randomId(),/^[A-Za-z0-9_-]{22}$/);
   assert.throws(()=>api.canonicalize({bad:Infinity}),/não finito/);
+});
+
+
+test('welcome inicial exige autorização do servidor e assinatura ECDSA do anfitrião',()=>{
+  assert.match(multiplayer,/authorize-world-peer/);
+  assert.match(multiplayer,/binding\.host_user_id!==netServerHostId/);
+  assert.match(multiplayer,/MBPeerCrypto\.verify\(binding\.public_key,netWelcomePayload\(m\),m\.signature\)/);
+  assert.match(multiplayer,/netWelcomePayload\(Object\.assign\(\{f:netId\},welcome\)\)/);
+  assert.match(multiplayer,/manifest_hash=await MBPeerCrypto\.digest\(\{meta,parts:enc\}\)/);
+  assert.match(multiplayer,/netWelcomeChecking/);
+});
+
+test('cada parte do snapshot é assinada e validada antes do ACK ou da aplicação',()=>{
+  assert.match(multiplayer,/netSnapPartPayload/);
+  assert.match(multiplayer,/MBPeerCrypto\.sign\(netPeerKeyPair\.privateKey,signed\)/);
+  assert.match(multiplayer,/MBPeerCrypto\.verify\(sn\.public_key,signed,m\.signature\)/);
+  assert.match(multiplayer,/m\.transfer_id!==sn\.transfer_id/);
+  assert.match(multiplayer,/manifest!==sn\.manifest_hash/);
+  assert.match(multiplayer,/sn\.verified=true;netApplySnap\(\)/);
+});
+
+test('entrada consulta heartbeat antes do primeiro welcome para obter host_user_id oficial',()=>{
+  const join=multiplayer.indexOf("netStatus('Procurando o anfitrião…')");
+  const pulse=multiplayer.indexOf("functions.invoke('heartbeat-world-session'",multiplayer.indexOf('function netJoin'));
+  assert.ok(pulse>=0&&join>pulse);
+  assert.match(multiplayer,/netServerHostId=pulse\.data\.heartbeat\.host_user_id/);
+  assert.match(multiplayer,/netLastHeartbeatAt=Date\.now\(\)/);
 });
