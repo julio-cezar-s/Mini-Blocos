@@ -145,7 +145,7 @@ test('utilitário criptográfico P-256 canonicaliza, assina, verifica e rejeita 
   const signature=await api.sign(pair.privateKey,payload);
   assert.equal(await api.verify(pair.publicKey,payload,signature),true);
   assert.equal(await api.verify(pair.publicKey,{...payload,epoch:5},signature),false);
-  assert.equal(await api.verify(pair.publicKey,payload,signature.slice(0,-1)+'A'),false);
+  assert.equal(await api.verify(pair.publicKey,payload,(signature[0]==='A'?'B':'A')+signature.slice(1)),false);
   assert.equal(await api.digest({b:2,a:1}),await api.digest({a:1,b:2}));
   assert.match(api.randomId(),/^[A-Za-z0-9_-]{22}$/);
   assert.throws(()=>api.canonicalize({bad:Infinity}),/não finito/);
