@@ -16,11 +16,17 @@
   netLast.set(B);netQ.clear();netDr.length=0;
   build();
  }
- function netRestoreRecoverySnapshot(decoded,expected){
+ async function netRestoreRecoverySnapshot(bytes,expected){
   if(!netOn||!netReady||!netHost||!netCurrentUserId||netServerHostId!==netCurrentUserId)
     throw new Error('somente o anfitrião confirmado pelo servidor pode restaurar');
   if(!expected||expected.target_epoch!==netEpoch||expected.session_id!==netSessionId)
     throw new Error('sessão ou época atual divergente');
+  if(!(bytes instanceof Uint8Array)||bytes.length<16||bytes.length>MBWorldSnapshot.maxBytes)throw new Error('arquivo de snapshot fora do limite');
+  if(!expected||!Number.isSafeInteger(expected.size_bytes)||expected.size_bytes!==bytes.length||typeof expected.checksum!=='string'||!/^[0-9a-f]{64}$/.test(expected.checksum))throw new Error('manifesto de recuperação inválido');
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  const checksum=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+  if(checksum!==expected.checksum)throw new Error('SHA-256 do snapshot não confere');
+  const decoded=MBWorldSnapshot.decode(bytes);
   if(!MBWorldSnapshot.validateRecovery(decoded,expected))throw new Error('snapshot não aprovado');
   const meta=decoded.metadata;
   if(meta.seed!==SEED||meta.dimensions.width!==W||meta.dimensions.height!==H||meta.dimensions.depth!==D)
