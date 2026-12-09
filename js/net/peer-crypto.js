@@ -14,7 +14,7 @@
   function toBase64Url(bytes){
     let binary='';
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
-    return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+    return btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   }
   function fromBase64Url(value){
     if(typeof value!=='string'||!/^[A-Za-z0-9_-]+$/.test(value))throw new TypeError('base64url inválido');
