@@ -167,6 +167,7 @@ test('cada parte do snapshot é assinada e validada antes do ACK ou da aplicaç�
   assert.match(multiplayer,/MBPeerCrypto\.verify\(sn\.public_key,signed,m\.signature\)/);
   assert.match(multiplayer,/m\.transfer_id!==sn\.transfer_id/);
   assert.match(multiplayer,/manifest!==sn\.manifest_hash/);
+  assert.match(multiplayer,/A integridade do mundo recebido não pôde ser confirmada/);
   assert.match(multiplayer,/sn\.verified=true;netApplySnap\(\)/);
 });
 
