@@ -272,7 +272,7 @@ function netApplySnap(){const sn=netSnap;
     if(md.chests&&typeof md.chests==='object'&&!Array.isArray(md.chests)){let count=0;for(const k in md.chests){if(++count>2000)break;const m=/^(\d+),(\d+),(\d+)$/.exec(k),c=md.chests[k];if(!m||+m[1]>=W||+m[2]>=H||+m[3]>=D||!c||typeof c!=='object'||Array.isArray(c))continue;const o={};let items=0;for(const q in c){if(++items>64)break;const v=Math.floor(+c[q]);if(v>0&&Object.prototype.hasOwnProperty.call(inv,q))o[q]=Math.min(v,99999);}chests[k]=o;}}
     for(const f of fires.slice())removeFire(f.x,f.y,f.z);
     for(let i=0;i<B.length;i++)if(B[i]===14)addFire(i%W,Math.floor(i/(W*D)),Math.floor(i/W)%D);else if(B[i]===15)addLamp(i%W,Math.floor(i/(W*D)),Math.floor(i/W)%D);
-    if(Array.isArray(md.wd))waterFromSave(md.wd);
+    if(Array.isArray(md.water))waterFromSave(md.water);else if(Array.isArray(md.wd))waterFromSave(md.wd);
     build();
     if(Number.isFinite(sn.dayT))dayT=((sn.dayT%1)+1)%1;
     const ps=sn.pos||[SP0[0],0,SP0[1]],sp=safeSpawn(ps[0]+1.5,ps[2])||safeSpawn(SP0[0],SP0[1]);
