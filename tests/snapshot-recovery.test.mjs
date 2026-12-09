@@ -46,6 +46,9 @@ test('valida recuperação somente de snapshot anterior da mesma sessão, seed e
 test('módulo de recuperação só aceita aplicação pelo anfitrião confirmado e mantém dados pessoais',()=>{
   const recovery=fs.readFileSync('js/net/snapshot-recovery.js','utf8');
   assert.match(recovery,/netServerHostId!==netCurrentUserId/);
+  assert.match(recovery,/crypto\.subtle\.digest\('SHA-256',bytes\)/);
+  assert.match(recovery,/checksum!==expected\.checksum/);
+  assert.match(recovery,/MBWorldSnapshot\.decode\(bytes\)/);
   assert.match(recovery,/const player=\{position:clone\(P\),inventory:clone\(inv\),hp,food,air,fallMax,meat,apples,cooked,cur\}/);
   assert.match(recovery,/Object\.assign\(P,player\.position\)/);
   assert.match(recovery,/Object\.assign\(inv,player\.inventory\)/);
