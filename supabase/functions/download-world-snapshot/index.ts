@@ -17,10 +17,20 @@ Deno.serve(async(req:Request)=>{
   let body:Record<string,unknown>;try{body=await req.json()}catch{return reply({error:"invalid_json"},400)}
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if(typeof body.session_id!=="string"||!uuid.test(body.session_id))return reply({error:"invalid_session_id"},400);
+  const expected=body.expected_snapshot;
+  if(expected!==undefined&&(!expected||typeof expected!=="object"||Array.isArray(expected)||
+    typeof expected.snapshot_id!=="string"||!uuid.test(expected.snapshot_id)||
+    !Number.isSafeInteger(expected.epoch)||(expected.epoch as number)<1||
+    !Number.isSafeInteger(expected.revision)||(expected.revision as number)<0||
+    typeof expected.checksum!=="string"||!/^[0-9a-f]{64}$/.test(expected.checksum)))
+    return reply({error:"invalid_expected_snapshot"},400);
   const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:snapshot,error}=await admin.rpc("get_latest_world_snapshot",{p_session_id:body.session_id,p_user_id:ud.user.id});
   if(error){console.error("latest snapshot lookup failed",error.message);return reply({error:"snapshot_lookup_failed"},500)}
   if(!snapshot)return reply({ok:true,found:false});
+  if(expected&&(snapshot.snapshot_id!==expected.snapshot_id||snapshot.epoch!==expected.epoch||
+    snapshot.revision!==expected.revision||snapshot.checksum!==expected.checksum))
+    return reply({error:"snapshot_manifest_conflict"},409);
   if(typeof snapshot.storage_path!=="string"||!snapshot.storage_path.startsWith(body.session_id+"/")||
     !Number.isSafeInteger(snapshot.size_bytes)||snapshot.size_bytes<1||snapshot.size_bytes>20971520||
     typeof snapshot.checksum!=="string"||!/^[0-9a-f]{64}$/.test(snapshot.checksum))
