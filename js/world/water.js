@@ -36,5 +36,6 @@ function updateWater(dt){
   if(wDirty.size){for(const k of wDirty){const p=k.split(','),cx=+p[0],cz=+p[1];if(cx>=0&&cz>=0&&cx<W/CS&&cz<D/CS)buildChunk(cx,cz);}wDirty.clear();}}
 // salvar/restaurar a água que não é natural: lista plana [índice, tipo, índice, tipo...]
 function waterToSave(){const a=[];for(const i of wFlow)if(B[i]===8&&WTY[i]>0)a.push(i,WTY[i]);return a;}
+function waterResetForRestore(){WTY.fill(0);wq.length=0;wset.clear();wRef.length=0;wHold.clear();wFlow.clear();wDirty.clear();wAcc=0;}
 function waterFromSave(a){if(!Array.isArray(a))return;const n=Math.min(a.length,400000);
   for(let k=0;k+1<n;k+=2){const i=a[k],w=a[k+1];if(Number.isInteger(i)&&i>=0&&i<B.length&&Number.isInteger(w)&&w>0&&w<=WSRC&&B[i]===8){WTY[i]=w;wFlow.add(i);wEnq(i%W,(i/(W*D))|0,((i/W)|0)%D);}}}
