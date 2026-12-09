@@ -11,7 +11,7 @@
   const status=document.createElement('div');status.textContent='Crie uma nova sala temporária para habilitar o teste…';status.style.cssText='font-size:12px;opacity:.85;margin-bottom:8px;overflow-wrap:anywhere';
   const button=document.createElement('button');button.type='button';button.textContent='ENVIAR E LIMPAR TESTE FICTÍCIO';button.style.cssText='width:100%;padding:11px;border:0;border-radius:7px;background:#278a50;color:#fff;font-weight:700;font-size:13px';
   box.append(title,status,button);(document.body||document.documentElement).appendChild(box);
-  let busy=false;const pendingKey='mb_snapshot_test_reservation';
+  let busy=false,hasRun=false;const pendingKey='mb_snapshot_test_reservation';
   const setStatus=s=>{status.textContent=s;};
   const getPending=()=>{try{return sessionStorage.getItem(pendingKey)||'';}catch(e){return '';}};
   const setPending=id=>{try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey);}catch(e){}};
@@ -19,7 +19,7 @@
   async function cleanup(id){const result=await netCl.functions.invoke('cleanup-test-world-snapshot',{body:{reservation_id:id}});if(result.error||!result.data||result.data.ok!==true)throw result.error||new Error('limpeza não confirmada');setPending('');}
   async function run(){
     if(busy)return;if(!validRoom()){setStatus('Bloqueado: crie uma nova sala e mantenha-se como anfitrião conectado.');return;}
-    busy=true;button.disabled=true;button.style.opacity='.6';let reservationId=getPending(),confirmed=false;
+    hasRun=true;busy=true;button.disabled=true;button.style.opacity='.6';let reservationId=getPending(),confirmed=false;
     try{
       if(reservationId){setStatus('Tentando limpar o teste anterior…');await cleanup(reservationId);setStatus('Teste anterior removido e cota liberada.');return;}
       const auth=await netCl.auth.getSession();if(auth.error||!auth.data.session)throw auth.error||new Error('sessão autenticada indisponível');
@@ -47,6 +47,6 @@
     }finally{busy=false;button.disabled=false;button.style.opacity='1';button.textContent=getPending()?'TENTAR LIMPAR TESTE PENDENTE':'ENVIAR E LIMPAR TESTE FICTÍCIO';}
   }
   button.addEventListener('click',run);
-  const refresh=()=>{if(validRoom()){box.style.display='block';if(!busy)setStatus(getPending()?'Existe um teste pendente de limpeza. Toque no botão para tentar limpar.':'Conectado à nova sala temporária. Nenhum upload foi iniciado.');}};
+  const refresh=()=>{if(validRoom()){box.style.display='block';if(!busy&&!hasRun)setStatus(getPending()?'Existe um teste pendente de limpeza. Toque no botão para tentar limpar.':'Conectado à nova sala temporária. Nenhum upload foi iniciado.');}};
   const timer=setInterval(refresh,500);addEventListener('pagehide',()=>clearInterval(timer),{once:true});
 })();
