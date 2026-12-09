@@ -56,3 +56,17 @@ test('módulo de recuperação só aceita aplicação pelo anfitrião confirmado
   assert.match(recovery,/rollback/);
   assert.match(recovery,/não inicia eleição|Não inicia eleição/);
 });
+
+
+test('download de recuperação exige autoridade recente, manifesto exato, origem segura e SHA-256',()=>{
+  const download=fs.readFileSync('js/net/snapshot-recovery-download.js','utf8');
+  assert.match(download,/netServerHostId!==netCurrentUserId/);
+  assert.match(download,/Date\.now\(\)-netLastHeartbeatAt>45000/);
+  assert.match(download,/expected_snapshot/);
+  assert.match(download,/sameManifest\(data\.snapshot,manifest\)/);
+  assert.match(download,/signed\.origin!==base\.origin/);
+  assert.match(download,/storage\/v1\/object\/sign\/world-snapshots/);
+  assert.match(download,/crypto\.subtle\.digest\('SHA-256',bytes\)/);
+  assert.match(download,/MBWorldSnapshot\.validateRecovery\(decoded,expected\)/);
+  assert.match(download,/return \{bytes,manifest,expected\}/);
+});
