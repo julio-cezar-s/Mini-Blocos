@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 const multiplayer=fs.readFileSync('js/net/multiplayer.js','utf8');
 const codec=fs.readFileSync('js/net/world-snapshot.js','utf8');
@@ -23,7 +24,6 @@ test('snapshot persistente continua excluindo dados individuais do jogador',()=>
 
 
 test('valida recuperação somente de snapshot anterior da mesma sessão, seed e dimensões',()=>{
-  const vm=require('node:vm');
   const context={TextEncoder,TextDecoder,Uint8Array,DataView,JSON,Object,Number,Array,RegExp,Error};
   vm.runInNewContext(codec+';globalThis.__codec=MBWorldSnapshot;',context);
   const c=context.__codec;
