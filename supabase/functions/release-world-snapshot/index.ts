@@ -5,7 +5,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply({error:"method_not_allowed"},405);
  try{
-  const m=(req.headers.get("Authorization")??"").match(/^Bearer\\s+(.+)$/i);
+  const m=(req.headers.get("Authorization")??"").match(/^Bearer\s+(.+)$/i);
   if(!m)return reply({error:"missing_bearer_token"},401);
   const url=Deno.env.get("SUPABASE_URL"),pubRaw=Deno.env.get("SUPABASE_PUBLISHABLE_KEYS"),secretRaw=Deno.env.get("SUPABASE_SECRET_KEYS");
   if(!url||!pubRaw||!secretRaw)return reply({error:"server_configuration_error"},500);
