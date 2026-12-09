@@ -92,3 +92,33 @@ test('join-world-session reconhece corretamente o prefixo Bearer do JWT',()=>{
   assert.match(join,/authorization\.match\(\/\^Bearer\\s\+\(\.\+\)\$\/i\)/);
   assert.doesNotMatch(join,/authorization\.match\(\/\^Bearer\\\\s\+/);
 });
+
+
+test('registro server-side vincula peer Realtime à identidade autenticada e à epoch',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261209210000_add_authenticated_world_peer_registry.sql','utf8');
+  assert.match(migration,/create table if not exists private\.world_peer_bindings/);
+  assert.match(migration,/primary key \(session_id, peer_id\)/);
+  assert.match(migration,/public\.register_world_peer/);
+  assert.match(migration,/public\.authorize_world_peer/);
+  assert.match(migration,/user_id=v_session\.host_user_id/);
+  assert.match(migration,/last_seen_at>=pg_catalog\.clock_timestamp\(\)-interval '45 seconds'/);
+  assert.match(migration,/revoke all on function public\.register_world_peer/);
+  assert.match(migration,/revoke all on function public\.authorize_world_peer/);
+});
+
+test('heartbeat registra chave pública apenas quando o cliente envia o vínculo',()=>{
+  const heartbeat=fs.readFileSync('supabase/functions/heartbeat-world-session/index.ts','utf8');
+  assert.match(heartbeat,/body\.peer_id/);
+  assert.match(heartbeat,/body\.public_key/);
+  assert.match(heartbeat,/admin\.rpc\("register_world_peer"/);
+  assert.match(heartbeat,/peer_registered: peerRegistered/);
+});
+
+test('endpoint de autorização valida JWT e consulta o host oficial no servidor',()=>{
+  const endpoint=fs.readFileSync('supabase/functions/authorize-world-peer/index.ts','utf8');
+  assert.match(endpoint,/authClient\.auth\.getUser\(match\[1\]\)/);
+  assert.match(endpoint,/admin\.rpc\("authorize_world_peer"/);
+  assert.match(endpoint,/data\.peer_id !== peerId/);
+  assert.match(endpoint,/data\.epoch !== epoch/);
+  assert.match(endpoint,/verify_jwt/); // JWT também é exigido na configuração de deploy.
+});
