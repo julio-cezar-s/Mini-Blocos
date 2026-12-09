@@ -50,3 +50,15 @@ test('não permite inventário ou dados individuais no esquema compartilhado',()
  const m={format_version:1,seed:797,dayT:0,dimensions:{width:2,height:1,depth:1},doors:[],chests:{},water:[],inventory:{wood:10},hp:20};
  assert.throws(()=>codec.encode({blocks,metadata:m}),/campo individual ou desconhecido/);
 });
+
+test('mundo completo 320×320×36 cabe no limite mesmo no pior caso de RLE',()=>{
+ const blocks=new Uint8Array(320*320*36);
+ for(let i=0;i<blocks.length;i++)blocks[i]=i&1;
+ const m={format_version:1,seed:797,dayT:.5,dimensions:{width:320,height:36,depth:320},doors:[],chests:{},water:[]};
+ const encoded=codec.encode({blocks,metadata:m});
+ assert.ok(encoded.length<20*1024*1024);
+ const decoded=codec.decode(encoded);
+ assert.equal(decoded.blocks.length,320*320*36);
+ assert.equal(decoded.blocks[0],0);
+ assert.equal(decoded.blocks[decoded.blocks.length-1],1);
+});
