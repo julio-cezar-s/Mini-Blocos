@@ -62,7 +62,7 @@ test('reserva e finalização serializam locks na ordem sessão, quota e reserva
  const finalizeFn=versioning.slice(versioning.indexOf('function public.finalize_world_snapshot'));
  assert.ok(reserveFn.indexOf('from private.world_sessions where session_id=p_session_id for update')<reserveFn.indexOf('from private.world_storage_quota where singleton=true for update'));
  assert.ok(finalizeFn.indexOf('from private.world_sessions where session_id=v_session_id for update')<finalizeFn.indexOf('from private.world_storage_quota where singleton=true for update'));
- assert.ok(finalizeFn.indexOf('from private.world_storage_quota where singleton=true for update')<finalizeFn.indexOf('from private.world_storage_reservations'));
+ assert.ok(finalizeFn.indexOf('from private.world_storage_quota where singleton=true for update')<finalizeFn.indexOf('where reservation_id=p_reservation_id and user_id=p_user_id for update'));
 });
 test('finalização avança revisão exatamente uma vez e repetição idêntica é idempotente',()=>{
  assert.match(versioning,/set revision=revision\+1/);
