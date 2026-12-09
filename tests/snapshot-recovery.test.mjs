@@ -8,7 +8,8 @@ const codec=fs.readFileSync('js/net/world-snapshot.js','utf8');
 const upload=fs.readFileSync('js/net/snapshot-upload.js','utf8');
 
 test('restauração do multiplayer reconhece o campo water do formato persistente MBWS',()=>{
-  assert.match(codec,/water:m\.water/);
+  assert.match(codec,/\['format_version'.*'water'\]/);
+  assert.match(multiplayer,/water:waterToSave\(\)/);
   assert.match(multiplayer,/if\(Array\.isArray\(md\.water\)\)waterFromSave\(md\.water\);else if\(Array\.isArray\(md\.wd\)\)waterFromSave\(md\.wd\);/);
 });
 
