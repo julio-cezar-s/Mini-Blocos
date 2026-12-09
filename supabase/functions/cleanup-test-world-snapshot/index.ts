@@ -50,8 +50,8 @@ Deno.serve(async (req: Request) => {
     const pathParts = info.storage_path.split("/");
     if (pathParts.length !== 4 ||
         pathParts[0] !== info.session_id ||
-        !/^\\d+$/.test(pathParts[1]) ||
-        !/^\\d+$/.test(pathParts[2]) ||
+        !/^\d+$/.test(pathParts[1]) ||
+        !/^\d+$/.test(pathParts[2]) ||
         pathParts[3] !== body.reservation_id + ".bin") {
       return reply({ error: "test_snapshot_path_invalid" }, 409);
     }
