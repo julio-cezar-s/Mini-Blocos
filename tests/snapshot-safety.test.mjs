@@ -51,7 +51,7 @@ test('limpeza só remove fixture do dono, sala e tamanho permitidos', () => {
   assert.match(cleanup, /auth\.auth\.getUser\(token\)/);
   assert.match(cleanup, /info\.size_bytes !== 1024/);
   assert.ok(cleanup.includes(fixtureId + '/'));
-  assert.match(cleanup, /storage\.from\("world-snapshots"\)\.remove\(\[info\.storage_path\]\)/);
+  assert.ok(cleanup.includes('bucket.remove([info.storage_path])'));
   assert.ok(cleanup.includes('bucket.list(folder, { search: fileName, limit: 2 })'));
   assert.ok(cleanup.includes('storage_object_still_exists'));
   assert.ok(cleanup.includes('info.reservation_id !== body.reservation_id'));
