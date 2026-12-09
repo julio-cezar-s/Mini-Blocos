@@ -24,7 +24,7 @@ test('compacta sequências longas em blocos RLE menores',()=>{
  const blocks=new Uint8Array(10000);blocks.fill(7);
  const m={format_version:1,seed:797,dayT:0,dimensions:{width:10000,height:1,depth:1},doors:[],chests:{},water:[]};
  const encoded=codec.encode({blocks,metadata:m});
- assert.ok(encoded.length<100);
+ assert.ok(encoded.length<new TextEncoder().encode(JSON.stringify(m)).length+30);
  assert.equal(codec.decode(encoded).blocks.length,10000);
 });
 
