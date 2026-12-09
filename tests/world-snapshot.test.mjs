@@ -48,7 +48,5 @@ test('rejeita dimensões, portas, baús e água fora dos limites',()=>{
 test('não permite inventário ou dados individuais no esquema compartilhado',()=>{
  const blocks=Uint8Array.from([0,0]);
  const m={format_version:1,seed:797,dayT:0,dimensions:{width:2,height:1,depth:1},doors:[],chests:{},water:[],inventory:{wood:10},hp:20};
- const decoded=codec.decode(codec.encode({blocks,metadata:m}));
- assert.equal('inventory' in decoded.metadata,false);
- assert.equal('hp' in decoded.metadata,false);
+ assert.throws(()=>codec.encode({blocks,metadata:m}),/campo individual ou desconhecido/);
 });
