@@ -115,5 +115,5 @@ test('liberação de reserva autentica JWT e deriva usuário do token',()=>{
  assert.match(release,/auth\.auth\.getUser\(m\[1\]\)/);
  assert.match(release,/release_world_snapshot_reservation/);
  assert.match(release,/p_user_id:ud\.user\.id/);
- assert.match(release,/verify_jwt/===null);
+ assert.match(release,/Bearer\\s\+\(\.\+\)/);
 });
