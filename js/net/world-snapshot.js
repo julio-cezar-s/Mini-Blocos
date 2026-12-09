@@ -24,11 +24,11 @@ var MBWorldSnapshot = (function(){
     if(!m.chests||typeof m.chests!=='object'||Array.isArray(m.chests))fail('baús');
     const chestKeys=Object.keys(m.chests);if(chestKeys.length>2000)fail('quantidade de baús');
     for(const key of chestKeys){
-      const match=/^(\\d+),(\\d+),(\\d+)$/.exec(key),chest=m.chests[key];
+      const match=/^(\d+),(\d+),(\d+)$/.exec(key),chest=m.chests[key];
       if(!match||+match[1]>=d.width||+match[2]>=d.height||+match[3]>=d.depth||
          !chest||typeof chest!=='object'||Array.isArray(chest))fail('baú');
       const items=Object.keys(chest);if(items.length>64)fail('itens do baú');
-      for(const item of items)if(!/^\\d+$/.test(item)||!Number.isSafeInteger(chest[item])||chest[item]<0||chest[item]>99999)fail('quantidade de item');
+      for(const item of items)if(!/^\d+$/.test(item)||!Number.isSafeInteger(chest[item])||chest[item]<0||chest[item]>99999)fail('quantidade de item');
     }
     if(!Array.isArray(m.water)||m.water.length>400000||m.water.length%2!==0)fail('água');
     for(let i=0;i<m.water.length;i+=2)if(!Number.isInteger(m.water[i])||m.water[i]<0||m.water[i]>=blockLength||
