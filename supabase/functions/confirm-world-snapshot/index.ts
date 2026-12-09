@@ -26,6 +26,29 @@ Deno.serve(async(req:Request)=>{
   const checksum=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
   const {data:done,error:de}=await admin.rpc("finalize_world_snapshot",{p_reservation_id:r.reservation_id,p_user_id:ud.user.id,p_actual_size:file.size,p_checksum:checksum});
   if(de){console.error("snapshot finalize failed",de.message);return reply({error:"snapshot_validation_failed"},409)}
-  return reply({ok:true,...done});
+
+  // Retention is best-effort: a cleanup problem must never invalidate a snapshot already finalized.
+  let retention:Record<string,unknown>={ok:false,reason:"not_attempted"};
+  try{
+   const cleanup=await fetch(url+"/functions/v1/cleanup-old-world-snapshots",{
+    method:"POST",
+    headers:{
+     "Authorization":"Bearer "+m[1],
+     "apikey":pub,
+     "Content-Type":"application/json"
+    },
+    body:JSON.stringify({session_id:r.session_id})
+   });
+   const result=await cleanup.json().catch(()=>null);
+   if(cleanup.ok&&result&&result.ok===true)retention={ok:true,removed:result.removed,freed_bytes:result.freed_bytes};
+   else{
+    retention={ok:false,reason:"cleanup_incomplete"};
+    console.warn("snapshot retention did not finish",cleanup.status,result?.error||"unknown");
+   }
+  }catch(cleanupError){
+   retention={ok:false,reason:"cleanup_unavailable"};
+   console.warn("snapshot retention request failed",cleanupError);
+  }
+  return reply({ok:true,...done,retention});
  }catch(e){console.error("confirm-world-snapshot failed",e);return reply({error:"internal_server_error"},500)}
 });
