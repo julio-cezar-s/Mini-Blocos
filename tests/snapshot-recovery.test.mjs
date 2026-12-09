@@ -83,3 +83,8 @@ test('protocolo de ressincronização exige época e anfitrião oficial e preser
   assert.match(multiplayer,/netResyncNeeded&&Date\.now\(\)-netResyncAt>=2500/);
   assert.match(multiplayer,/netHostId=sn\.host;netResyncNeeded=false/);
 });
+
+
+test('ressincronização enfileira deltas e reinicia com segurança se o buffer lotar',()=>{
+  assert.match(multiplayer,/if\(netSnap&&netSnap\.resync\)\{if\(netBuf\.length<NET_MAX_BUF\)netBuf\.push\(m\);else\{netSnap=null;netBuf\.length=0;netResyncNeeded=true;netResyncAt=Date\.now\(\);\}\}/);
+});
