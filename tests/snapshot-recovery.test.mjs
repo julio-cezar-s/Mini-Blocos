@@ -20,3 +20,23 @@ test('snapshot persistente continua excluindo dados individuais do jogador',()=>
   assert.match(upload,/netBuildWorldSnapshot\(\)/);
   assert.match(codec,/campo individual ou desconhecido/);
 });
+
+
+test('valida recuperação somente de snapshot anterior da mesma sessão, seed e dimensões',()=>{
+  const vm=require('node:vm');
+  const context={TextEncoder,TextDecoder,Uint8Array,DataView,JSON,Object,Number,Array,RegExp,Error};
+  vm.runInNewContext(codec+';globalThis.__codec=MBWorldSnapshot;',context);
+  const c=context.__codec;
+  const session='123e4567-e89b-42d3-a456-426614174000';
+  const snapshot=c.decode(c.encode({blocks:new Uint8Array([1,2,3,4]),metadata:{
+    format_version:1,session_id:session,epoch:3,revision:8,seed:42,dayT:.25,
+    dimensions:{width:2,height:1,depth:2},doors:[],chests:{},water:[]
+  }}));
+  assert.equal(c.validateRecovery(snapshot,{session_id:session,target_epoch:4,seed:42,
+    dimensions:{width:2,height:1,depth:2},snapshot_epoch:3,snapshot_revision:8}),true);
+  assert.throws(()=>c.validateRecovery(snapshot,{session_id:session,target_epoch:3,seed:42,dimensions:{width:2,height:1,depth:2}}),/época de origem/);
+  assert.throws(()=>c.validateRecovery(snapshot,{session_id:session,target_epoch:4,seed:43,dimensions:{width:2,height:1,depth:2}}),/seed incompatível/);
+  assert.throws(()=>c.validateRecovery(snapshot,{session_id:session,target_epoch:4,seed:42,dimensions:{width:4,height:1,depth:1}}),/dimensões incompatíveis/);
+  assert.throws(()=>c.validateRecovery(snapshot,{session_id:'123e4567-e89b-42d3-a456-426614174001',target_epoch:4,seed:42,dimensions:{width:2,height:1,depth:2}}),/sessão de recuperação/);
+  assert.throws(()=>c.validateRecovery(snapshot,{session_id:session,target_epoch:4,seed:42,dimensions:{width:2,height:1,depth:2},snapshot_epoch:2}),/época divergente/);
+});
