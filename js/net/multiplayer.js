@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netWelcomeChecking=false,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0;
+let netWelcomeChecking=false,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0,netLeaving=false;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -74,7 +74,7 @@ function netWelcomePayload(m){return{t:'welcome',f:m.f,to:m.to,seed:m.seed,n:m.n
 function netSnapPartPayload(m,digest){return{session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k,digest};}
 let netAuthSeq=0,netAuthGeneration=0,netSendAuthQueue=Promise.resolve(),netFlushBusy=false,netFlushGeneration=0;
 const netAuthLastSeq=new Map(),netAuthBindings=new Map(),netRecvQueues=new Map();
-const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm']);
+const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm','hello','ack','full','transfer_fail','bye']);
 function netAuthPayload(message){
   const payload=Object.assign({},message);
   delete payload.auth;
@@ -97,7 +97,7 @@ function netSendAuthenticated(message){
   return task.then(ok=>ok===true,e=>{console.warn('[MiniBlocos] mensagem autenticada não enviada:',e);return false;});
 }
 function netSend(m){
-  if(!netOn||!netCh)return false;
+  if(!netOn||!netCh||(netLeaving&&m.t!=='bye'))return false;
   const clean=Object.fromEntries(Object.entries(m).filter(([,value])=>value!==undefined));
   if(NET_AUTH_MESSAGE_TYPES.has(clean.t))return netSendAuthenticated(clean);
   const payload=Object.assign({},clean,{f:netId});
@@ -126,7 +126,7 @@ async function netVerifyAuthenticatedMessage(message){
   if(auth.seq<=last)return false;
   const binding=await netAuthorizeMessagePeer(message.f,auth.epoch);
   if(!await MBPeerCrypto.verify(binding.public_key,netAuthPayload(message),auth.signature))return false;
-  if(message.t==='tm'&&binding.user_id!==netServerHostId)return false;
+  if((message.t==='tm'||message.t==='full'||message.t==='transfer_fail')&&binding.user_id!==netServerHostId)return false;
   if(auth.seq<= (netAuthLastSeq.get(message.f)||0))return false;
   netAuthLastSeq.set(message.f,auth.seq);
   return true;
@@ -168,7 +168,7 @@ function netFailConnection(message,ch){
   for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
-  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
+  netOn=false;netReady=false;netHost=false;netLeaving=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
   netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
   netRefresh();netStatus(message);
 }
@@ -261,12 +261,20 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
       netFailConnection(full?'Esta sala já atingiu o limite de 15 jogadores.':missing?'Sala não encontrada ou não está mais disponível.':'Não foi possível registrar sua entrada na sala. Confira o código e tente novamente.',netCh);
     }
   });}
-function netLeave(){netStopHeartbeat();try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
+async function netLeave(notify=true){
+  if(netLeaving)return;
+  netLeaving=true;netStopHeartbeat();
+  const leavingChannel=netCh;
+  if(notify&&netOn&&leavingChannel){
+    try{await Promise.race([netSend({t:'bye'}),netSleep(700)]);}catch(e){console.warn('[MiniBlocos] aviso de saída:',e);}
+  }
+  try{if(netCl&&leavingChannel)netCl.removeChannel(leavingChannel);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
-  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
+  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;netLeaving=false;
   if(NETQ.get('sala')){location.replace(location.pathname);return;}   // volta ao seu mundo salvo
-  netStatus('Desconectado.');netRefresh();}
+  netStatus('Desconectado.');netRefresh();
+}
 // ---------- mensagens ----------
 async function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='string'||!NET_ID_RE.test(m.f)||m.f===netId)return;
   if(NET_AUTH_MESSAGE_TYPES.has(m.t)&&!await netVerifyAuthenticatedMessage(m))return;
@@ -283,7 +291,7 @@ function netDispatch(m){
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
     case 'blk':if(netSnap&&netSnap.resync){if(netBuf.length<NET_MAX_BUF)netBuf.push(m);else{netSnap=null;netBuf.length=0;netResyncNeeded=true;netResyncAt=Date.now();}}else if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
     case 'ps':if(netReady)netPeer(m);break;
-    case 'bye':if(!netHost&&m.f===netHostId){netLeave();netStatus('O anfitrião encerrou a sala. Você foi desconectado.');toast('🌐 O anfitrião encerrou a sala.');}else netDropPeer(m.f);break;
+    case 'bye':if(!netHost&&m.f===netHostId){netLeave(false);netStatus('O anfitrião encerrou a sala. Você foi desconectado.');toast('🌐 O anfitrião encerrou a sala.');}else netDropPeer(m.f);break;
     case 'tm':if(netReady&&!netHost&&m.f===netHostId&&Number.isFinite(m.d)&&m.d>=0&&m.d<=1)dayT=m.d;break;}}
 // anfitrião: envia o mundo atual para quem entrou
 function netEncodeWorld(){const rle=[],n=B.length;let i=0;while(i<n){const v=B[i];let c=1;while(i+c<n&&B[i+c]===v&&c<255)c++;rle.push(v,c);i+=c;}
