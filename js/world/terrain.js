@@ -1,7 +1,8 @@
 /* MiniBlocos · Geração do terreno: biomas, cavernas, minérios, rio, árvores, spawn */
 // terreno (biomas, cavernas, minérios)
-const NETQ=new URLSearchParams(location.search);   // ?sala=CODIGO&seed=N: entrar na sala de um amigo (mesmo terreno; o save local não é lido nem gravado)
-let SEED=(NETQ.get('sala')&&Number.isInteger(+NETQ.get('seed'))&&+NETQ.get('seed')>0&&+NETQ.get('seed')<1e7)?+NETQ.get('seed'):Math.floor(Math.random()*900)+1;
+const NETQ=new URLSearchParams(location.search);   // ?sala=CODIGO&seed=N ou ?recover=CODIGO&seed=N
+const NETSEEDROOM=NETQ.get('sala')||NETQ.get('recover');
+let SEED=(NETSEEDROOM&&Number.isInteger(+NETQ.get('seed'))&&+NETQ.get('seed')>0&&+NETQ.get('seed')<1e7)?+NETQ.get('seed'):Math.floor(Math.random()*900)+1;
 const rnd=(x,z,s)=>{let h=(Math.imul(x,374761393)+Math.imul(z,668265263)+Math.imul(s,1274126177))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296;};
 const vn=(x,z,s)=>{const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf),a=rnd(xi,zi,s),b=rnd(xi+1,zi,s),c=rnd(xi,zi+1,s),d=rnd(xi+1,zi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;};
 const WL=10,hm=[],bio=[];   // WL = nível da água (era 8). Mais alto = rios e lagos mais cheios
