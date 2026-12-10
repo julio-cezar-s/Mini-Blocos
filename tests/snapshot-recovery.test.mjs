@@ -346,16 +346,16 @@ test('mensagens de controle sensíveis exigem assinatura e autorização antes d
 
 test('assinaturas reais protegem controles, bloqueiam replay e restringem mensagens de host',async()=>{
   const {webcrypto}=await import('node:crypto');
-  const cryptoContext={TextEncoder,Uint8Array,JSON,Object,Array,Number,String,TypeError,RangeError,Error,btoa,atob,crypto:webcrypto};
-  vm.runInNewContext(fs.readFileSync('js/net/peer-crypto.js','utf8'),cryptoContext);
-  const api=cryptoContext.MBPeerCrypto,pair=await api.createKeyPair();
+  const context=vm.createContext({TextEncoder,Uint8Array,JSON,Object,Array,Number,String,TypeError,RangeError,Error,btoa,atob,crypto:webcrypto});
+  vm.runInContext(fs.readFileSync('js/net/peer-crypto.js','utf8'),context);
+  const api=context.MBPeerCrypto,pair=await api.createKeyPair();
   const session='123e4567-e89b-42d3-a456-426614174000';
   let binding={user_id:'member-user',public_key:pair.publicKey};
-  const context={netSessionId:session,netEpoch:4,netServerHostId:'host-user',netAuthLastSeq:new Map(),MBPeerCrypto:api,netAuthorizeMessagePeer:async()=>binding};
+  Object.assign(context,{netSessionId:session,netEpoch:4,netServerHostId:'host-user',netAuthLastSeq:new Map(),MBPeerCrypto:api,netAuthorizeMessagePeer:async()=>binding});
   const payloadSource=multiplayer.match(/function netAuthPayload\(message\)\{[\s\S]*?\n\}/)?.[0];
   const verifySource=multiplayer.match(/async function netVerifyAuthenticatedMessage\(message\)\{[\s\S]*?\n\}/)?.[0];
   assert.ok(payloadSource&&verifySource);
-  vm.runInNewContext(payloadSource+'\n'+verifySource+';globalThis.__verify=netVerifyAuthenticatedMessage;',context);
+  vm.runInContext(payloadSource+'\n'+verifySource+';globalThis.__verify=netVerifyAuthenticatedMessage;',context);
   const signed=async(t,seq)=>{
     const message={t,f:'peer01',to:'local01',session_id:session,epoch:4,seq};
     const signature=await api.sign(pair.privateKey,message);
