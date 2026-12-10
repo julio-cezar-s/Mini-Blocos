@@ -206,7 +206,7 @@ test('endpoint de autorização de broadcasts autentica JWT e não aceita identi
 
 test('broadcasts blk, ps e tm são assinados com sequência monotônica antes do envio',()=>{
   for(const part of [
-    "new Set(['blk','ps','tm'])",
+    "new Set(['blk','ps','tm','hello','ack','full','transfer_fail','bye'])",
     'netSendAuthQueue.then(async()=>',
     'seq:++netAuthSeq',
     'MBPeerCrypto.sign(netPeerKeyPair.privateKey,payload)',
@@ -225,7 +225,7 @@ test('receptor autentica remetente no servidor, valida assinatura, sessão, epoc
     'MBPeerCrypto.verify(binding.public_key,netAuthPayload(message),auth.signature)',
     'auth.seq<=last',
     'netAuthLastSeq.set(message.f,auth.seq)',
-    "message.t==='tm'&&binding.user_id!==netServerHostId",
+    "(message.t==='tm'||message.t==='full'||message.t==='transfer_fail')&&binding.user_id!==netServerHostId",
     'if(NET_AUTH_MESSAGE_TYPES.has(m.t)&&!await netVerifyAuthenticatedMessage(m))return;',
     'netDispatch(m);'
   ]) assert.ok(multiplayer.includes(part),part);
@@ -244,9 +244,9 @@ test('fila de assinaturas invalida operações pendentes ao sair ou perder a con
   assert.ok(multiplayer.includes('netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();'));
   assert.ok(multiplayer.includes('const generation=netAuthGeneration;'));
   assert.ok(multiplayer.includes('if(generation!==netAuthGeneration)return false;'));
-  assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netAuthGeneration\+\+/);
+  assert.match(multiplayer,/async function netLeave\(notify=true\)[\s\S]*?netAuthGeneration\+\+/);
   assert.match(multiplayer,/function netFailConnection\([\s\S]*?netAuthGeneration\+\+/);
-  assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
+  assert.match(multiplayer,/async function netLeave\(notify=true\)[\s\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
   assert.match(multiplayer,/function netFailConnection\([\s\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
 });
 
@@ -330,4 +330,14 @@ test('netFlush divide portas em lotes de no máximo 100 registros',async()=>{
   await context.__flush();
   assert.deepEqual(sent.map(m=>m.dr.length),[100,100,5]);
   assert.equal(netDr.length,0);
+});
+
+
+test('mensagens de controle sensíveis exigem assinatura e autorização antes do despacho',()=>{
+  assert.match(multiplayer,/new Set\(\['blk','ps','tm','hello','ack','full','transfer_fail','bye'\]\)/);
+  assert.match(multiplayer,/if\(NET_AUTH_MESSAGE_TYPES\.has\(m\.t\)&&!await netVerifyAuthenticatedMessage\(m\)\)return/);
+  assert.match(multiplayer,/binding\.user_id!==netServerHostId/);
+  assert.match(multiplayer,/netLeaving&&m\.t!=='bye'/);
+  assert.match(multiplayer,/async function netLeave\(notify=true\)[\s\S]*?await Promise\.race\(\[netSend\(\{t:'bye'\}\),netSleep\(700\)\]\)/);
+  assert.match(multiplayer,/case 'bye':if\(!netHost&&m\.f===netHostId\)\{netLeave\(false\)/);
 });
