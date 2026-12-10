@@ -408,13 +408,14 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
     removeFire:(x,y,z)=>{context.fires=context.fires.filter(f=>f.x!==x||f.y!==y||f.z!==z);},
     addFire:(x,y,z)=>context.fires.push({x,y,z}),
     addLamp:(x,y,z)=>context.lamps.push({x,y,z}),
-    build:(onProgress,onDone)=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');if(onDone)Promise.resolve().then(onDone);}
+    build:(onProgress,onDone)=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');if(onDone)Promise.resolve().then(()=>{assert.equal(context.__mbSnapshotRestoreBusy,true);onDone();});}
   };
   context.window=context;
   vm.createContext(context);
   vm.runInContext(recoverySource,context);
   const expected={session_id:context.netSessionId,target_epoch:2,size_bytes:bytes.length,checksum};
   await assert.rejects(context.netRestoreRecoverySnapshot(bytes,expected),/forced build failure/);
+  assert.equal(context.__mbSnapshotRestoreBusy,false);
   assert.deepEqual(Array.from(context.B),Array.from(originalBlocks));
   assert.deepEqual(JSON.parse(JSON.stringify(context.doors)),originalDoors);
   assert.deepEqual(JSON.parse(JSON.stringify(context.chests)),originalChests);
@@ -427,6 +428,7 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
   assert.equal(context.netApply,false);
 
   const restored=await context.netRestoreRecoverySnapshot(bytes,expected);
+  assert.equal(context.__mbSnapshotRestoreBusy,false);
   assert.deepEqual(Array.from(context.B),[1,2,3,4]);
   assert.deepEqual(context.doors,[]);
   assert.deepEqual(context.chests,{});
@@ -642,4 +644,14 @@ test('retomada redireciona para o terreno da seed oficial antes de iniciar heart
   await context.netResumeRecoveryFlow();
   assert.equal(calls[0],'/Mini-Blocos/?recover=ABCDE&seed=42');
   assert.ok(!calls.includes('heartbeat-started'));
+});
+
+
+test('snapshot automático não captura um mundo enquanto a restauração ainda está reconstruindo chunks',()=>{
+  const recovery=fs.readFileSync('js/net/snapshot-recovery.js','utf8');
+  const automatic=fs.readFileSync('js/net/snapshot-auto.js','utf8');
+  assert.match(recovery,/g\.__mbSnapshotRestoreBusy=true/);
+  assert.match(recovery,/g\.__mbSnapshotRestoreBusy=false/);
+  assert.match(automatic,/window\.__mbSnapshotRestoreBusy===true/);
+  assert.match(automatic,/function eligible\(\)/);
 });
