@@ -826,3 +826,67 @@ test('nova tentativa retoma a mesma época após falha sem iniciar outra eleiç�
   assert.equal(saves,1,'somente a tentativa bem-sucedida deve gravar snapshot');
   assert.equal(context.window.__mbRecoveryInProgress,false);
 });
+
+
+test('falha em reserva, upload ou confirmação libera recursos e permite repetir o snapshot',async t=>{
+  const source=fs.readFileSync('js/net/snapshot-auto.js','utf8');
+  const match=source.match(/async function save\(allowRecovery=false\)\{[\s\S]*?\n \}/);
+  assert.ok(match,'função save encontrada');
+  for(const failurePoint of ['reserve','upload','confirm']){
+    await t.test(failurePoint,async()=>{
+      let busy=false,attempt=0,releases=0,uploads=0,confirms=0;
+      const calls=[];
+      const context={
+        busy,
+        eligible:()=>true,
+        netSessionId:'123e4567-e89b-42d3-a456-426614174000',netEpoch:2,netRevision:4,
+        netBuildWorldSnapshot:()=>new Uint8Array(16),
+        MBWorldSnapshot:{maxBytes:1024,decode:()=>({metadata:{session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:2,revision:4}})},
+        fingerprint:async()=>'fingerprint-stable',
+        netCl:{
+          auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
+          functions:{invoke:async(name)=>{
+            calls.push(name);
+            if(name==='reserve-world-snapshot'){
+              attempt++;
+              if(failurePoint==='reserve'&&attempt===1)throw new Error('reserva interrompida');
+              return{data:{ok:true,reservation_id:'reservation-'+attempt,storage_path:'path-'+attempt,upload_token:'upload-token',reserved_bytes:16}};
+            }
+            if(name==='confirm-world-snapshot'){
+              confirms++;
+              if(failurePoint==='confirm'&&attempt===1)throw new Error('confirmação interrompida');
+              return{data:{ok:true,epoch:2,revision:4,next_revision:5,snapshot_id:'snapshot-'+attempt}};
+            }
+            throw new Error('função inesperada: '+name);
+          }}
+        },
+        storageUpload:async()=>{},
+        release:async()=>{releases++;},
+        log:()=>{},console
+      };
+      context.netCl.storage={from:()=>({uploadToSignedUrl:async()=>{
+        uploads++;
+        if(failurePoint==='upload'&&attempt===1)return{error:new Error('upload interrompido')};
+        return{data:{path:'path-'+attempt}};
+      }})};
+      vm.createContext(context);
+      vm.runInContext('let busy=false; let lastFingerprint=""; const eligible='+context.eligible.toString()+'; const fingerprint='+context.fingerprint.toString()+'; const release='+context.release.toString()+'; const log='+context.log.toString()+'; '+match[0]+'; globalThis.runSave=save; globalThis.isBusy=()=>busy;',context);
+      const first=await context.runSave(true);
+      assert.equal(first.ok,false,'primeira tentativa deve falhar');
+      assert.equal(context.isBusy(),false,'busy deve ser liberado após falha');
+      assert.equal(context.netRevision,4,'falha não pode avançar a revisão');
+      if(failurePoint==='reserve')assert.equal(releases,0,'sem reserva não há o que liberar');
+      else assert.equal(releases,1,'reserva pendente deve ser liberada');
+      const second=await context.runSave(true);
+      assert.equal(second.ok,true,'nova tentativa deve concluir');
+      assert.equal(second.epoch,2);
+      assert.equal(second.revision,5);
+      assert.equal(context.netRevision,5);
+      assert.equal(context.isBusy(),false);
+      assert.equal(attempt, failurePoint==='reserve'?2:2);
+      assert.equal(uploads,failurePoint==='reserve'?1:2);
+      assert.equal(confirms,failurePoint==='confirm'?2:1);
+      assert.ok(calls.includes('reserve-world-snapshot'));
+    });
+  }
+});
