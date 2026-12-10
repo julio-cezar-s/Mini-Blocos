@@ -717,7 +717,7 @@ test('falhas em download, restauração e snapshot não concluem a recuperação
       const context={
         netStatus:()=>{},netCode:'ABCDE',netCurrentUserId:'user-host',SEED:42,
         netPeerPublicKey:null,netId:'abc123',netSessionId:'',netEpoch:0,netRevision:0,
-        netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,
+        netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,netCh:null,
         netCl:{
           auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
           functions:{invoke:async(name)=>{
