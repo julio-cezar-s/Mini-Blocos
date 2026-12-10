@@ -250,8 +250,10 @@ test('fila de assinaturas invalida operações pendentes ao sair ou perder a con
 
 
 test('netFlush preserva blocos e portas quando a entrega autenticada falha',async()=>{
-  const match=multiplayer.match(/async function netFlush[\s\S]*?netFlushBusy=false;\n\}/);
-  assert.ok(match);
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\n// ---------- outros jogadores ----------',start);
+  assert.ok(start>=0&&end>start);
+  const source=multiplayer.slice(start,end);
   const source=match[0];
   const netQ=new Set([0]),netDr=[{cells:[],s:1}],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   const context={netFlushBusy:false,netFlushGeneration:0,netQ,netDr,B,netLast,netSend:async()=>false};
@@ -263,8 +265,10 @@ test('netFlush preserva blocos e portas quando a entrega autenticada falha',asyn
 });
 
 test('netFlush confirma alterações somente após todos os lotes serem enviados',async()=>{
-  const match=multiplayer.match(/async function netFlush[\s\S]*?netFlushBusy=false;\n\}/);
-  assert.ok(match);
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\n// ---------- outros jogadores ----------',start);
+  assert.ok(start>=0&&end>start);
+  const source=multiplayer.slice(start,end);
   const source=match[0];
   const netQ=new Set([0]),netDr=[{cells:[],s:1}],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   const sent=[];
@@ -278,8 +282,10 @@ test('netFlush confirma alterações somente após todos os lotes serem enviados
 });
 
 test('netFlush não apaga uma alteração mais recente feita durante o envio',async()=>{
-  const match=multiplayer.match(/async function netFlush[\s\S]*?netFlushBusy=false;\n\}/);
-  assert.ok(match);
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\n// ---------- outros jogadores ----------',start);
+  assert.ok(start>=0&&end>start);
+  const source=multiplayer.slice(start,end);
   const source=match[0];
   const netQ=new Set([0]),netDr=[],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   let resolveSend;
@@ -295,12 +301,14 @@ test('netFlush não apaga uma alteração mais recente feita durante o envio',as
 
 
 test('netFlush ignora uma entrega concluída depois que a sala foi invalidada',async()=>{
-  const match=multiplayer.match(/async function netFlush[\s\S]*?netFlushBusy=false;\n\}/);
-  assert.ok(match);
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\n// ---------- outros jogadores ----------',start);
+  assert.ok(start>=0&&end>start);
+  const source=multiplayer.slice(start,end);
   const netQ=new Set([0]),netDr=[],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   let resolveSend;
   const context={netFlushBusy:false,netFlushGeneration:0,netQ,netDr,B,netLast,netSend:()=>new Promise(resolve=>{resolveSend=resolve;})};
-  vm.runInNewContext(match[0]+';globalThis.__flush=netFlush;',context);
+  vm.runInNewContext(source+';globalThis.__flush=netFlush;',context);
   const pending=context.__flush();
   context.netFlushGeneration++;context.netFlushBusy=false;
   netQ.clear();netDr.length=0;B[0]=3;netLast[0]=3;netQ.add(0);
