@@ -271,7 +271,8 @@ function netResumeRecovery(code){
   if(netCode.length<4){netStatus('Digite o código da sala.');return;}
   netConnect(netResumeRecoveryFlow);
 }
-\nfunction netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(netCode.length<4){netStatus('Digite o código da sala.');return;}
   netConnect(async()=>{
     try{
@@ -603,7 +604,8 @@ function netUpdPeers(dt,now){const k=1-Math.exp(-dt*12);
     else if(p.gh)netFreeGhost(p);}}
 // chamado todo quadro por core/loop.js
 function netTick(dt,now){
-  if(netRecoveryAuto){const c=netRecoveryAuto;netRecoveryAuto='';netOpen();netStatus('Retomando a recuperação da sala '+c+'…');netResumeRecovery(c);}\n  else if(netAuto){const c=netAuto;netAuto='';netOpen();netStatus('Entrando na sala '+c+'…');netJoin(c);}
+  if(netRecoveryAuto){const c=netRecoveryAuto;netRecoveryAuto='';netOpen();netStatus('Retomando a recuperação da sala '+c+'…');netResumeRecovery(c);}
+  else if(netAuto){const c=netAuto;netAuto='';netOpen();netStatus('Entrando na sala '+c+'…');netJoin(c);}
   if(!netOn)return;
   if(netReady){netT+=dt;if(netT>=.12){netT=0;netFlush();}
     netPT+=dt;if(netPT>=.125){const tl=(typeof tool==='number'&&tool>0&&tool<TOOLS.length)?tool:0,hd=(typeof names!=='undefined'&&Number.isInteger(names[cur])&&T[names[cur]])?names[cur]:0,key=[P.x.toFixed(2),P.y.toFixed(2),P.z.toFixed(2),P.yaw.toFixed(2),P.pitch.toFixed(1),hd,tl,mounted?1:0].join();
