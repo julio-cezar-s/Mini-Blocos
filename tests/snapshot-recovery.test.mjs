@@ -606,9 +606,9 @@ test('fluxo de retomada aceita seed textual válida e executa heartbeat, downloa
     netStartHeartbeat:()=>calls.push({name:'start-heartbeat'}),
     netRefresh:()=>{},netDownloadRecoverySnapshot:async()=>({bytes:new Uint8Array([1]),expected:{target_epoch:2}}),
     netRestoreRecoverySnapshot:async()=>({ok:true}),
-    netSaveWorldSnapshotNow:async()=>({ok:true,epoch:2,snapshot_id:'snapshot-2'}),
+    netSaveWorldSnapshotNow:async()=>{assert.equal(context.window.__mbRecoveryInProgress,true);return{ok:true,epoch:2,snapshot_id:'snapshot-2'};},
     toast:()=>{},netFailConnection:message=>{throw new Error('falha inesperada: '+message);},
-    location:{pathname:'/Mini-Blocos/'},console,Date,Number,String,Object,Error,encodeURIComponent
+    location:{pathname:'/Mini-Blocos/'},window:{},console,Date,Number,String,Object,Error,encodeURIComponent
   };
   vm.createContext(context);
   vm.runInContext(match[0],context);
@@ -617,6 +617,7 @@ test('fluxo de retomada aceita seed textual válida e executa heartbeat, downloa
   assert.equal(context.netReady,true);
   assert.equal(context.netEpoch,2);
   assert.equal(context.netSessionId,'123e4567-e89b-42d3-a456-426614174000');
+  assert.equal(context.window.__mbRecoveryInProgress,false);
   assert.ok(calls.some(x=>x.name==='heartbeat-world-session'));
   assert.ok(calls.some(x=>x.name==='download-world-snapshot'));
   assert.ok(calls.some(x=>x.name==='start-heartbeat'));
@@ -637,13 +638,14 @@ test('retomada redireciona para o terreno da seed oficial antes de iniciar heart
     netStartHeartbeat:()=>calls.push('heartbeat-started'),netRefresh:()=>{},netDownloadRecoverySnapshot:async()=>{throw Error('não deveria baixar');},
     netRestoreRecoverySnapshot:async()=>({ok:true}),netSaveWorldSnapshotNow:async()=>({ok:true,epoch:2}),
     toast:()=>{},netFailConnection:message=>{throw new Error('falha inesperada: '+message);},
-    location:{pathname:'/Mini-Blocos/',replace:url=>calls.push(url)},console,Date,Number,String,Object,Error,encodeURIComponent
+    location:{pathname:'/Mini-Blocos/',replace:url=>calls.push(url)},window:{},console,Date,Number,String,Object,Error,encodeURIComponent
   };
   vm.createContext(context);
   vm.runInContext(match[0],context);
   await context.netResumeRecoveryFlow();
   assert.equal(calls[0],'/Mini-Blocos/?recover=ABCDE&seed=42');
   assert.ok(!calls.includes('heartbeat-started'));
+  assert.equal(context.window.__mbRecoveryInProgress,false);
 });
 
 
@@ -677,4 +679,26 @@ test('build encaminha erros que acontecem dentro do requestAnimationFrame ao cal
   assert.equal(error.message,'falha de chunk em frame');
   assert.equal(completed,false);
   assert.equal(chunkCalls,2);
+});
+
+
+test('autosnapshot periódico fica bloqueado durante recovery, mas a gravação explícita da nova época é permitida',()=>{
+  const source=fs.readFileSync('js/net/snapshot-auto.js','utf8');
+  const match=source.match(/function eligible\(allowRecovery=false\)\{[\s\S]*?\n \}/);
+  assert.ok(match,'elegibilidade parametrizada encontrada');
+  const context={
+    window:{__mbRecoveryInProgress:true,__mbSnapshotRestoreBusy:false},
+    document:{visibilityState:'visible'},stopped:false,
+    netOn:true,netReady:true,netHost:true,
+    netSessionId:'123e4567-e89b-42d3-a456-426614174000',netEpoch:2,netRevision:4,
+    netCurrentUserId:'host-user',netServerHostId:'host-user',netLastHeartbeatAt:Date.now(),
+    netCl:{},netBuildWorldSnapshot:()=>new Uint8Array(16),MBWorldSnapshot:{},
+    Date,Number,typeof:undefined
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0]+';globalThis.__eligible=eligible;',context);
+  assert.equal(context.__eligible(),false);
+  assert.equal(context.__eligible(true),true);
+  context.window.__mbSnapshotRestoreBusy=true;
+  assert.equal(context.__eligible(true),false);
 });
