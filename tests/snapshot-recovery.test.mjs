@@ -909,3 +909,16 @@ test('retorno do host original nunca recupera liderança nem sobrescreve snapsho
   assert.match(endpoint,/if \(action === "claim"\)/,'a única tomada de liderança usa eleição validada');
   assert.doesNotMatch(endpoint,/action === "reclaim"|action === "restore_host"/,'não existe rota privilegiada de retorno do host anterior');
 });
+
+test('mudança de anfitrião apenas sinaliza ressincronização e não libera transferência P2P prematuramente',()=>{
+  const heartbeat=multiplayer.slice(multiplayer.indexOf('async function netHeartbeatTick'),multiplayer.indexOf('function netStartHeartbeat'));
+  const dispatch=multiplayer.slice(multiplayer.indexOf('function netDispatch'),multiplayer.indexOf('// anfitrião: envia o mundo atual'));
+  assert.match(heartbeat,/previousServerHost!==netServerHostId/);
+  assert.match(heartbeat,/netResyncNeeded=netReady&&netServerHostId!==netCurrentUserId/);
+  assert.match(heartbeat,/if\(netHost&&netCurrentUserId&&netServerHostId!==netCurrentUserId\)\{netHost=false/);
+  assert.match(dispatch,/case 'resync_hello':break/);
+  assert.match(dispatch,/m\.resync!==true/);
+  assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
+  assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
+  assert.doesNotMatch(multiplayer,/netServe\([^,]+,true\)/);
+});
