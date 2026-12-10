@@ -202,3 +202,39 @@ test('endpoint de autorização de broadcasts autentica JWT e não aceita identi
   ]) assert.ok(endpoint.includes(part),part);
   assert.ok(!endpoint.includes('body.user_id'));
 });
+
+
+test('broadcasts blk, ps e tm são assinados com sequência monotônica antes do envio',()=>{
+  for(const part of [
+    "new Set(['blk','ps','tm'])",
+    'netSendAuthQueue.then(async()=>',
+    'seq:++netAuthSeq',
+    'MBPeerCrypto.sign(netPeerKeyPair.privateKey,payload)',
+    'payload.auth={session_id:netSessionId,epoch:netEpoch,seq:payload.seq,signature}',
+    'NET_AUTH_MESSAGE_TYPES.has(clean.t)'
+  ]) assert.ok(multiplayer.includes(part),part);
+  assert.ok(multiplayer.indexOf('netSendAuthQueue.then(async()=>')<multiplayer.indexOf('function netSend(m)'));
+});
+
+test('receptor autentica remetente no servidor, valida assinatura, sessão, epoch e replay antes de despachar',()=>{
+  for(const part of [
+    "functions.invoke('authorize-world-message-peer'",
+    'binding.session_id!==netSessionId',
+    'binding.peer_id!==peerId',
+    'binding.epoch!==epoch',
+    'MBPeerCrypto.verify(binding.public_key,netAuthPayload(message),auth.signature)',
+    'auth.seq<=last',
+    'netAuthLastSeq.set(message.f,auth.seq)',
+    "message.t==='tm'&&binding.user_id!==netServerHostId",
+    'if(NET_AUTH_MESSAGE_TYPES.has(m.t)&&!await netVerifyAuthenticatedMessage(m))return;',
+    'netDispatch(m);'
+  ]) assert.ok(multiplayer.includes(part),part);
+  assert.match(multiplayer,/netRecvQueues\.get\(peer\)\|\|Promise\.resolve\(\)/);
+});
+
+test('tipos de broadcast mutáveis não são aplicados por caminho alternativo sem autenticação',()=>{
+  assert.match(multiplayer,/ch\.on\('broadcast',\{event:'m'\},ev=>netQueueRecv\(ev\.payload\)\)/);
+  assert.match(multiplayer,/case 'blk':.*netApplyBlocks\(m\)/);
+  assert.match(multiplayer,/case 'ps':if\(netReady\)netPeer\(m\)/);
+  assert.match(multiplayer,/case 'tm':if\(netReady&&!netHost/);
+});
