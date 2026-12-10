@@ -263,12 +263,13 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
   });}
 async function netLeave(notify=true){
   if(netLeaving)return;
-  netLeaving=true;netStopHeartbeat();
+  netLeaving=true;const generation=netAuthGeneration;netStopHeartbeat();
   const leavingChannel=netCh;
   if(notify&&netOn&&leavingChannel){
     try{await Promise.race([netSend({t:'bye'}),netSleep(700)]);}catch(e){console.warn('[MiniBlocos] aviso de saída:',e);}
   }
   try{if(netCl&&leavingChannel)netCl.removeChannel(leavingChannel);}catch(e){}
+  if(generation!==netAuthGeneration)return;
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
   netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;netLeaving=false;
