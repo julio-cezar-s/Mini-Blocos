@@ -868,7 +868,8 @@ test('falha em reserva, upload ou confirmação libera recursos e permite repeti
         if(failurePoint==='upload'&&attempt===1)return{error:new Error('upload interrompido')};
         return{data:{path:'path-'+attempt}};
       }})};
-      context.releases=0;\n      vm.createContext(context);
+      context.releases=0;
+      vm.createContext(context);
       vm.runInContext('let busy=false; let lastFingerprint=""; const eligible='+context.eligible.toString()+'; const fingerprint='+context.fingerprint.toString()+'; const release='+context.release.toString()+'; const log='+context.log.toString()+'; '+match[0]+'; globalThis.runSave=save; globalThis.isBusy=()=>busy;',context);
       const first=await context.runSave(true);
       assert.equal(first.ok,false,'primeira tentativa deve falhar');
