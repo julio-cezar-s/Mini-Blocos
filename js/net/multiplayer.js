@@ -72,7 +72,7 @@ function netStartHeartbeat(){
 }
 function netWelcomePayload(m){return{t:'welcome',f:m.f,to:m.to,seed:m.seed,n:m.n,pos:m.pos,dayT:m.dayT,resync:m.resync===true,host_user_id:m.host_user_id,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash};}
 function netSnapPartPayload(m,digest){return{session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k,digest};}
-let netAuthSeq=0,netAuthGeneration=0,netSendAuthQueue=Promise.resolve(),netFlushBusy=false;
+let netAuthSeq=0,netAuthGeneration=0,netSendAuthQueue=Promise.resolve(),netFlushBusy=false,netFlushGeneration=0;
 const netAuthLastSeq=new Map(),netAuthBindings=new Map(),netRecvQueues=new Map();
 const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm']);
 function netAuthPayload(message){
@@ -168,7 +168,7 @@ function netFailConnection(message,ch){
   for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
-  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthGeneration++;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
+  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
   netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
   netRefresh();netStatus(message);
 }
@@ -435,6 +435,7 @@ const _netRebuild=rebuildCells;rebuildCells=function(cells){_netRebuild(cells);
   if(netOn&&!netApply){cells.forEach(([x,y,z])=>netQ.add(idx(x,y,z)));const d=findDoor(cells[0][0],cells[0][1],cells[0][2]);if(d)netDr.push({cells:d.cells,s:d.s===-1?-1:1});}};
 async function netFlush(){
   if(netFlushBusy||(!netQ.size&&!netDr.length))return;
+  const generation=netFlushGeneration;
   netFlushBusy=true;
   try{
     const d=[],updates=[];
@@ -453,11 +454,11 @@ async function netFlush(){
     const batches=Math.max(1,Math.ceil(d.length/3000));
     for(let batch=0;batch<batches;batch++){
       const ok=await netSend({t:'blk',d:d.slice(batch*3000,(batch+1)*3000),dr:batch===0?dr:undefined});
-      if(!ok)return;   // mantém blocos e portas na fila para tentar novamente
+      if(generation!==netFlushGeneration||!ok)return;   // mantém blocos e portas na fila para tentar novamente
     }
     for(const[i,v]of updates){netLast[i]=v;if(B[i]===v)netQ.delete(i);}
     if(dr.length)netDr.splice(0,dr.length);
-  }finally{netFlushBusy=false;}
+  }finally{if(generation===netFlushGeneration)netFlushBusy=false;}
 }
 // ---------- outros jogadores ----------
 // ---- boneco estilo Minecraft (proporções do Steve: cabeça 8, tronco 12, pernas 12; pele 64x64 pintada por código) ----
