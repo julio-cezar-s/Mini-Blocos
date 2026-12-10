@@ -616,7 +616,8 @@ function netTick(dt,now){
 function netOpen(){netEl('net').style.display='flex';netRefresh();}
 netEl('nx').onclick=()=>{netEl('net').style.display='none';};
 netEl('ncreate').onclick=()=>{if(!netOn)netCreate();};
-netEl('njoinb').onclick=()=>{if(!netOn)netJoin(netEl('nin').value);};\nnetEl('nresume').onclick=()=>{if(!netOn)netResumeRecovery(netEl('nin').value);};
+netEl('njoinb').onclick=()=>{if(!netOn)netJoin(netEl('nin').value);};
+netEl('nresume').onclick=()=>{if(!netOn)netResumeRecovery(netEl('nin').value);};
 netEl('ncopy').onclick=()=>{const l=netLink();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(l).then(()=>toast('🔗 Link copiado'),()=>prompt('Copie o link:',l));else prompt('Copie o link:',l);};
 netEl('nleave').onclick=netLeave;
 ['nin','nname'].forEach(id=>['keydown','keyup','keypress'].forEach(ev=>netEl(id).addEventListener(ev,e=>e.stopPropagation())));
