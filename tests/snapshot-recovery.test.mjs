@@ -246,6 +246,8 @@ test('fila de assinaturas invalida operações pendentes ao sair ou perder a con
   assert.ok(multiplayer.includes('if(generation!==netAuthGeneration)return false;'));
   assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netAuthGeneration\+\+/);
   assert.match(multiplayer,/function netFailConnection\([\s\S]*?netAuthGeneration\+\+/);
+  assert.match(multiplayer,/function netLeave\(\)[\\s\\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
+  assert.match(multiplayer,/function netFailConnection\([\\s\\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
 });
 
 
@@ -316,4 +318,19 @@ test('netFlush ignora uma entrega concluída depois que a sala foi invalidada',a
   await pending;
   assert.equal(netLast[0],3);
   assert.equal(netQ.has(0),true);
+});
+
+
+test('netFlush divide portas em lotes de no máximo 100 registros',async()=>{
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\\n// ---------- outros jogadores ----------',start);
+  assert.ok(start>=0&&end>start);
+  const source=multiplayer.slice(start,end);
+  const netQ=new Set(),netDr=Array.from({length:205},()=>({cells:[],s:1}));
+  const B=new Uint8Array([0]),netLast=new Uint8Array([0]),sent=[];
+  const context={netFlushBusy:false,netFlushGeneration:0,netQ,netDr,B,netLast,netSend:async m=>{sent.push(m);return true;}};
+  vm.runInNewContext(source+';globalThis.__flush=netFlush;',context);
+  await context.__flush();
+  assert.deepEqual(sent.map(m=>m.dr.length),[100,100,5]);
+  assert.equal(netDr.length,0);
 });
