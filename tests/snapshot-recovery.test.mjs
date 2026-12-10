@@ -349,8 +349,9 @@ test('assinaturas reais protegem controles, bloqueiam replay e restringem mensag
   const cryptoContext={TextEncoder,Uint8Array,JSON,Object,Array,Number,String,TypeError,RangeError,Error,btoa,atob,crypto:webcrypto};
   vm.runInNewContext(fs.readFileSync('js/net/peer-crypto.js','utf8'),cryptoContext);
   const api=cryptoContext.MBPeerCrypto,pair=await api.createKeyPair();
+  const publicKey=await webcrypto.subtle.exportKey('jwk',pair.publicKey);
   const session='123e4567-e89b-42d3-a456-426614174000';
-  let binding={user_id:'member-user',public_key:pair.publicKey};
+  let binding={user_id:'member-user',public_key:publicKey};
   const context={netSessionId:session,netEpoch:4,netServerHostId:'host-user',netAuthLastSeq:new Map(),MBPeerCrypto:api,netAuthorizeMessagePeer:async()=>binding};
   const payloadSource=multiplayer.match(/function netAuthPayload\(message\)\{[\s\S]*?\n\}/)?.[0];
   const verifySource=multiplayer.match(/async function netVerifyAuthenticatedMessage\(message\)\{[\s\S]*?\n\}/)?.[0];
@@ -368,7 +369,7 @@ test('assinaturas reais protegem controles, bloqueiam replay e restringem mensag
   assert.equal(await context.__verify(bye),true);
   const full=await signed('full',3);
   assert.equal(await context.__verify(full),false);
-  binding={user_id:'host-user',public_key:pair.publicKey};
+  binding={user_id:'host-user',public_key:publicKey};
   assert.equal(await context.__verify(full),true);
   const tampered=await signed('bye',4);
   tampered.to='attacker';
