@@ -952,7 +952,7 @@ test('protocolo de transferência não aceita ativação de resync por mensagem 
 
 
 test('ticket de resync é emitido somente pelo host oficial para peer ativo e expira em 60 segundos',()=>{
-  const sql=fs.readFileSync('supabase/migrations/20261210221500_add_one_time_world_resync_tickets.sql','utf8');
+  const sql=fs.readFileSync('supabase/migrations/20261210220349_add_one_time_world_resync_tickets.sql','utf8');
   const edge=fs.readFileSync('supabase/functions/authorize-world-resync-transfer/index.ts','utf8');
   assert.match(sql,/v_session\.host_user_id<>p_requester_user_id/);
   assert.match(sql,/v_session\.epoch<>p_epoch/);
@@ -970,7 +970,7 @@ test('ticket de resync é emitido somente pelo host oficial para peer ativo e ex
 });
 
 test('ticket de resync é consumido uma única vez pelo peer destinatário e exige host ainda oficial',()=>{
-  const sql=fs.readFileSync('supabase/migrations/20261210221500_add_one_time_world_resync_tickets.sql','utf8');
+  const sql=fs.readFileSync('supabase/migrations/20261210220349_add_one_time_world_resync_tickets.sql','utf8');
   const edge=fs.readFileSync('supabase/functions/authorize-world-resync-transfer/index.ts','utf8');
   const consume=sql.slice(sql.indexOf('create or replace function public.consume_world_resync_ticket'));
   assert.match(consume,/target_user_id=p_requester_user_id/);
