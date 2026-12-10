@@ -834,7 +834,7 @@ test('falha em reserva, upload ou confirmação libera recursos e permite repeti
   assert.ok(match,'função save encontrada');
   for(const failurePoint of ['reserve','upload','confirm']){
     await t.test(failurePoint,async()=>{
-      let busy=false,attempt=0,releases=0,uploads=0,confirms=0;
+      let attempt=0,uploads=0,confirms=0;
       const calls=[];
       const context={
         busy,
@@ -861,7 +861,7 @@ test('falha em reserva, upload ou confirmação libera recursos e permite repeti
           }}
         },
         storageUpload:async()=>{},
-        release:async()=>{releases++;},
+        release:async()=>{globalThis.releases++;},
         log:()=>{},console
       };
       context.netCl.storage={from:()=>({uploadToSignedUrl:async()=>{
@@ -869,14 +869,14 @@ test('falha em reserva, upload ou confirmação libera recursos e permite repeti
         if(failurePoint==='upload'&&attempt===1)return{error:new Error('upload interrompido')};
         return{data:{path:'path-'+attempt}};
       }})};
-      vm.createContext(context);
+      context.releases=0;\n      vm.createContext(context);
       vm.runInContext('let busy=false; let lastFingerprint=""; const eligible='+context.eligible.toString()+'; const fingerprint='+context.fingerprint.toString()+'; const release='+context.release.toString()+'; const log='+context.log.toString()+'; '+match[0]+'; globalThis.runSave=save; globalThis.isBusy=()=>busy;',context);
       const first=await context.runSave(true);
       assert.equal(first.ok,false,'primeira tentativa deve falhar');
       assert.equal(context.isBusy(),false,'busy deve ser liberado após falha');
       assert.equal(context.netRevision,4,'falha não pode avançar a revisão');
-      if(failurePoint==='reserve')assert.equal(releases,0,'sem reserva não há o que liberar');
-      else assert.equal(releases,1,'reserva pendente deve ser liberada');
+      if(failurePoint==='reserve')assert.equal(context.releases,0,'sem reserva não há o que liberar');
+      else assert.equal(context.releases,1,'reserva pendente deve ser liberada');
       const second=await context.runSave(true);
       assert.equal(second.ok,true,'nova tentativa deve concluir');
       assert.equal(second.epoch,2);
