@@ -397,7 +397,7 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
     P:{x:4,y:5,z:6,yaw:1},inv:{wood:8},hp:7,food:6,air:5,fallMax:4,meat:3,apples:2,cooked:1,cur:0,
     netOn:true,netReady:true,netHost:true,netCurrentUserId:'user-1',netServerHostId:'user-1',
     netEpoch:2,netSessionId:'123e4567-e89b-42d3-a456-426614174000',netApply:false,
-    netLast:originalBlocks.slice(),netQ,netDr,netOkId:()=>true,
+    netLast:originalBlocks.slice(),netQ,netDr,netOkId:()=>true,idx:(x,y,z)=>x+W*(z+D*y),
     MBWorldSnapshot:{maxBytes:1024,decode:()=>({blocks:decodedBlocks,metadata:{
       seed:7,dimensions:{width:1,height:2,depth:2},session_id:'123e4567-e89b-42d3-a456-426614174000',
       epoch:1,revision:1,doors:[],chests:{},water:[{x:9}],dayT:.8
