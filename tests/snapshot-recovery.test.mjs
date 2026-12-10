@@ -243,17 +243,16 @@ test('tipos de broadcast mutáveis não são aplicados por caminho alternativo s
 test('fila de assinaturas invalida operações pendentes ao sair ou perder a conexão',()=>{
   assert.ok(multiplayer.includes('netAuthGeneration++;netAuthSeq=0;netSendAuthQueue=Promise.resolve();'));
   assert.ok(multiplayer.includes('const generation=netAuthGeneration;'));
-  assert.ok(multiplayer.includes('if(generation!==netAuthGeneration)return;'));
+  assert.ok(multiplayer.includes('if(generation!==netAuthGeneration)return false;'));
   assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netAuthGeneration\+\+/);
   assert.match(multiplayer,/function netFailConnection\([\s\S]*?netAuthGeneration\+\+/);
 });
 
 
 test('netFlush preserva blocos e portas quando a entrega autenticada falha',async()=>{
-  const start=multiplayer.indexOf('async function netFlush(){');
-  const end=multiplayer.indexOf('// ---------- outros jogadores ----------',start);
-  assert.ok(start>=0&&end>start);
-  const source=multiplayer.slice(start,end);
+  const match=multiplayer.match(/async function netFlush\\(\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match);
+  const source=match[0];
   const netQ=new Set([0]),netDr=[{cells:[],s:1}],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   const context={netFlushBusy:false,netQ,netDr,B,netLast,netSend:async()=>false};
   vm.runInNewContext(source+';globalThis.__flush=netFlush;',context);
@@ -264,9 +263,9 @@ test('netFlush preserva blocos e portas quando a entrega autenticada falha',asyn
 });
 
 test('netFlush confirma alterações somente após todos os lotes serem enviados',async()=>{
-  const start=multiplayer.indexOf('async function netFlush(){');
-  const end=multiplayer.indexOf('// ---------- outros jogadores ----------',start);
-  const source=multiplayer.slice(start,end);
+  const match=multiplayer.match(/async function netFlush\\(\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match);
+  const source=match[0];
   const netQ=new Set([0]),netDr=[{cells:[],s:1}],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   const sent=[];
   const context={netFlushBusy:false,netQ,netDr,B,netLast,netSend:async m=>{sent.push(m);return true;}};
@@ -279,9 +278,9 @@ test('netFlush confirma alterações somente após todos os lotes serem enviados
 });
 
 test('netFlush não apaga uma alteração mais recente feita durante o envio',async()=>{
-  const start=multiplayer.indexOf('async function netFlush(){');
-  const end=multiplayer.indexOf('// ---------- outros jogadores ----------',start);
-  const source=multiplayer.slice(start,end);
+  const match=multiplayer.match(/async function netFlush\\(\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match);
+  const source=match[0];
   const netQ=new Set([0]),netDr=[],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   let resolveSend;
   const context={netFlushBusy:false,netQ,netDr,B,netLast,netSend:()=>new Promise(resolve=>{resolveSend=resolve;})};
