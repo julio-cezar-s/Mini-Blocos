@@ -72,7 +72,65 @@ function netStartHeartbeat(){
 }
 function netWelcomePayload(m){return{t:'welcome',f:m.f,to:m.to,seed:m.seed,n:m.n,pos:m.pos,dayT:m.dayT,resync:m.resync===true,host_user_id:m.host_user_id,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash};}
 function netSnapPartPayload(m,digest){return{session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k,digest};}
-function netSend(m){if(!netOn||!netCh)return;const payload=Object.assign({},m,{f:netId});try{return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio:',e));}catch(e){console.warn('[MiniBlocos] envio:',e);}}
+let netAuthSeq=0;
+const netAuthLastSeq=new Map(),netAuthBindings=new Map(),netRecvQueues=new Map();
+const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm']);
+function netAuthPayload(message){
+  const payload=Object.assign({},message);
+  delete payload.auth;
+  return payload;
+}
+async function netSendAuthenticated(message){
+  if(!netPeerKeyPair||!netSessionId||!Number.isSafeInteger(netEpoch)||netEpoch<1)throw new Error('Identidade criptográfica do peer indisponível.');
+  const payload=Object.assign({},message,{f:netId,session_id:netSessionId,epoch:netEpoch,seq:++netAuthSeq});
+  const signature=await MBPeerCrypto.sign(netPeerKeyPair.privateKey,payload);
+  payload.auth={session_id:netSessionId,epoch:netEpoch,seq:payload.seq,signature};
+  if(!netOn||!netCh)return;
+  return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio autenticado:',e));
+}
+function netSend(m){
+  if(!netOn||!netCh)return;
+  const clean=Object.fromEntries(Object.entries(m).filter(([,value])=>value!==undefined));
+  if(NET_AUTH_MESSAGE_TYPES.has(clean.t))return netSendAuthenticated(clean).catch(e=>console.warn('[MiniBlocos] mensagem autenticada não enviada:',e));
+  const payload=Object.assign({},clean,{f:netId});
+  try{return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio:',e));}catch(e){console.warn('[MiniBlocos] envio:',e);}
+}
+async function netAuthorizeMessagePeer(peerId,epoch){
+  const cached=netAuthBindings.get(peerId);
+  if(cached&&cached.epoch===epoch&&Date.now()-cached.at<20000)return cached;
+  const auth=await netCl.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
+  if(auth.error||!token)throw auth.error||new Error('sessão autenticada indisponível');
+  const result=await netCl.functions.invoke('authorize-world-message-peer',{
+    body:{session_id:netSessionId,peer_id:peerId,epoch},
+    headers:{Authorization:'Bearer '+token}
+  });
+  if(result.error)throw result.error;
+  const binding=result.data&&result.data.authorization;
+  if(!result.data||result.data.ok!==true||!binding||binding.session_id!==netSessionId||binding.peer_id!==peerId||binding.epoch!==epoch||typeof binding.user_id!=='string'||!binding.public_key)throw new Error('peer não autorizado pelo servidor');
+  const verified={user_id:binding.user_id,public_key:binding.public_key,epoch,at:Date.now()};
+  netAuthBindings.set(peerId,verified);
+  return verified;
+}
+async function netVerifyAuthenticatedMessage(message){
+  const auth=message.auth;
+  if(!auth||auth.session_id!==netSessionId||auth.epoch!==netEpoch||message.session_id!==netSessionId||message.epoch!==netEpoch||!Number.isSafeInteger(auth.seq)||auth.seq<1||message.seq!==auth.seq||typeof auth.signature!=='string')return false;
+  const last=netAuthLastSeq.get(message.f)||0;
+  if(auth.seq<=last)return false;
+  const binding=await netAuthorizeMessagePeer(message.f,auth.epoch);
+  if(!await MBPeerCrypto.verify(binding.public_key,netAuthPayload(message),auth.signature))return false;
+  if(message.t==='tm'&&binding.user_id!==netServerHostId)return false;
+  if(auth.seq<= (netAuthLastSeq.get(message.f)||0))return false;
+  netAuthLastSeq.set(message.f,auth.seq);
+  return true;
+}
+function netQueueRecv(message){
+  if(!message||typeof message!=='object'||!NET_AUTH_MESSAGE_TYPES.has(message.t)){netRecv(message).catch(e=>console.warn('[MiniBlocos] mensagem rejeitada:',e));return;}
+  const peer=message.f;
+  const previous=netRecvQueues.get(peer)||Promise.resolve();
+  const next=previous.then(()=>netRecv(message)).catch(e=>console.warn('[MiniBlocos] mensagem autenticada rejeitada:',e));
+  netRecvQueues.set(peer,next);
+  next.finally(()=>{if(netRecvQueues.get(peer)===next)netRecvQueues.delete(peer);});
+}
 function netRefresh(){const inRoom=netOn&&netReady,n=Object.keys(netPeers).length;
   netEl('nbtns').style.display=netOn?'none':'flex';netEl('njoin').style.display=netOn?'none':'flex';
   netEl('nroom').style.display=(netOn&&netHost)?'block':'none';netEl('nleave').style.display=netOn||NETQ.get('sala')?'block':'none';
@@ -102,7 +160,7 @@ function netFailConnection(message,ch){
   for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
-  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';
+  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthSeq=0;netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
   netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
   netRefresh();netStatus(message);
 }
@@ -130,7 +188,7 @@ function netConnect(cb){
     }
     const ch=netCl.channel('mb-'+netCode,{config:{broadcast:{self:false,ack:false}}});
     netCh=ch;
-    ch.on('broadcast',{event:'m'},ev=>{try{netRecv(ev.payload);}catch(e){console.error('[MiniBlocos] rede:',e);}});
+    ch.on('broadcast',{event:'m'},ev=>netQueueRecv(ev.payload));
     ch.subscribe(st=>{
       if(st==='SUBSCRIBED'){if(netCh===ch&&!netOn){netOn=true;netLast.set(B);cb();}}
       else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')netFailConnection('Falha na conexão ('+st+'). Confira a URL, a chave e a internet. Tente novamente.',ch);
@@ -198,11 +256,15 @@ function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().repl
 function netLeave(){netStopHeartbeat();try{netSend({t:'bye'});if(netCl&&netCh)netCl.removeChannel(netCh);}catch(e){}
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
-  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
+  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netAuthSeq=0;netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
   if(NETQ.get('sala')){location.replace(location.pathname);return;}   // volta ao seu mundo salvo
   netStatus('Desconectado.');netRefresh();}
 // ---------- mensagens ----------
-function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='string'||!NET_ID_RE.test(m.f)||m.f===netId)return;
+async function netRecv(m){if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.f!=='string'||!NET_ID_RE.test(m.f)||m.f===netId)return;
+  if(NET_AUTH_MESSAGE_TYPES.has(m.t)&&!await netVerifyAuthenticatedMessage(m))return;
+  netDispatch(m);
+}
+function netDispatch(m){
   switch(m.t){
     case 'hello':if(netHost&&netReady&&m.i===m.f&&!netPeers[m.f]&&!netPending.has(m.f)){if(Object.keys(netPeers).length+netPending.size>=NET_MAX_PEERS)netSend({t:'full',to:m.f});else{netPending.add(m.f);setTimeout(()=>netPending.delete(m.f),30000);netServe(m.f,false);}}break;
     case 'resync_hello':break;
