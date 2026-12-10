@@ -73,6 +73,24 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, result: data });
     }
 
+    if (action === "resume_by_room_code") {
+      const roomCode = typeof body.room_code === "string" ? body.room_code.trim().toUpperCase() : "";
+      if (!/^[A-Z0-9]{4,8}$/.test(roomCode)) {
+        return response({ error: "invalid_recovery_resume" }, 400);
+      }
+      const { data, error } = await admin.rpc("resume_world_host_recovery_by_code", {
+        p_room_code: roomCode,
+        p_user_id: authData.user.id,
+      });
+      if (error) {
+        if (error.code === "22023") return response({ error: "invalid_recovery_resume" }, 400);
+        console.error("Host recovery lookup failed:", error.message);
+        return response({ error: "recovery_resume_failed" }, 500);
+      }
+      if (!data || data.ok !== true) return response({ ok: false, result: data });
+      return response({ ok: true, result: data });
+    }
+
     if (action === "claim") {
       const expectedEpoch = body.expected_epoch;
       const snapshotId = typeof body.snapshot_id === "string" ? body.snapshot_id.trim() : "";
