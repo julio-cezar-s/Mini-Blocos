@@ -90,7 +90,7 @@ function netSendAuthenticated(message){
     if(generation!==netAuthGeneration)return false;
     payload.auth={session_id:netSessionId,epoch:netEpoch,seq:payload.seq,signature};
     if(!netOn||!netCh)return false;
-    try{await netCh.send({type:'broadcast',event:'m',payload});return true;}
+    try{const status=await netCh.send({type:'broadcast',event:'m',payload});if(status!=='ok'){console.warn('[MiniBlocos] entrega autenticada não confirmada:',status);return false;}return true;}
     catch(e){console.warn('[MiniBlocos] envio autenticado:',e);return false;}
   });
   netSendAuthQueue=task.catch(()=>{});
@@ -101,7 +101,7 @@ function netSend(m){
   const clean=Object.fromEntries(Object.entries(m).filter(([,value])=>value!==undefined));
   if(NET_AUTH_MESSAGE_TYPES.has(clean.t))return netSendAuthenticated(clean);
   const payload=Object.assign({},clean,{f:netId});
-  try{return netCh.send({type:'broadcast',event:'m',payload}).then(()=>true,e=>{console.warn('[MiniBlocos] envio:',e);return false;});}catch(e){console.warn('[MiniBlocos] envio:',e);return Promise.resolve(false);}
+  try{return netCh.send({type:'broadcast',event:'m',payload}).then(status=>{if(status!=='ok'){console.warn('[MiniBlocos] entrega não confirmada:',status);return false;}return true;},e=>{console.warn('[MiniBlocos] envio:',e);return false;});}catch(e){console.warn('[MiniBlocos] envio:',e);return Promise.resolve(false);}
 }
 async function netAuthorizeMessagePeer(peerId,epoch){
   const cached=netAuthBindings.get(peerId);
