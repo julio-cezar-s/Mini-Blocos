@@ -538,3 +538,12 @@ test('cliente retoma recuperação somente como host eleito, restaura snapshot e
  assert.match(source,/netRecoveryAuto/);
  assert.match(html,/id="nresume"/);
 });
+
+
+test('retomada por código não exige session_id do cliente e mantém UUID obrigatório nas demais ações',()=>{
+  const endpoint=fs.readFileSync('supabase/functions/manage-world-host/index.ts','utf8');
+  assert.match(endpoint,/const action = body\.action;/);
+  assert.match(endpoint,/action !== "resume_by_room_code" && !uuidPattern\.test\(sessionId\)/);
+  assert.match(endpoint,/if \(action === "resume_by_room_code"\)/);
+  assert.match(endpoint,/admin\.rpc\("resume_world_host_recovery_by_code"/);
+});
