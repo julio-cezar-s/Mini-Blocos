@@ -521,3 +521,20 @@ test('snapshot automático expõe salvamento imediato verificável para a etapa 
   assert.match(source,/return \{ok:false,error:String\(error&&error\.message\|\|error\)\}/);
   assert.match(source,/currentFingerprint===lastFingerprint\)return \{ok:true,skipped:true/);
 });
+
+
+test('cliente retoma recuperação somente como host eleito, restaura snapshot e salva nova época sem concluir sala',()=>{
+ const source=fs.readFileSync('js/net/multiplayer.js','utf8');
+ const html=fs.readFileSync('index.html','utf8');
+ assert.match(source,/action:'resume_by_room_code',room_code:netCode/);
+ assert.match(source,/state\.host_user_id!==netCurrentUserId/);
+ assert.match(source,/state\.status!=='recovering'/);
+ assert.match(source,/heartbeat\.host_user_id!==netCurrentUserId/);
+ assert.match(source,/netDownloadRecoverySnapshot\(lookup\.data\.snapshot,netEpoch\)/);
+ assert.match(source,/netRestoreRecoverySnapshot\(recovered\.bytes,recovered\.expected\)/);
+ assert.match(source,/netSaveWorldSnapshotNow\(\)/);
+ assert.match(source,/A sala permanece em recuperação até a sincronização segura/);
+ assert.doesNotMatch(source,/action:'complete_recovery'/);
+ assert.match(source,/netRecoveryAuto/);
+ assert.match(html,/id="nresume"/);
+});
