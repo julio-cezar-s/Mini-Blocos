@@ -32,7 +32,7 @@
   if(meta.seed!==SEED||meta.dimensions.width!==W||meta.dimensions.height!==H||meta.dimensions.depth!==D)
     throw new Error('mundo incompatível com esta instância');
   for(let i=0;i<decoded.blocks.length;i++)if(!netOkId(decoded.blocks[i]))throw new Error('snapshot contém bloco desconhecido na posição '+i);
-  const backup={blocks:B.slice(),doors:clone(doors),chests:clone(chests),water:waterToSave(),dayT};
+  const backup={blocks:B.slice(),doors:clone(doors),chests:clone(chests),water:waterToSave(),dayT,queuedBlocks:[...netQ],queuedDoors:netDr.slice()};
   const player={position:clone(P),inventory:clone(inv),hp,food,air,fallMax,meat,apples,cooked,cur};
   netApply=true;
   try{
@@ -48,6 +48,7 @@
       Object.keys(inv).forEach(k=>delete inv[k]);Object.assign(inv,player.inventory);
       hp=player.hp;food=player.food;air=player.air;fallMax=player.fallMax;meat=player.meat;apples=player.apples;cooked=player.cooked;cur=player.cur;
     }catch(rollbackError){console.error('[MiniBlocos] rollback da recuperação falhou:',rollbackError);}
+    finally{netQ.clear();backup.queuedBlocks.forEach(i=>netQ.add(i));netDr.splice(0,netDr.length,...backup.queuedDoors);}
     throw error;
   }finally{netApply=false;}
  }
