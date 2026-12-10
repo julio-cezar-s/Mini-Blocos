@@ -72,7 +72,7 @@ function netStartHeartbeat(){
 }
 function netWelcomePayload(m){return{t:'welcome',f:m.f,to:m.to,seed:m.seed,n:m.n,pos:m.pos,dayT:m.dayT,resync:m.resync===true,host_user_id:m.host_user_id,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash};}
 function netSnapPartPayload(m,digest){return{session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k,digest};}
-let netAuthSeq=0,netSendAuthQueue=Promise.resolve();
+let netAuthSeq=0,netAuthGeneration=0,netSendAuthQueue=Promise.resolve();
 const netAuthLastSeq=new Map(),netAuthBindings=new Map(),netRecvQueues=new Map();
 const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm']);
 function netAuthPayload(message){
@@ -81,10 +81,13 @@ function netAuthPayload(message){
   return payload;
 }
 function netSendAuthenticated(message){
+  const generation=netAuthGeneration;
   const task=netSendAuthQueue.then(async()=>{
+    if(generation!==netAuthGeneration)return;
     if(!netPeerKeyPair||!netSessionId||!Number.isSafeInteger(netEpoch)||netEpoch<1||!Number.isSafeInteger(netAuthSeq+1))throw new Error('Identidade criptográfica do peer indisponível.');
     const payload=Object.assign({},message,{f:netId,session_id:netSessionId,epoch:netEpoch,seq:++netAuthSeq});
     const signature=await MBPeerCrypto.sign(netPeerKeyPair.privateKey,payload);
+    if(generation!==netAuthGeneration)return;
     payload.auth={session_id:netSessionId,epoch:netEpoch,seq:payload.seq,signature};
     if(!netOn||!netCh)return;
     return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio autenticado:',e));
@@ -164,7 +167,7 @@ function netFailConnection(message,ch){
   for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
-  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
+  netOn=false;netReady=false;netHost=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthGeneration++;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
   netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
   netRefresh();netStatus(message);
 }
