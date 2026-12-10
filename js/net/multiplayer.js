@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netWelcomeChecking=false,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0,netLeaving=false;
+let netWelcomeChecking=false,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netRecoveryAuto=new URLSearchParams(location.search).get('recover')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0,netLeaving=false;
 const netId=Math.random().toString(36).slice(2,8);
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
@@ -225,7 +225,53 @@ function netCreate(){netHost=true;netCode=netRand();
       netFailConnection('Não foi possível registrar a sala no servidor. A sala não foi criada; tente novamente.',netCh);
     }
   });}
-function netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+// Retomada explícita: só o usuário já eleito pode reabrir uma sessão em recuperação.
+async function netResumeRecoveryFlow(){
+  try{
+    netStatus('Verificando a recuperação da sala…');
+    const auth=await netCl.auth.getSession();
+    const token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
+    if(auth.error||!token)throw auth.error||new Error('Sessão autenticada indisponível.');
+    const resumed=await netCl.functions.invoke('manage-world-host',{
+      body:{action:'resume_by_room_code',room_code:netCode},
+      headers:{Authorization:'Bearer '+token}
+    });
+    if(resumed.error)throw resumed.error;
+    const state=resumed.data&&resumed.data.result;
+    if(!resumed.data||resumed.data.ok!==true||!state||state.ok!==true||state.status!=='recovering'||state.room_code!==netCode||state.host_user_id!==netCurrentUserId||!state.session_id||!Number.isSafeInteger(state.epoch)||state.epoch<2||!Number.isSafeInteger(state.revision)||state.revision<0||!Number.isInteger(state.seed))throw new Error('Esta conta não é o anfitrião eleito ou a sala não está em recuperação.');
+    if(state.seed!==SEED){location.replace(location.pathname+'?recover='+encodeURIComponent(netCode)+'&seed='+encodeURIComponent(state.seed));return;}
+    netSessionId=state.session_id;netEpoch=state.epoch;netRevision=state.revision;
+    const pulse=await netCl.functions.invoke('heartbeat-world-session',{
+      body:Object.assign({session_id:netSessionId},netPeerPublicKey?{peer_id:netId,public_key:netPeerPublicKey}:{}),
+      headers:{Authorization:'Bearer '+token}
+    });
+    if(pulse.error||!pulse.data||pulse.data.ok!==true||!pulse.data.heartbeat||pulse.data.heartbeat.session_id!==netSessionId||pulse.data.heartbeat.host_user_id!==netCurrentUserId||pulse.data.heartbeat.epoch!==netEpoch)throw pulse.error||new Error('O servidor não confirmou a liderança desta recuperação.');
+    netServerHostId=netCurrentUserId;netRevision=Number.isSafeInteger(pulse.data.heartbeat.revision)?pulse.data.heartbeat.revision:netRevision;netLastHeartbeatAt=Date.now();netHost=true;netReady=true;netStartHeartbeat();netRefresh();
+    netStatus('Buscando a última cópia válida do mundo…');
+    const lookup=await netCl.functions.invoke('download-world-snapshot',{body:{session_id:netSessionId},headers:{Authorization:'Bearer '+token}});
+    if(lookup.error)throw lookup.error;
+    if(!lookup.data||lookup.data.ok!==true||lookup.data.found!==true||!lookup.data.snapshot)throw new Error('Não existe snapshot completo disponível para esta recuperação.');
+    const recovered=await netDownloadRecoverySnapshot(lookup.data.snapshot,netEpoch);
+    const restored=await netRestoreRecoverySnapshot(recovered.bytes,recovered.expected);
+    if(!restored||restored.ok!==true)throw new Error('O mundo não confirmou a restauração.');
+    netStatus('Mundo restaurado. Salvando uma cópia na nova época…');
+    const saved=await netSaveWorldSnapshotNow();
+    if(!saved||saved.ok!==true||saved.epoch!==netEpoch)throw new Error('A nova cópia não foi confirmada pelo servidor.');
+    netRefresh();
+    netStatus('Mundo recuperado e snapshot da nova época confirmado. A sala permanece em recuperação até a sincronização segura dos outros jogadores.');
+    toast('🌐 Mundo recuperado; aguardando sincronização segura.');
+  }catch(error){
+    console.error('[MiniBlocos] retomada de recuperação:',error);
+    netFailConnection('Não foi possível retomar a recuperação: '+String(error&&error.message||error),netCh);
+  }
+}
+function netResumeRecovery(code){
+  netHost=false;netCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(netCode.length<4){netStatus('Digite o código da sala.');return;}
+  netConnect(netResumeRecoveryFlow);
+}
+\nfunction netJoin(code){netHost=false;netCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(netCode.length<4){netStatus('Digite o código da sala.');return;}
   netConnect(async()=>{
     try{
@@ -557,7 +603,7 @@ function netUpdPeers(dt,now){const k=1-Math.exp(-dt*12);
     else if(p.gh)netFreeGhost(p);}}
 // chamado todo quadro por core/loop.js
 function netTick(dt,now){
-  if(netAuto){const c=netAuto;netAuto='';netOpen();netStatus('Entrando na sala '+c+'…');netJoin(c);}
+  if(netRecoveryAuto){const c=netRecoveryAuto;netRecoveryAuto='';netOpen();netStatus('Retomando a recuperação da sala '+c+'…');netResumeRecovery(c);}\n  else if(netAuto){const c=netAuto;netAuto='';netOpen();netStatus('Entrando na sala '+c+'…');netJoin(c);}
   if(!netOn)return;
   if(netReady){netT+=dt;if(netT>=.12){netT=0;netFlush();}
     netPT+=dt;if(netPT>=.125){const tl=(typeof tool==='number'&&tool>0&&tool<TOOLS.length)?tool:0,hd=(typeof names!=='undefined'&&Number.isInteger(names[cur])&&T[names[cur]])?names[cur]:0,key=[P.x.toFixed(2),P.y.toFixed(2),P.z.toFixed(2),P.yaw.toFixed(2),P.pitch.toFixed(1),hd,tl,mounted?1:0].join();
@@ -568,7 +614,7 @@ function netTick(dt,now){
 function netOpen(){netEl('net').style.display='flex';netRefresh();}
 netEl('nx').onclick=()=>{netEl('net').style.display='none';};
 netEl('ncreate').onclick=()=>{if(!netOn)netCreate();};
-netEl('njoinb').onclick=()=>{if(!netOn)netJoin(netEl('nin').value);};
+netEl('njoinb').onclick=()=>{if(!netOn)netJoin(netEl('nin').value);};\nnetEl('nresume').onclick=()=>{if(!netOn)netResumeRecovery(netEl('nin').value);};
 netEl('ncopy').onclick=()=>{const l=netLink();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(l).then(()=>toast('🔗 Link copiado'),()=>prompt('Copie o link:',l));else prompt('Copie o link:',l);};
 netEl('nleave').onclick=netLeave;
 ['nin','nname'].forEach(id=>['keydown','keyup','keypress'].forEach(ev=>netEl(id).addEventListener(ev,e=>e.stopPropagation())));
