@@ -346,7 +346,7 @@ test('mensagens de controle sensíveis exigem assinatura e autorização antes d
 
 test('assinaturas reais protegem controles, bloqueiam replay e restringem mensagens de host',async()=>{
   const {webcrypto}=await import('node:crypto');
-  const context=vm.createContext({TextEncoder,Uint8Array,JSON,Object,Array,Number,String,TypeError,RangeError,Error,btoa,atob,crypto:webcrypto});
+  const context=vm.createContext({TextEncoder,Uint8Array,btoa,atob,crypto:webcrypto});
   vm.runInContext(fs.readFileSync('js/net/peer-crypto.js','utf8'),context);
   const api=context.MBPeerCrypto,pair=await api.createKeyPair();
   const session='123e4567-e89b-42d3-a456-426614174000';
