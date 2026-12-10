@@ -922,3 +922,30 @@ test('mudança de anfitrião apenas sinaliza ressincronização e não libera tr
   assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
   assert.doesNotMatch(multiplayer,/netServe\([^,]+,true\)/);
 });
+
+
+test('transferência inicial exige chave do anfitrião oficial e assinatura vinculada ao manifesto',()=>{
+  const auth=fs.readFileSync('supabase/functions/authorize-world-peer/index.ts','utf8');
+  const registry=fs.readFileSync('supabase/migrations/20261209210000_add_authenticated_world_peer_registry.sql','utf8');
+  const welcome=multiplayer.slice(multiplayer.indexOf('async function netOnWelcome'),multiplayer.indexOf('function netValidMeta'));
+  const part=multiplayer.slice(multiplayer.indexOf('async function netOnSnap'),multiplayer.indexOf('function netApplySnap'));
+  assert.match(auth,/data\.host_user_id === authData\.user\.id/);
+  assert.match(registry,/user_id=v_session\.host_user_id and epoch=v_session\.epoch/);
+  assert.match(registry,/last_seen_at >= pg_catalog\.clock_timestamp\(\) - interval '45 seconds'/);
+  assert.match(welcome,/m\.host_user_id!==netServerHostId/);
+  assert.match(welcome,/authorize-world-peer/);
+  assert.match(welcome,/MBPeerCrypto\.verify\(binding\.public_key,netWelcomePayload\(m\),m\.signature\)/);
+  assert.match(part,/m\.transfer_id!==sn\.transfer_id/);
+  assert.match(part,/m\.session_id!==sn\.session_id\|\|m\.epoch!==sn\.epoch/);
+  assert.match(part,/MBPeerCrypto\.verify\(sn\.public_key,signed,m\.signature\)/);
+  assert.match(part,/manifest!==sn\.manifest_hash/);
+});
+
+test('protocolo de transferência não aceita ativação de resync por mensagem não autenticada',()=>{
+  const dispatch=multiplayer.slice(multiplayer.indexOf('function netDispatch'),multiplayer.indexOf('// anfitrião: envia o mundo atual'));
+  assert.match(dispatch,/case 'resync_hello':break/);
+  assert.match(dispatch,/m\.resync!==true/);
+  assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
+  assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
+  assert.doesNotMatch(multiplayer,/netServe\([^,]+,true\)/);
+});
