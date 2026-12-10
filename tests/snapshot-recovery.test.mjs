@@ -295,7 +295,7 @@ test('netFlush não apaga uma alteração mais recente feita durante o envio',as
 
 
 test('netFlush ignora uma entrega concluída depois que a sala foi invalidada',async()=>{
-  const match=multiplayer.match(/async function netFlush[\\s\\S]*?netFlushBusy=false;\\n\\}/);
+  const match=multiplayer.match(/async function netFlush[\s\S]*?netFlushBusy=false;\n\}/);
   assert.ok(match);
   const netQ=new Set([0]),netDr=[],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
   let resolveSend;
