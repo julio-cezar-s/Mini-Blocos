@@ -7,7 +7,7 @@
  let timer=0,busy=false,lastFingerprint='',stopped=false;
  const log=(message,data)=>console.info('[MiniBlocos] snapshot automático: '+message,data||'');
  function eligible(){
-  return !stopped&&document.visibilityState!=='prerender'&&
+  return !stopped&&!(typeof window!=='undefined'&&window.__mbSnapshotRestoreBusy===true)&&document.visibilityState!=='prerender'&&
    typeof netOn!=='undefined'&&netOn===true&&netReady===true&&netHost===true&&
    typeof netSessionId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(netSessionId)&&
    Number.isSafeInteger(netEpoch)&&netEpoch>0&&Number.isSafeInteger(netRevision)&&netRevision>=0&&
