@@ -517,7 +517,7 @@ test('retomada pelo código da sala exige o anfitrião eleito e mantém sessão 
 test('snapshot automático expõe salvamento imediato verificável para a etapa de recuperação',()=>{
   const source=fs.readFileSync('js/net/snapshot-auto.js','utf8');
   assert.match(source,/window\.netSaveWorldSnapshotNow=async function\(\)/);
-  assert.match(source,/const result=await save\(\)/);
+  assert.ok(source.includes('const result=await save(true)'));
   assert.match(source,/if\(!result\|\|result\.ok!==true\)throw new Error/);
   assert.match(source,/return \{ok:true,skipped:false,epoch:done\.epoch,revision:done\.next_revision/);
   assert.match(source,/return \{ok:false,error:String\(error&&error\.message\|\|error\)\}/);
@@ -655,9 +655,9 @@ test('snapshot automático não captura um mundo enquanto a restauração ainda 
   assert.match(recovery,/g\.__mbSnapshotRestoreBusy=true/);
   assert.match(recovery,/g\.__mbSnapshotRestoreBusy=false/);
   assert.match(automatic,/window\.__mbSnapshotRestoreBusy===true/);
-  assert.match(automatic,/function eligible\(allowRecovery=false\)/);
-  assert.match(automatic,/window\.__mbRecoveryInProgress===true&&!allowRecovery/);
-  assert.match(automatic,/const result=await save\(true\)/);
+  assert.ok(automatic.includes('function eligible(allowRecovery=false)'));
+  assert.ok(automatic.includes('window.__mbRecoveryInProgress===true&&!allowRecovery'));
+  assert.ok(automatic.includes('const result=await save(true)'));
 });
 
 
