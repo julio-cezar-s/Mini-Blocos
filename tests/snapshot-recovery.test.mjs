@@ -558,3 +558,13 @@ test('retomada converte seed textual do banco em inteiro validado antes de compa
   assert.match(source,/recoverySeed<1\|\|recoverySeed>900/);
   assert.match(source,/if\(recoverySeed!==SEED\)/);
 });
+
+
+test('URL de retomada carrega a seed do servidor sem confundir recuperação com entrada normal',()=>{
+  const terrain=fs.readFileSync('js/world/terrain.js','utf8');
+  const multiplayer=fs.readFileSync('js/net/multiplayer.js','utf8');
+  assert.match(terrain,/NETSEEDROOM=NETQ\.get\('sala'\)\|\|NETQ\.get\('recover'\)/);
+  assert.match(terrain,/NETSEEDROOM&&Number\.isInteger\(\+NETQ\.get\('seed'\)\)/);
+  assert.match(multiplayer,/location\.replace\(location\.pathname\+'\?recover='/);
+  assert.match(multiplayer,/netRecoveryAuto=new URLSearchParams\(location\.search\)\.get\('recover'\)/);
+});
