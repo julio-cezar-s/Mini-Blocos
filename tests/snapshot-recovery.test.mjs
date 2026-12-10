@@ -553,7 +553,7 @@ test('retomada converte seed textual do banco em inteiro validado antes de compa
   const source=fs.readFileSync('js/net/multiplayer.js','utf8');
   const schema=fs.readFileSync('supabase/migrations/20261208185543_create_private_world_storage.sql','utf8');
   assert.match(schema,/seed text not null/);
-  assert.match(source,/typeof state\.seed==='string'&&\/\^\\\\d\{1,7\}\$\//);
+  assert.ok(source.includes(String.raw`&&/^\d{1,7}$/.test(state.seed)?`));
   assert.match(source,/Number\.isSafeInteger\(recoverySeed\)/);
   assert.match(source,/recoverySeed<1\|\|recoverySeed>900/);
   assert.match(source,/if\(recoverySeed!==SEED\)/);
