@@ -655,7 +655,9 @@ test('snapshot automático não captura um mundo enquanto a restauração ainda 
   assert.match(recovery,/g\.__mbSnapshotRestoreBusy=true/);
   assert.match(recovery,/g\.__mbSnapshotRestoreBusy=false/);
   assert.match(automatic,/window\.__mbSnapshotRestoreBusy===true/);
-  assert.match(automatic,/function eligible\(\)/);
+  assert.match(automatic,/function eligible\\(allowRecovery=false\\)/);
+  assert.match(automatic,/window\\.__mbRecoveryInProgress===true&&!allowRecovery/);
+  assert.match(automatic,/const result=await save\\(true\\)/);
 });
 
 
