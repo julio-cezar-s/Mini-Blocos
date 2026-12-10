@@ -379,7 +379,7 @@ test('assinaturas reais protegem controles, bloqueiam replay e restringem mensag
 
 test('rollback de snapshot preserva filas locais quando a construção do mundo falha',async()=>{
   const {webcrypto}=await import('node:crypto');
-  const bytes=new Uint8Array([1,2,3,4]);
+  const bytes=new Uint8Array(16).fill(7),decodedBlocks=new Uint8Array([1,2,3,4]);
   const digest=await webcrypto.subtle.digest('SHA-256',bytes);
   const checksum=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
   const originalBlocks=new Uint8Array([14,15,1,2]);
@@ -398,7 +398,7 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
     netOn:true,netReady:true,netHost:true,netCurrentUserId:'user-1',netServerHostId:'user-1',
     netEpoch:2,netSessionId:'123e4567-e89b-42d3-a456-426614174000',netApply:false,
     netLast:originalBlocks.slice(),netQ,netDr,netOkId:()=>true,
-    MBWorldSnapshot:{maxBytes:1024,decode:()=>({blocks:bytes,metadata:{
+    MBWorldSnapshot:{maxBytes:1024,decode:()=>({blocks:decodedBlocks,metadata:{
       seed:7,dimensions:{width:1,height:2,depth:2},session_id:'123e4567-e89b-42d3-a456-426614174000',
       epoch:1,revision:1,doors:[],chests:{},water:[{x:9}],dayT:.8
     }}),validateRecovery:()=>true},
