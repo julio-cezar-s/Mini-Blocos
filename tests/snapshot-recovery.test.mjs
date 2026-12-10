@@ -247,3 +247,49 @@ test('fila de assinaturas invalida operações pendentes ao sair ou perder a con
   assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netAuthGeneration\+\+/);
   assert.match(multiplayer,/function netFailConnection\([\s\S]*?netAuthGeneration\+\+/);
 });
+
+
+test('netFlush preserva blocos e portas quando a entrega autenticada falha',async()=>{
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\\n// ---------- outros jogadores ----------',start);
+  assert.ok(start>=0&&end>start);
+  const source=multiplayer.slice(start,end);
+  const netQ=new Set([0]),netDr=[{cells:[],s:1}],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
+  const context={netFlushBusy:false,netQ,netDr,B,netLast,netSend:async()=>false};
+  vm.runInNewContext(source+';globalThis.__flush=netFlush;',context);
+  await context.__flush();
+  assert.equal(netQ.has(0),true);
+  assert.equal(netLast[0],1);
+  assert.equal(netDr.length,1);
+});
+
+test('netFlush confirma alterações somente após todos os lotes serem enviados',async()=>{
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\\n// ---------- outros jogadores ----------',start);
+  const source=multiplayer.slice(start,end);
+  const netQ=new Set([0]),netDr=[{cells:[],s:1}],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
+  const sent=[];
+  const context={netFlushBusy:false,netQ,netDr,B,netLast,netSend:async m=>{sent.push(m);return true;}};
+  vm.runInNewContext(source+';globalThis.__flush=netFlush;',context);
+  await context.__flush();
+  assert.equal(sent.length,1);
+  assert.equal(netQ.has(0),false);
+  assert.equal(netLast[0],2);
+  assert.equal(netDr.length,0);
+});
+
+test('netFlush não apaga uma alteração mais recente feita durante o envio',async()=>{
+  const start=multiplayer.indexOf('async function netFlush(){');
+  const end=multiplayer.indexOf('\\n// ---------- outros jogadores ----------',start);
+  const source=multiplayer.slice(start,end);
+  const netQ=new Set([0]),netDr=[],B=new Uint8Array([2]),netLast=new Uint8Array([1]);
+  let resolveSend;
+  const context={netFlushBusy:false,netQ,netDr,B,netLast,netSend:()=>new Promise(resolve=>{resolveSend=resolve;})};
+  vm.runInNewContext(source+';globalThis.__flush=netFlush;',context);
+  const pending=context.__flush();
+  B[0]=3;netQ.add(0);
+  resolveSend(true);
+  await pending;
+  assert.equal(netLast[0],2);
+  assert.equal(netQ.has(0),true);
+});
