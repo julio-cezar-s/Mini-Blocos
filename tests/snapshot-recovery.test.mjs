@@ -575,7 +575,7 @@ test('URL de retomada carrega a seed do servidor sem confundir recuperação com
 test('restauração aguarda a reconstrução assíncrona e não duplica fogo ou lâmpadas',()=>{
   const recovery=fs.readFileSync('js/net/snapshot-recovery.js','utf8');
   assert.match(recovery,/async function restoreShared\(decoded,meta\)/);
-  assert.match(recovery,/await new Promise\(\(resolve,reject\)=>\{try\{build\(null,resolve\);\}/);
+  assert.match(recovery,/await new Promise\(\(resolve,reject\)=>\{try\{build\(null,resolve,reject\);\}/);
   assert.match(recovery,/await restoreShared\(decoded,meta\)/);
   assert.match(recovery,/await restoreShared\(\{blocks:backup\.blocks\}/);
   assert.doesNotMatch(recovery,/for\(let i=0;i<B\.length;i\+\+\).*addFire/);
