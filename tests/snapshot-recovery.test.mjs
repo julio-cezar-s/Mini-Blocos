@@ -891,3 +891,21 @@ test('falha em reserva, upload ou confirmação libera recursos e permite repeti
     });
   }
 });
+
+test('retorno do host original nunca recupera liderança nem sobrescreve snapshot da nova época',()=>{
+  const election=fs.readFileSync('supabase/migrations/20261209080000_add_atomic_world_host_election.sql','utf8');
+  const join=fs.readFileSync('supabase/migrations/20261208213254_create_secure_world_member_join_rpc.sql','utf8');
+  const snapshots=fs.readFileSync('supabase/migrations/20261209185613_require_recovery_snapshot_before_activation.sql','utf8');
+  const endpoint=fs.readFileSync('supabase/functions/manage-world-host/index.ts','utf8');
+
+  assert.match(election,/v_session\.status <> 'active'/,'nova eleição só pode começar com sessão ativa');
+  assert.match(election,/v_candidate <> p_user_id/,'somente o candidato elegível pode assumir');
+  assert.match(election,/host_user_id=p_user_id,\s*epoch=epoch\+1/,'a troca de host avança a época no servidor');
+  assert.match(join,/v_session\.status <> 'active'/,'entrada normal é bloqueada durante a recuperação');
+  assert.match(snapshots,/if v_host<>p_user_id then raise exception 'snapshot_host_required'/,'reserva exige o host oficial');
+  assert.match(snapshots,/p_epoch<>v_epoch or p_revision<>v_revision/,'reserva rejeita época ou revisão antiga');
+  assert.match(snapshots,/if v_host<>p_user_id then raise exception 'snapshot_host_required'/,'finalização exige o host oficial');
+  assert.match(snapshots,/v_epoch<>v_res\.epoch or v_revision<>v_res\.revision/,'finalização rejeita upload de época antiga');
+  assert.match(endpoint,/if \(action === "claim"\)/,'a única tomada de liderança usa eleição validada');
+  assert.doesNotMatch(endpoint,/action === "reclaim"|action === "restore_host"/,'não existe rota privilegiada de retorno do host anterior');
+});
