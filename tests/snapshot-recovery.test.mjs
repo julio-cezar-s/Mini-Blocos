@@ -408,7 +408,7 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
     removeFire:(x,y,z)=>{context.fires=context.fires.filter(f=>f.x!==x||f.y!==y||f.z!==z);},
     addFire:(x,y,z)=>context.fires.push({x,y,z}),
     addLamp:(x,y,z)=>context.lamps.push({x,y,z}),
-    build:()=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');}
+    build:(onProgress,onDone)=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');if(onDone)onDone();}
   };
   context.window=context;
   vm.createContext(context);
