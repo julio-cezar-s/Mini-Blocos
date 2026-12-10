@@ -72,7 +72,7 @@ function netStartHeartbeat(){
 }
 function netWelcomePayload(m){return{t:'welcome',f:m.f,to:m.to,seed:m.seed,n:m.n,pos:m.pos,dayT:m.dayT,resync:m.resync===true,host_user_id:m.host_user_id,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash};}
 function netSnapPartPayload(m,digest){return{session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k,digest};}
-let netAuthSeq=0,netAuthGeneration=0,netSendAuthQueue=Promise.resolve();
+let netAuthSeq=0,netAuthGeneration=0,netSendAuthQueue=Promise.resolve(),netFlushBusy=false;
 const netAuthLastSeq=new Map(),netAuthBindings=new Map(),netRecvQueues=new Map();
 const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm']);
 function netAuthPayload(message){
@@ -83,24 +83,25 @@ function netAuthPayload(message){
 function netSendAuthenticated(message){
   const generation=netAuthGeneration;
   const task=netSendAuthQueue.then(async()=>{
-    if(generation!==netAuthGeneration)return;
+    if(generation!==netAuthGeneration)return false;
     if(!netPeerKeyPair||!netSessionId||!Number.isSafeInteger(netEpoch)||netEpoch<1||!Number.isSafeInteger(netAuthSeq+1))throw new Error('Identidade criptográfica do peer indisponível.');
     const payload=Object.assign({},message,{f:netId,session_id:netSessionId,epoch:netEpoch,seq:++netAuthSeq});
     const signature=await MBPeerCrypto.sign(netPeerKeyPair.privateKey,payload);
-    if(generation!==netAuthGeneration)return;
+    if(generation!==netAuthGeneration)return false;
     payload.auth={session_id:netSessionId,epoch:netEpoch,seq:payload.seq,signature};
-    if(!netOn||!netCh)return;
-    return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio autenticado:',e));
+    if(!netOn||!netCh)return false;
+    try{await netCh.send({type:'broadcast',event:'m',payload});return true;}
+    catch(e){console.warn('[MiniBlocos] envio autenticado:',e);return false;}
   });
   netSendAuthQueue=task.catch(()=>{});
-  return task;
+  return task.then(ok=>ok===true,e=>{console.warn('[MiniBlocos] mensagem autenticada não enviada:',e);return false;});
 }
 function netSend(m){
-  if(!netOn||!netCh)return;
+  if(!netOn||!netCh)return false;
   const clean=Object.fromEntries(Object.entries(m).filter(([,value])=>value!==undefined));
-  if(NET_AUTH_MESSAGE_TYPES.has(clean.t))return netSendAuthenticated(clean).catch(e=>console.warn('[MiniBlocos] mensagem autenticada não enviada:',e));
+  if(NET_AUTH_MESSAGE_TYPES.has(clean.t))return netSendAuthenticated(clean);
   const payload=Object.assign({},clean,{f:netId});
-  try{return netCh.send({type:'broadcast',event:'m',payload}).catch(e=>console.warn('[MiniBlocos] envio:',e));}catch(e){console.warn('[MiniBlocos] envio:',e);}
+  try{return netCh.send({type:'broadcast',event:'m',payload}).then(()=>true,e=>{console.warn('[MiniBlocos] envio:',e);return false;});}catch(e){console.warn('[MiniBlocos] envio:',e);return Promise.resolve(false);}
 }
 async function netAuthorizeMessagePeer(peerId,epoch){
   const cached=netAuthBindings.get(peerId);
@@ -432,10 +433,32 @@ function netApplyBlocks(m){if(!Array.isArray(m.d)||m.d.length>6000||m.d.length%2
 const _netBuildAt=buildAt;buildAt=function(x,y,z){_netBuildAt(x,y,z);if(netOn&&!netApply)netQ.add(idx(x,y,z));};
 const _netRebuild=rebuildCells;rebuildCells=function(cells){_netRebuild(cells);
   if(netOn&&!netApply){cells.forEach(([x,y,z])=>netQ.add(idx(x,y,z)));const d=findDoor(cells[0][0],cells[0][1],cells[0][2]);if(d)netDr.push({cells:d.cells,s:d.s===-1?-1:1});}};
-function netFlush(){if(!netQ.size&&!netDr.length)return;const d=[];
-  for(const i of netQ){const v=B[i],o=netLast[i];if(v===o)continue;netLast[i]=v;if(v===8||(o===8&&v===0))continue;d.push(i,v);}   // água não é enviada (cada celular simula a sua)
-  netQ.clear();const dr=netDr.splice(0);if(!d.length&&!dr.length)return;
-  let k=0;do{netSend({t:'blk',d:d.slice(k,k+3000),dr:k?undefined:dr});k+=3000;}while(k<d.length);}
+async function netFlush(){
+  if(netFlushBusy||(!netQ.size&&!netDr.length))return;
+  netFlushBusy=true;
+  try{
+    const d=[],updates=[];
+    for(const i of netQ){
+      const v=B[i],o=netLast[i];
+      if(v===o){netQ.delete(i);continue;}
+      updates.push([i,v]);
+      if(v===8||(o===8&&v===0))continue;
+      d.push(i,v);
+    }   // água não é enviada (cada celular simula a sua)
+    const dr=netDr.slice();
+    if(!d.length&&!dr.length){
+      for(const[i,v]of updates){netLast[i]=v;if(B[i]===v)netQ.delete(i);}
+      return;
+    }
+    const batches=Math.max(1,Math.ceil(d.length/3000));
+    for(let batch=0;batch<batches;batch++){
+      const ok=await netSend({t:'blk',d:d.slice(batch*3000,(batch+1)*3000),dr:batch===0?dr:undefined});
+      if(!ok)return;   // mantém blocos e portas na fila para tentar novamente
+    }
+    for(const[i,v]of updates){netLast[i]=v;if(B[i]===v)netQ.delete(i);}
+    if(dr.length)netDr.splice(0,dr.length);
+  }finally{netFlushBusy=false;}
+}
 // ---------- outros jogadores ----------
 // ---- boneco estilo Minecraft (proporções do Steve: cabeça 8, tronco 12, pernas 12; pele 64x64 pintada por código) ----
 const NETSKINS=[['#f0c8a0','#4a3020'],['#d9a67a','#2a1c12'],['#b98860','#1a1210'],['#f5d5b8','#c89a50'],['#8d5a3b','#120c08'],['#e8b890','#8a3a1c']];   // [pele, cabelo]
