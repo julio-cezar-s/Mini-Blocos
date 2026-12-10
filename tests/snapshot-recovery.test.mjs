@@ -402,8 +402,8 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
       seed:7,dimensions:{width:1,height:2,depth:2},session_id:'123e4567-e89b-42d3-a456-426614174000',
       epoch:1,revision:1,doors:[],chests:{},water:[{x:9}],dayT:.8
     }}),validateRecovery:()=>true},
-    waterToSave:()=>water.slice(),waterResetForRestore:()=>{water=[];},
-    waterFromSave:value=>{water=value.slice();},
+    waterToSave:()=>water.slice(),waterResetForRestore:()=>{water=[];context.water=water;},
+    waterFromSave:value=>{water=value.slice();context.water=water;},
     netDoorRec:value=>context.doors.push(value),
     removeFire:(x,y,z)=>{context.fires=context.fires.filter(f=>f.x!==x||f.y!==y||f.z!==z);},
     addFire:(x,y,z)=>context.fires.push({x,y,z}),
