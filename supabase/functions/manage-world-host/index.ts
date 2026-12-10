@@ -48,7 +48,11 @@ Deno.serve(async (req: Request) => {
 
     const action = body.action;
     const sessionId = typeof body.session_id === "string" ? body.session_id.trim() : "";
-    if (!uuidPattern.test(sessionId)) return response({ error: "invalid_session_id" }, 400);
+    // Retomada por código localiza a sessão no banco; não recebe session_id do cliente.
+    // Todas as ações que operam sobre uma sessão conhecida continuam exigindo UUID válido.
+    if (action !== "resume_by_room_code" && !uuidPattern.test(sessionId)) {
+      return response({ error: "invalid_session_id" }, 400);
+    }
 
     const admin = createClient(url, secretKey, {
       auth: { persistSession: false, autoRefreshToken: false },
