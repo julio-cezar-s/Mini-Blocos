@@ -54,6 +54,25 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    if (action === "resume") {
+      const expectedEpoch = body.expected_epoch;
+      if (!Number.isSafeInteger(expectedEpoch) || (expectedEpoch as number) < 2) {
+        return response({ error: "invalid_recovery_resume" }, 400);
+      }
+      const { data, error } = await admin.rpc("resume_world_host_recovery", {
+        p_session_id: sessionId,
+        p_user_id: authData.user.id,
+        p_expected_epoch: expectedEpoch,
+      });
+      if (error) {
+        if (error.code === "22023") return response({ error: "invalid_recovery_resume" }, 400);
+        console.error("Host recovery resume failed:", error.message);
+        return response({ error: "recovery_resume_failed" }, 500);
+      }
+      if (!data || data.ok !== true) return response({ ok: false, result: data });
+      return response({ ok: true, result: data });
+    }
+
     if (action === "claim") {
       const expectedEpoch = body.expected_epoch;
       const snapshotId = typeof body.snapshot_id === "string" ? body.snapshot_id.trim() : "";
