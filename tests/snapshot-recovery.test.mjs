@@ -408,7 +408,7 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
     removeFire:(x,y,z)=>{context.fires=context.fires.filter(f=>f.x!==x||f.y!==y||f.z!==z);},
     addFire:(x,y,z)=>context.fires.push({x,y,z}),
     addLamp:(x,y,z)=>context.lamps.push({x,y,z}),
-    build:(onProgress,onDone)=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');if(onDone)onDone();}
+    build:(onProgress,onDone)=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');if(onDone)Promise.resolve().then(onDone);}
   };
   context.window=context;
   vm.createContext(context);
@@ -567,4 +567,14 @@ test('URL de retomada carrega a seed do servidor sem confundir recuperação com
   assert.match(terrain,/NETSEEDROOM&&Number\.isInteger\(\+NETQ\.get\('seed'\)\)/);
   assert.match(multiplayer,/location\.replace\(location\.pathname\+'\?recover='/);
   assert.match(multiplayer,/netRecoveryAuto=new URLSearchParams\(location\.search\)\.get\('recover'\)/);
+});
+
+
+test('restauração aguarda a reconstrução assíncrona e não duplica fogo ou lâmpadas',()=>{
+  const recovery=fs.readFileSync('js/net/snapshot-recovery.js','utf8');
+  assert.match(recovery,/async function restoreShared\(decoded,meta\)/);
+  assert.match(recovery,/await new Promise\(\(resolve,reject\)=>\{try\{build\(null,resolve\);\}/);
+  assert.match(recovery,/await restoreShared\(decoded,meta\)/);
+  assert.match(recovery,/await restoreShared\(\{blocks:backup\.blocks\}/);
+  assert.doesNotMatch(recovery,/for\(let i=0;i<B\.length;i\+\+\).*addFire/);
 });
