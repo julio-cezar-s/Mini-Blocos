@@ -69,7 +69,6 @@
     log('salvo · época '+done.epoch+' · revisão '+done.revision+' → '+done.next_revision+' · '+(bytes.length/1048576).toFixed(2)+' MiB'+(done.retention&&done.retention.ok===true?' · retenção concluída':' · retenção pendente'));
    }
    return {ok:true,skipped:false,epoch:done.epoch,revision:done.next_revision,snapshot_id:done.snapshot_id||null};
-   }
   }catch(error){
    if(reservationId&&token&&!finalized)await release(token,reservationId);
    console.warn('[MiniBlocos] snapshot automático não concluído; nova tentativa no próximo ciclo:',error);
