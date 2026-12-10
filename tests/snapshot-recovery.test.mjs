@@ -837,6 +837,7 @@ test('falha em reserva, upload ou confirmação libera recursos e permite repeti
       let attempt=0,uploads=0,confirms=0;
       const calls=[];
       const context={
+        Uint8Array,
         eligible:()=>true,
         netSessionId:'123e4567-e89b-42d3-a456-426614174000',netEpoch:2,netRevision:4,
         netBuildWorldSnapshot:()=>new Uint8Array(16),
