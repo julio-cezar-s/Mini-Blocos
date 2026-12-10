@@ -708,7 +708,7 @@ test('autosnapshot periódico fica bloqueado durante recovery, mas a gravação 
 
 test('falhas em download, restauração e snapshot não concluem a recuperação e liberam o bloqueio',async t=>{
   const source=fs.readFileSync('js/net/multiplayer.js','utf8');
-  const match=source.match(/async function netResumeRecoveryFlow\\(\\)\\{[\\s\\S]*?\\n\\}/);
+  const match=source.match(/async function netResumeRecoveryFlow\(\)\{[\s\S]*?\n\}/);
   assert.ok(match,'fluxo de recuperação encontrado');
   for(const failurePoint of ['download','restore','save']){
     await t.test(failurePoint,async()=>{
