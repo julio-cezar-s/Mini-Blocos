@@ -441,3 +441,26 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
   assert.equal(restored.snapshot_revision,1);
   assert.equal(restored.target_epoch,2);
 });
+
+
+test('retomada de recuperação só reativa a presença do host já eleito, sem nova eleição ou ativação',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261210120000_add_resumable_world_host_recovery.sql','utf8');
+  const endpoint=fs.readFileSync('supabase/functions/manage-world-host/index.ts','utf8');
+  for(const part of [
+    'public.resume_world_host_recovery',
+    "v_session.status <> 'recovering'",
+    'v_session.host_user_id <> p_user_id',
+    'v_session.epoch <> p_expected_epoch',
+    'left_at is null',
+    "set member_status = 'online'",
+    'last_seen_at = pg_catalog.clock_timestamp()',
+    'revoke all on function public.resume_world_host_recovery',
+    'grant execute on function public.resume_world_host_recovery'
+  ]) assert.ok(migration.includes(part),part);
+  assert.match(endpoint,/action === "resume"/);
+  assert.match(endpoint,/admin\.rpc\("resume_world_host_recovery"/);
+  assert.match(endpoint,/p_user_id: authData\.user\.id/);
+  assert.match(endpoint,/p_expected_epoch: expectedEpoch/);
+  assert.match(endpoint,/data\.ok !== true/);
+  assert.match(endpoint,/authClient\.auth\.getUser\(match\[1\]\)/);
+});
