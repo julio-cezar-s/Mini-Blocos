@@ -764,3 +764,65 @@ test('falhas em download, restauração e snapshot não concluem a recuperação
     });
   }
 });
+
+
+test('nova tentativa retoma a mesma época após falha sem iniciar outra eleição',async()=>{
+  const source=fs.readFileSync('js/net/multiplayer.js','utf8');
+  const match=source.match(/async function netResumeRecoveryFlow\(\)\{[\s\S]*?\n\}/);
+  assert.ok(match,'fluxo de retomada encontrado');
+  const calls=[],resumeEpochs=[];
+  let downloads=0,saves=0,failures=0;
+  const context={
+    netStatus:()=>{},netCode:'ABCDE',netCurrentUserId:'user-host',SEED:42,
+    netPeerPublicKey:null,netId:'abc123',netCh:{},netSessionId:'',netEpoch:0,netRevision:0,
+    netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,netOn:true,
+    netCl:{
+      auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
+      functions:{invoke:async(name)=>{
+        calls.push(name);
+        if(name==='manage-world-host'){
+          resumeEpochs.push(2);
+          return{data:{ok:true,result:{ok:true,status:'recovering',room_code:'ABCDE',host_user_id:'user-host',
+            session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:2,revision:4,seed:'42'}}};
+        }
+        if(name==='heartbeat-world-session')return{data:{ok:true,heartbeat:{session_id:'123e4567-e89b-42d3-a456-426614174000',
+          host_user_id:'user-host',epoch:2,revision:4}}};
+        if(name==='download-world-snapshot')return{data:{ok:true,found:true,snapshot:{snapshot_id:'snapshot-1'}}};
+        throw new Error('chamada inesperada: '+name);
+      }}
+    },
+    netStartHeartbeat:()=>{},netRefresh:()=>{},
+    netDownloadRecoverySnapshot:async()=>{
+      downloads++;
+      if(downloads===1)throw new Error('interrupção temporária');
+      return{bytes:new Uint8Array([1]),expected:{target_epoch:2}};
+    },
+    netRestoreRecoverySnapshot:async()=>({ok:true}),
+    netSaveWorldSnapshotNow:async()=>({ok:true,epoch:2,snapshot_id:'snapshot-'+(++saves)}),
+    toast:()=>{},
+    netFailConnection:()=>{
+      failures++;
+      context.netOn=false;context.netReady=false;context.netHost=false;context.netCh=null;
+      context.netSessionId='';context.netEpoch=0;context.netRevision=0;
+      context.netCurrentUserId='';context.netServerHostId='';
+    },
+    location:{pathname:'/Mini-Blocos/'},window:{},console,Date,Number,String,Object,Error,encodeURIComponent
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0],context);
+  await context.netResumeRecoveryFlow();
+  assert.equal(failures,1);
+  assert.equal(context.netSessionId,'','a conexão local deve ser limpa após a falha');
+  assert.equal(calls.filter(name=>name==='manage-world-host').length,1);
+  context.netOn=true;context.netCh={};context.netCurrentUserId='user-host';
+  await context.netResumeRecoveryFlow();
+  assert.equal(failures,1,'a segunda tentativa deve concluir sem nova falha');
+  assert.equal(context.netEpoch,2,'a época original deve ser preservada');
+  assert.equal(context.netSessionId,'123e4567-e89b-42d3-a456-426614174000');
+  assert.deepEqual(resumeEpochs,[2,2]);
+  assert.equal(calls.filter(name=>name==='manage-world-host').length,2);
+  assert.equal(calls.some(name=>/claim|elect/i.test(name)),false,'não deve iniciar eleição');
+  assert.equal(calls.includes('complete-world-host-recovery'),false,'não deve finalizar a sala antes do resync seguro');
+  assert.equal(saves,1,'somente a tentativa bem-sucedida deve gravar snapshot');
+  assert.equal(context.window.__mbRecoveryInProgress,false);
+});
