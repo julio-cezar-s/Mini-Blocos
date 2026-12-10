@@ -704,3 +704,63 @@ test('autosnapshot periódico fica bloqueado durante recovery, mas a gravação 
   context.window.__mbSnapshotRestoreBusy=true;
   assert.equal(context.__eligible(true),false);
 });
+
+
+test('falhas em download, restauração e snapshot não concluem a recuperação e liberam o bloqueio',async t=>{
+  const source=fs.readFileSync('js/net/multiplayer.js','utf8');
+  const match=source.match(/async function netResumeRecoveryFlow\\(\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match,'fluxo de recuperação encontrado');
+  for(const failurePoint of ['download','restore','save']){
+    await t.test(failurePoint,async()=>{
+      const calls=[];
+      let failures=0,successToasts=0;
+      const context={
+        netStatus:()=>{},netCode:'ABCDE',netCurrentUserId:'user-host',SEED:42,
+        netPeerPublicKey:null,netId:'abc123',netSessionId:'',netEpoch:0,netRevision:0,
+        netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,
+        netCl:{
+          auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
+          functions:{invoke:async(name)=>{
+            calls.push(name);
+            if(name==='manage-world-host')return{data:{ok:true,result:{ok:true,status:'recovering',room_code:'ABCDE',
+              host_user_id:'user-host',session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:2,revision:4,seed:'42'}}};
+            if(name==='heartbeat-world-session')return{data:{ok:true,heartbeat:{session_id:'123e4567-e89b-42d3-a456-426614174000',
+              host_user_id:'user-host',epoch:2,revision:4}}};
+            if(name==='download-world-snapshot')return{data:{ok:true,found:true,snapshot:{snapshot_id:'snapshot-1'}}};
+            throw new Error('chamada inesperada: '+name);
+          }}
+        },
+        netStartHeartbeat:()=>{},netRefresh:()=>{},
+        netDownloadRecoverySnapshot:async()=>{
+          if(failurePoint==='download')throw new Error('download interrompido');
+          return{bytes:new Uint8Array([1]),expected:{target_epoch:2}};
+        },
+        netRestoreRecoverySnapshot:async()=>{
+          if(failurePoint==='restore')throw new Error('restauração interrompida');
+          return{ok:true};
+        },
+        netSaveWorldSnapshotNow:async()=>{
+          if(failurePoint==='save')throw new Error('gravação interrompida');
+          return{ok:true,epoch:2,snapshot_id:'snapshot-2'};
+        },
+        toast:()=>{successToasts++;},
+        netFailConnection:()=>{failures++;context.netHost=false;context.netReady=false;},
+        location:{pathname:'/Mini-Blocos/'},window:{},console,Date,Number,String,Object,Error,encodeURIComponent
+      };
+      vm.createContext(context);
+      vm.runInContext(match[0],context);
+      await context.netResumeRecoveryFlow();
+      assert.equal(failures,1,'falha de conexão deve ser sinalizada');
+      assert.equal(successToasts,0,'não deve anunciar recuperação concluída');
+      assert.equal(context.window.__mbRecoveryInProgress,false,'bloqueio de recovery deve ser liberado');
+      assert.ok(!calls.includes('complete-world-host-recovery'),'não deve concluir a sessão');
+      if(failurePoint==='download'){
+        assert.ok(calls.includes('download-world-snapshot'));
+      }else if(failurePoint==='restore'){
+        assert.ok(calls.includes('download-world-snapshot'));
+      }else{
+        assert.ok(calls.includes('download-world-snapshot'));
+      }
+    });
+  }
+});
