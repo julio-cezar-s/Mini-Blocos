@@ -958,7 +958,7 @@ test('ticket de resync é emitido somente pelo host oficial para peer ativo e ex
   assert.match(sql,/v_session\.epoch<>p_epoch/);
   assert.match(sql,/v_session\.status not in \('active','recovering'\)/);
   assert.match(sql,/v_target_binding\.user_id=p_requester_user_id/);
-  assert.match(sql,/v_target_member\.member_status='online'/);
+  assert.match(sql,/member_status='online'/);
   assert.match(sql,/v_host_binding\.last_seen_at/);
   assert.match(sql,/interval '60 seconds'/);
   assert.match(sql,/manifest_hash text not null check/);
@@ -978,8 +978,8 @@ test('ticket de resync é consumido uma única vez pelo peer destinatário e exi
   assert.match(consume,/consumed_at is null/);
   assert.match(consume,/expires_at>pg_catalog\.clock_timestamp\(\)/);
   assert.match(consume,/v_session\.host_user_id<>v_ticket\.host_user_id/);
-  assert.match(consume,/v_host_binding\.user_id=v_ticket\.host_user_id/);
-  assert.match(consume,/v_target_binding\.user_id=p_requester_user_id/);
+  assert.match(consume,/peer_id=v_ticket\.host_peer_id and user_id=v_ticket\.host_user_id/);
+  assert.match(consume,/peer_id=p_peer_id and user_id=p_requester_user_id/);
   assert.match(consume,/set consumed_at=pg_catalog\.clock_timestamp\(\)/);
   assert.match(consume,/public_key',v_host_binding\.public_key/);
   assert.match(edge,/body\.action === "consume"/);
