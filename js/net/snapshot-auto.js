@@ -32,7 +32,7 @@
   catch(error){console.warn('[MiniBlocos] não foi possível liberar reserva de snapshot:',error);}
  }
  async function save(){
-  if(busy||!eligible())return;
+  if(busy||!eligible())return {ok:false,reason:'not_eligible'};
   busy=true;
   let reservationId=null,token=null,finalized=false;
   const expected={session:netSessionId,epoch:netEpoch,revision:netRevision};
@@ -42,7 +42,7 @@
    const decoded=MBWorldSnapshot.decode(bytes),m=decoded.metadata;
    if(m.session_id!==expected.session||m.epoch!==expected.epoch||m.revision!==expected.revision)throw new Error('a identidade ou revisão mudou durante a captura');
    const currentFingerprint=await fingerprint(bytes);
-   if(currentFingerprint===lastFingerprint)return;
+   if(currentFingerprint===lastFingerprint)return {ok:true,skipped:true,epoch:expected.epoch,revision:netRevision};
    if(!eligible()||netSessionId!==expected.session||netEpoch!==expected.epoch||netRevision!==expected.revision)throw new Error('a liderança ou revisão mudou antes do envio');
    const auth=await netCl.auth.getSession();
    token=auth.data&&auth.data.session&&auth.data.session.access_token;
@@ -68,11 +68,19 @@
     lastFingerprint=currentFingerprint;
     log('salvo · época '+done.epoch+' · revisão '+done.revision+' → '+done.next_revision+' · '+(bytes.length/1048576).toFixed(2)+' MiB'+(done.retention&&done.retention.ok===true?' · retenção concluída':' · retenção pendente'));
    }
+   return {ok:true,skipped:false,epoch:done.epoch,revision:done.next_revision,snapshot_id:done.snapshot_id||null};
+   }
   }catch(error){
    if(reservationId&&token&&!finalized)await release(token,reservationId);
    console.warn('[MiniBlocos] snapshot automático não concluído; nova tentativa no próximo ciclo:',error);
+   return {ok:false,error:String(error&&error.message||error)};
   }finally{busy=false;}
  }
+ window.netSaveWorldSnapshotNow=async function(){
+  const result=await save();
+  if(!result||result.ok!==true)throw new Error(result&&result.error||'snapshot não salvo: anfitrião indisponível ou operação em andamento');
+  return result;
+ };
  function schedule(delay){
   if(stopped)return;
   timer=setTimeout(async()=>{
