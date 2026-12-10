@@ -510,3 +510,14 @@ test('retomada pelo código da sala exige o anfitrião eleito e mantém sessão 
   assert.match(endpoint,/p_room_code: roomCode/);
   assert.match(endpoint,/roomCode = typeof body\.room_code === "string" \? body\.room_code\.trim\(\)\.toUpperCase\(\) : "";/);
 });
+
+
+test('snapshot automático expõe salvamento imediato verificável para a etapa de recuperação',()=>{
+  const source=fs.readFileSync('js/net/snapshot-auto.js','utf8');
+  assert.match(source,/window\.netSaveWorldSnapshotNow=async function\(\)/);
+  assert.match(source,/const result=await save\(\)/);
+  assert.match(source,/if\(!result\|\|result\.ok!==true\)throw new Error/);
+  assert.match(source,/return \{ok:true,skipped:false,epoch:done\.epoch,revision:done\.next_revision/);
+  assert.match(source,/return \{ok:false,error:String\(error&&error\.message\|\|error\)\}/);
+  assert.match(source,/currentFingerprint===lastFingerprint\)return \{ok:true,skipped:true/);
+});
