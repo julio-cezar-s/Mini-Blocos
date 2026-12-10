@@ -342,3 +342,40 @@ test('mensagens de controle sensíveis exigem assinatura e autorização antes d
   assert.match(multiplayer,/async function netLeave\(notify=true\)\{[\s\S]*?const generation=netAuthGeneration;[\s\S]*?if\(generation!==netAuthGeneration\)return/);
   assert.match(multiplayer,/case 'bye':if\(!netHost&&m\.f===netHostId\)\{netLeave\(false\)/);
 });
+
+
+test('assinaturas reais protegem controles, bloqueiam replay e restringem mensagens de host',async()=>{
+  const {webcrypto}=await import('node:crypto');
+  const cryptoContext={TextEncoder,Uint8Array,JSON,Object,Array,Number,String,TypeError,RangeError,Error,btoa,atob,crypto:webcrypto};
+  vm.runInNewContext(fs.readFileSync('js/net/peer-crypto.js','utf8'),cryptoContext);
+  const api=cryptoContext.MBPeerCrypto,pair=await api.createKeyPair();
+  const session='123e4567-e89b-42d3-a456-426614174000';
+  let binding={user_id:'member-user',public_key:pair.publicKey};
+  const context={netSessionId:session,netEpoch:4,netServerHostId:'host-user',netAuthLastSeq:new Map(),MBPeerCrypto:api,netAuthorizeMessagePeer:async()=>binding};
+  const payloadSource=multiplayer.match(/function netAuthPayload\(message\)\{[\s\S]*?\n\}/)?.[0];
+  const verifySource=multiplayer.match(/async function netVerifyAuthenticatedMessage\(message\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(payloadSource&&verifySource);
+  vm.runInNewContext(payloadSource+'\n'+verifySource+';globalThis.__verify=netVerifyAuthenticatedMessage;',context);
+  const signed=async(t,seq)=>{
+    const message={t,f:'peer01',to:'local01',session_id:session,epoch:4,seq};
+    const signature=await api.sign(pair.privateKey,message);
+    return {...message,auth:{session_id:session,epoch:4,seq,signature}};
+  };
+  const hello=await signed('hello',1);
+  assert.equal(await context.__verify(hello),true);
+  assert.equal(await context.__verify(hello),false);
+  const bye=await signed('bye',2);
+  assert.equal(await context.__verify(bye),true);
+  const full=await signed('full',3);
+  assert.equal(await context.__verify(full),false);
+  binding={user_id:'host-user',public_key:pair.publicKey};
+  assert.equal(await context.__verify(full),true);
+  const tampered=await signed('bye',4);
+  tampered.to='attacker';
+  assert.equal(await context.__verify(tampered),false);
+  const wrongSession=await signed('bye',4);
+  wrongSession.session_id='123e4567-e89b-42d3-a456-426614174001';
+  assert.equal(await context.__verify(wrongSession),false);
+  const time=await signed('tm',4);
+  assert.equal(await context.__verify(time),true);
+});
