@@ -185,9 +185,9 @@ test('autorização de broadcasts retorna a chave do peer ativo e limita request
   assert.match(migration,/public\\.authorize_world_message_peer/);
   assert.match(migration,/p_requester_user_id/);
   assert.match(migration,/p_peer_id/);
-  assert.match(migration,/v_session\\.epoch = p_epoch/);
-  assert.match(migration,/v_binding\\.epoch = v_session\\.epoch/);
-  assert.match(migration,/v_binding\\.last_seen_at >= pg_catalog\\.clock_timestamp\\(\\) - interval '45 seconds'/);
+  assert.match(migration,/status in \\('active','recovering'\\) and epoch = p_epoch/);
+  assert.match(migration,/epoch = v_session\\.epoch/);
+  assert.match(migration,/last_seen_at >= pg_catalog\\.clock_timestamp\\(\\) - interval '45 seconds'/);
   assert.match(migration,/v_sender\\.member_status = 'online'/);
   assert.match(migration,/public_key/);
   assert.match(migration,/revoke all on function public\\.authorize_world_message_peer/);
@@ -200,6 +200,5 @@ test('endpoint de autorização de broadcasts autentica JWT e não aceita identi
   assert.match(endpoint,/p_requester_user_id: authData\\.user\\.id/);
   assert.match(endpoint,/admin\\.rpc\\("authorize_world_message_peer"/);
   assert.match(endpoint,/data\\.public_key/);
-  assert.match(endpoint,/verify_jwt/); // deployment setting is verified separately
   assert.doesNotMatch(endpoint,/body\\.user_id/);
 });
