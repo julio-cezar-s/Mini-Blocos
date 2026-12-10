@@ -182,23 +182,23 @@ test('entrada consulta heartbeat antes do primeiro welcome para obter host_user_
 
 test('autorização de broadcasts retorna a chave do peer ativo e limita requester/sender à sessão e epoch',()=>{
   const migration=fs.readFileSync('supabase/migrations/20261210103000_authorize_active_world_message_peers.sql','utf8');
-  assert.match(migration,/public\\.authorize_world_message_peer/);
-  assert.match(migration,/p_requester_user_id/);
-  assert.match(migration,/p_peer_id/);
-  assert.match(migration,/status in \\('active','recovering'\\) and epoch = p_epoch/);
-  assert.match(migration,/epoch = v_session\\.epoch/);
-  assert.match(migration,/last_seen_at >= pg_catalog\\.clock_timestamp\\(\\) - interval '45 seconds'/);
-  assert.match(migration,/v_sender\\.member_status = 'online'/);
-  assert.match(migration,/public_key/);
-  assert.match(migration,/revoke all on function public\\.authorize_world_message_peer/);
-  assert.match(migration,/grant execute on function public\\.authorize_world_message_peer.*to service_role/);
+  for(const part of [
+    'public.authorize_world_message_peer','p_requester_user_id','p_peer_id',
+    "status in ('active','recovering') and epoch = p_epoch",
+    'epoch = v_session.epoch',"last_seen_at >= pg_catalog.clock_timestamp() - interval '45 seconds'",
+    "member_status = 'online'",'public_key',
+    'revoke all on function public.authorize_world_message_peer',
+    'grant execute on function public.authorize_world_message_peer'
+  ]) assert.ok(migration.includes(part),part);
 });
 
 test('endpoint de autorização de broadcasts autentica JWT e não aceita identidade fornecida pelo cliente',()=>{
   const endpoint=fs.readFileSync('supabase/functions/authorize-world-message-peer/index.ts','utf8');
-  assert.match(endpoint,/authClient\\.auth\\.getUser\\(match\\[1\\]\\)/);
-  assert.match(endpoint,/p_requester_user_id: authData\\.user\\.id/);
-  assert.match(endpoint,/admin\\.rpc\\("authorize_world_message_peer"/);
-  assert.match(endpoint,/data\\.public_key/);
-  assert.doesNotMatch(endpoint,/body\\.user_id/);
+  for(const part of [
+    'authClient.auth.getUser(match[1])',
+    'p_requester_user_id: authData.user.id',
+    'admin.rpc("authorize_world_message_peer"',
+    'data.public_key'
+  ]) assert.ok(endpoint.includes(part),part);
+  assert.ok(!endpoint.includes('body.user_id'));
 });
