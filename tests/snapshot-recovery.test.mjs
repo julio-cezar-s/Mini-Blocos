@@ -390,7 +390,7 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
   const netQ=new Set([2]),netDr=[{cells:[[0,0,0]],s:-1}];
   const W=1,D=2;let water=originalWater.slice(),buildCalls=0;
   const context={
-    Uint8Array,crypto:webcrypto,console,JSON,Math,Number,Array,Object,Error,
+    Uint8Array,crypto:webcrypto,console,JSON,Math,Number,Array,Object,Error,queueMicrotask,
     B:originalBlocks.slice(),W:1,H:2,D:2,SEED:7,hm:[0,0],
     doors:originalDoors.map(x=>JSON.parse(JSON.stringify(x))),chests:JSON.parse(JSON.stringify(originalChests)),
     fires:originalFire.slice(),lamps:originalLamps.slice(),water,dayT:.25,
@@ -408,13 +408,13 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
     removeFire:(x,y,z)=>{context.fires=context.fires.filter(f=>f.x!==x||f.y!==y||f.z!==z);},
     addFire:(x,y,z)=>context.fires.push({x,y,z}),
     addLamp:(x,y,z)=>context.lamps.push({x,y,z}),
-    build:(onProgress,onDone)=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');if(onDone)Promise.resolve().then(()=>{assert.equal(context.__mbSnapshotRestoreBusy,true);onDone();});}
+    build:(onProgress,onDone,onError)=>{buildCalls++;if(buildCalls===1){queueMicrotask(()=>onError(new Error('forced async build failure')));return;}if(onDone)Promise.resolve().then(()=>{assert.equal(context.__mbSnapshotRestoreBusy,true);onDone();});}
   };
   context.window=context;
   vm.createContext(context);
   vm.runInContext(recoverySource,context);
   const expected={session_id:context.netSessionId,target_epoch:2,size_bytes:bytes.length,checksum};
-  await assert.rejects(context.netRestoreRecoverySnapshot(bytes,expected),/forced build failure/);
+  await assert.rejects(context.netRestoreRecoverySnapshot(bytes,expected),/forced async build failure/);
   assert.equal(context.__mbSnapshotRestoreBusy,false);
   assert.deepEqual(Array.from(context.B),Array.from(originalBlocks));
   assert.deepEqual(JSON.parse(JSON.stringify(context.doors)),originalDoors);
@@ -654,4 +654,27 @@ test('snapshot automático não captura um mundo enquanto a restauração ainda 
   assert.match(recovery,/g\.__mbSnapshotRestoreBusy=false/);
   assert.match(automatic,/window\.__mbSnapshotRestoreBusy===true/);
   assert.match(automatic,/function eligible\(\)/);
+});
+
+
+test('build encaminha erros que acontecem dentro do requestAnimationFrame ao callback de erro',async()=>{
+  const chunks=fs.readFileSync('js/render/chunks.js','utf8');
+  const match=chunks.match(/function build\(onProgress,onDone,onError\)\{[\s\S]*?\n\}/);
+  assert.ok(match,'build com callback de erro encontrado');
+  let chunkCalls=0,completed=false;
+  const context={
+    W:32,D:16,H:1,CS:16,B:new Uint8Array(512),Math,
+    idx:(x,y,z)=>x+32*(z+16*y),spawnSpot:()=>[8,8],
+    performance:{now:()=>0},queueMicrotask,requestAnimationFrame:fn=>queueMicrotask(fn),
+    addFire:()=>{},addLamp:()=>{},
+    buildChunk:(cx)=>{chunkCalls++;if(cx===1)throw new Error('falha de chunk em frame');}
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0],context);
+  const error=await new Promise(resolve=>{
+    context.build(null,()=>{completed=true;},resolve);
+  });
+  assert.equal(error.message,'falha de chunk em frame');
+  assert.equal(completed,false);
+  assert.equal(chunkCalls,2);
 });
