@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const multiplayer=fs.readFileSync('js/net/multiplayer.js','utf8');
 const codec=fs.readFileSync('js/net/world-snapshot.js','utf8');
+const recoverySource=fs.readFileSync('js/net/snapshot-recovery.js','utf8');
 const upload=fs.readFileSync('js/net/snapshot-upload.js','utf8');
 
 test('restauração do multiplayer reconhece o campo water do formato persistente MBWS',()=>{
@@ -373,4 +374,55 @@ test('assinaturas reais protegem controles, bloqueiam replay e restringem mensag
   assert.equal(await context.__verify(wrongSession),false);
   const time=await context.__signed('tm',4);
   assert.equal(await context.__verify(time),true);
+});
+
+
+test('rollback de snapshot preserva filas locais quando a construção do mundo falha',async()=>{
+  const {webcrypto}=await import('node:crypto');
+  const bytes=new Uint8Array([1,2,3,4]);
+  const digest=await webcrypto.subtle.digest('SHA-256',bytes);
+  const checksum=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+  const originalBlocks=new Uint8Array([14,15,1,2]);
+  const originalDoors=[{cells:[[0,0,0],[0,1,0],[0,0,1],[0,1,1],[0,0,2],[0,1,2]],s:1}];
+  const originalChests={'0,0,0':{wood:3}};
+  const originalWater=[{x:0,y:1,z:0,v:2}];
+  const originalFire=[{x:0,y:0,z:0}],originalLamps=[{x:1,y:0,z:0}];
+  const netQ=new Set([2]),netDr=[{cells:[[0,0,0]],s:-1}];
+  let water=originalWater.slice(),buildCalls=0;
+  const context={
+    Uint8Array,crypto:webcrypto,console,JSON,Math,Number,Array,Object,Error,
+    B:originalBlocks.slice(),W:1,H:2,D:2,SEED:7,hm:[0,0],
+    doors:originalDoors.map(x=>JSON.parse(JSON.stringify(x))),chests:JSON.parse(JSON.stringify(originalChests)),
+    fires:originalFire.slice(),lamps:originalLamps.slice(),water,dayT:.25,
+    P:{x:4,y:5,z:6,yaw:1},inv:{wood:8},hp:7,food:6,air:5,fallMax:4,meat:3,apples:2,cooked:1,cur:0,
+    netOn:true,netReady:true,netHost:true,netCurrentUserId:'user-1',netServerHostId:'user-1',
+    netEpoch:2,netSessionId:'123e4567-e89b-42d3-a456-426614174000',netApply:false,
+    netLast:originalBlocks.slice(),netQ,netDr,netOkId:()=>true,
+    MBWorldSnapshot:{maxBytes:1024,decode:()=>({blocks:bytes,metadata:{
+      seed:7,dimensions:{width:1,height:2,depth:2},session_id:'123e4567-e89b-42d3-a456-426614174000',
+      epoch:1,revision:1,doors:[],chests:{},water:[{x:9}],dayT:.8
+    }}),validateRecovery:()=>true},
+    waterToSave:()=>water.slice(),waterResetForRestore:()=>{water=[];},
+    waterFromSave:value=>{water=value.slice();},
+    netDoorRec:value=>context.doors.push(value),
+    removeFire:(x,y,z)=>{context.fires=context.fires.filter(f=>f.x!==x||f.y!==y||f.z!==z);},
+    addFire:(x,y,z)=>context.fires.push({x,y,z}),
+    addLamp:(x,y,z)=>context.lamps.push({x,y,z}),
+    build:()=>{buildCalls++;if(buildCalls===1)throw new Error('forced build failure');}
+  };
+  context.window=context;
+  vm.createContext(context);
+  vm.runInContext(recoverySource,context);
+  const expected={session_id:context.netSessionId,target_epoch:2,size_bytes:bytes.length,checksum};
+  await assert.rejects(context.netRestoreRecoverySnapshot(bytes,expected),/forced build failure/);
+  assert.deepEqual(Array.from(context.B),Array.from(originalBlocks));
+  assert.deepEqual(JSON.parse(JSON.stringify(context.doors)),originalDoors);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.chests)),originalChests);
+  assert.deepEqual(context.water,originalWater);
+  assert.equal(context.dayT,.25);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.P)),{x:4,y:5,z:6,yaw:1});
+  assert.deepEqual(JSON.parse(JSON.stringify(context.inv)),{wood:8});
+  assert.deepEqual([...context.netQ],[2]);
+  assert.deepEqual(context.netDr,netDr);
+  assert.equal(context.netApply,false);
 });
