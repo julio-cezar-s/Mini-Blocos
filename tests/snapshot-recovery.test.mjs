@@ -578,3 +578,68 @@ test('restauração aguarda a reconstrução assíncrona e não duplica fogo ou 
   assert.match(recovery,/await restoreShared\(\{blocks:backup\.blocks\}/);
   assert.doesNotMatch(recovery,/for\(let i=0;i<B\.length;i\+\+\).*addFire/);
 });
+
+
+test('fluxo de retomada aceita seed textual válida e executa heartbeat, download, restore e novo snapshot',async()=>{
+  const source=fs.readFileSync('js/net/multiplayer.js','utf8');
+  const match=source.match(/async function netResumeRecoveryFlow\(\)\{[\s\S]*?\n\}/);
+  assert.ok(match,'função de retomada encontrada');
+  const calls=[];
+  const context={
+    netStatus:()=>{},netCode:'ABCDE',netCurrentUserId:'user-host',SEED:42,
+    netPeerPublicKey:null,netId:'abc123',netSessionId:'',netEpoch:0,netRevision:0,
+    netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,
+    netCl:{
+      auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
+      functions:{invoke:async(name,args)=>{
+        calls.push({name,args});
+        if(name==='manage-world-host')return{data:{ok:true,result:{ok:true,status:'recovering',room_code:'ABCDE',
+          host_user_id:'user-host',session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:2,revision:4,seed:'42'}}};
+        if(name==='heartbeat-world-session')return{data:{ok:true,heartbeat:{session_id:'123e4567-e89b-42d3-a456-426614174000',
+          host_user_id:'user-host',epoch:2,revision:4}}};
+        if(name==='download-world-snapshot')return{data:{ok:true,found:true,snapshot:{snapshot_id:'snapshot-1'}}};
+        throw new Error('chamada inesperada: '+name);
+      }}
+    },
+    netStartHeartbeat:()=>calls.push({name:'start-heartbeat'}),
+    netRefresh:()=>{},netDownloadRecoverySnapshot:async()=>({bytes:new Uint8Array([1]),expected:{target_epoch:2}}),
+    netRestoreRecoverySnapshot:async()=>({ok:true}),
+    netSaveWorldSnapshotNow:async()=>({ok:true,epoch:2,snapshot_id:'snapshot-2'}),
+    toast:()=>{},netFailConnection:message=>{throw new Error('falha inesperada: '+message);},
+    location:{pathname:'/Mini-Blocos/'},console,Date,Number,String,Object,Error,encodeURIComponent
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0],context);
+  await context.netResumeRecoveryFlow();
+  assert.equal(context.netHost,true);
+  assert.equal(context.netReady,true);
+  assert.equal(context.netEpoch,2);
+  assert.equal(context.netSessionId,'123e4567-e89b-42d3-a456-426614174000');
+  assert.ok(calls.some(x=>x.name==='heartbeat-world-session'));
+  assert.ok(calls.some(x=>x.name==='download-world-snapshot'));
+  assert.ok(calls.some(x=>x.name==='start-heartbeat'));
+  assert.ok(!calls.some(x=>x.name==='complete-world-host-recovery'));
+});
+
+test('retomada redireciona para o terreno da seed oficial antes de iniciar heartbeat',async()=>{
+  const source=fs.readFileSync('js/net/multiplayer.js','utf8');
+  const match=source.match(/async function netResumeRecoveryFlow\(\)\{[\s\S]*?\n\}/);
+  assert.ok(match);
+  const calls=[];
+  const context={
+    netStatus:()=>{},netCode:'ABCDE',netCurrentUserId:'user-host',SEED:7,netPeerPublicKey:null,netId:'abc123',
+    netSessionId:'',netEpoch:0,netRevision:0,netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,
+    netCl:{auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
+      functions:{invoke:async()=>({data:{ok:true,result:{ok:true,status:'recovering',room_code:'ABCDE',
+        host_user_id:'user-host',session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:2,revision:4,seed:'42'}}})}},
+    netStartHeartbeat:()=>calls.push('heartbeat-started'),netRefresh:()=>{},netDownloadRecoverySnapshot:async()=>{throw Error('não deveria baixar');},
+    netRestoreRecoverySnapshot:async()=>({ok:true}),netSaveWorldSnapshotNow:async()=>({ok:true,epoch:2}),
+    toast:()=>{},netFailConnection:message=>{throw new Error('falha inesperada: '+message);},
+    location:{pathname:'/Mini-Blocos/',replace:url=>calls.push(url)},console,Date,Number,String,Object,Error,encodeURIComponent
+  };
+  vm.createContext(context);
+  vm.runInContext(match[0],context);
+  await context.netResumeRecoveryFlow();
+  assert.equal(calls[0],'/Mini-Blocos/?recover=ABCDE&seed=42');
+  assert.ok(!calls.includes('heartbeat-started'));
+});
