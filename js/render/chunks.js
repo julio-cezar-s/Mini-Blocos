@@ -56,7 +56,7 @@ function buildChunk(cx,cz){fireChunk(cx,cz);
   o.w=wp.length?new THREE.Mesh(geo(wp,wc,wu,wf),matW):null;if(o.w)scene.add(o.w);
   o.t=tp.length?new THREE.Mesh(geo(tp,tc,tu,tf),matT):null;if(o.t)scene.add(o.t);fireCand=null;
 }
-function build(onProgress,onDone){
+function build(onProgress,onDone,onError){
   // Monta primeiro os chunks próximos ao ponto inicial e distribui o trabalho entre frames.
   const sp=spawnSpot(),queue=[];
   for(let cx=0;cx<W/CS;cx++)for(let cz=0;cz<D/CS;cz++)
@@ -64,20 +64,25 @@ function build(onProgress,onDone){
   queue.sort((a,b)=>a.d-b.d);
   let i=0;
   function step(){
-    const start=performance.now();
-    do{
-      const q=queue[i++];
-      // Objetos de fogo e lampiões também são inicializados por região,
-      // evitando uma varredura síncrona de todo o mundo antes da montagem.
-      for(let y=0;y<H;y++)for(let z=q.cz*CS;z<(q.cz+1)*CS;z++)for(let x=q.cx*CS;x<(q.cx+1)*CS;x++){
-        const t=B[idx(x,y,z)];
-        if(t===14)addFire(x,y,z);else if(t===15)addLamp(x,y,z);
-      }
-      buildChunk(q.cx,q.cz);
-      if(onProgress)onProgress(i,queue.length);
-    }while(i<queue.length&&performance.now()-start<8);
-    if(i<queue.length)requestAnimationFrame(step);
-    else if(onDone)onDone();
+    try{
+      const start=performance.now();
+      do{
+        const q=queue[i++];
+        // Objetos de fogo e lampiões também são inicializados por região,
+        // evitando uma varredura síncrona de todo o mundo antes da montagem.
+        for(let y=0;y<H;y++)for(let z=q.cz*CS;z<(q.cz+1)*CS;z++)for(let x=q.cx*CS;x<(q.cx+1)*CS;x++){
+          const t=B[idx(x,y,z)];
+          if(t===14)addFire(x,y,z);else if(t===15)addLamp(x,y,z);
+        }
+        buildChunk(q.cx,q.cz);
+        if(onProgress)onProgress(i,queue.length);
+      }while(i<queue.length&&performance.now()-start<8);
+      if(i<queue.length)requestAnimationFrame(step);
+      else if(onDone)onDone();
+    }catch(error){
+      if(onError)onError(error);
+      else throw error;
+    }
   }
   requestAnimationFrame(step);
 }
