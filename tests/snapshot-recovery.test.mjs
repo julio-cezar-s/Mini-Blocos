@@ -241,7 +241,7 @@ test('tipos de broadcast mutáveis não são aplicados por caminho alternativo s
 
 
 test('fila de assinaturas invalida operações pendentes ao sair ou perder a conexão',()=>{
-  assert.ok(multiplayer.includes('netAuthGeneration++;netAuthSeq=0;netSendAuthQueue=Promise.resolve();'));
+  assert.ok(multiplayer.includes('netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();'));
   assert.ok(multiplayer.includes('const generation=netAuthGeneration;'));
   assert.ok(multiplayer.includes('if(generation!==netAuthGeneration)return false;'));
   assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netAuthGeneration\+\+/);
