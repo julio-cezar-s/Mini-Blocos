@@ -959,7 +959,7 @@ test('ticket de resync é emitido somente pelo host oficial para peer ativo e ex
   assert.match(sql,/v_session\.status not in \('active','recovering'\)/);
   assert.match(sql,/v_target_binding\.user_id=p_requester_user_id/);
   assert.match(sql,/member_status='online'/);
-  assert.match(sql,/v_host_binding\.last_seen_at/);
+  assert.match(sql,/last_seen_at>=pg_catalog\.clock_timestamp\(\)-interval '45 seconds'/);
   assert.match(sql,/interval '60 seconds'/);
   assert.match(sql,/manifest_hash text not null check/);
   assert.match(sql,/revoke all on function public\.issue_world_resync_ticket/);
