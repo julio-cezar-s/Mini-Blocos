@@ -15,7 +15,7 @@
   dayT=meta.dayT;
   netLast.set(B);netQ.clear();netDr.length=0;
   // build() distribui a reconstrução entre frames: só confirma após o último chunk.
-  await new Promise((resolve,reject)=>{try{build(null,resolve);}catch(error){reject(error);}});
+  await new Promise((resolve,reject)=>{try{build(null,resolve,reject);}catch(error){reject(error);}});
  }
  async function netRestoreRecoverySnapshot(bytes,expected){
   if(!netOn||!netReady||!netHost||!netCurrentUserId||netServerHostId!==netCurrentUserId)
