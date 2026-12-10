@@ -178,3 +178,28 @@ test('entrada consulta heartbeat antes do primeiro welcome para obter host_user_
   assert.match(multiplayer,/netServerHostId=pulse\.data\.heartbeat\.host_user_id/);
   assert.match(multiplayer,/netLastHeartbeatAt=Date\.now\(\)/);
 });
+
+
+test('autorização de broadcasts retorna a chave do peer ativo e limita requester/sender à sessão e epoch',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261210103000_authorize_active_world_message_peers.sql','utf8');
+  assert.match(migration,/public\\.authorize_world_message_peer/);
+  assert.match(migration,/p_requester_user_id/);
+  assert.match(migration,/p_peer_id/);
+  assert.match(migration,/v_session\\.epoch = p_epoch/);
+  assert.match(migration,/v_binding\\.epoch = v_session\\.epoch/);
+  assert.match(migration,/v_binding\\.last_seen_at >= pg_catalog\\.clock_timestamp\\(\\) - interval '45 seconds'/);
+  assert.match(migration,/v_sender\\.member_status = 'online'/);
+  assert.match(migration,/public_key/);
+  assert.match(migration,/revoke all on function public\\.authorize_world_message_peer/);
+  assert.match(migration,/grant execute on function public\\.authorize_world_message_peer.*to service_role/);
+});
+
+test('endpoint de autorização de broadcasts autentica JWT e não aceita identidade fornecida pelo cliente',()=>{
+  const endpoint=fs.readFileSync('supabase/functions/authorize-world-message-peer/index.ts','utf8');
+  assert.match(endpoint,/authClient\\.auth\\.getUser\\(match\\[1\\]\\)/);
+  assert.match(endpoint,/p_requester_user_id: authData\\.user\\.id/);
+  assert.match(endpoint,/admin\\.rpc\\("authorize_world_message_peer"/);
+  assert.match(endpoint,/data\\.public_key/);
+  assert.match(endpoint,/verify_jwt/); // deployment setting is verified separately
+  assert.doesNotMatch(endpoint,/body\\.user_id/);
+});
