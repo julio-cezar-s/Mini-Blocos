@@ -339,5 +339,6 @@ test('mensagens de controle sensíveis exigem assinatura e autorização antes d
   assert.match(multiplayer,/binding\.user_id!==netServerHostId/);
   assert.match(multiplayer,/netLeaving&&m\.t!=='bye'/);
   assert.match(multiplayer,/async function netLeave\(notify=true\)[\s\S]*?await Promise\.race\(\[netSend\(\{t:'bye'\}\),netSleep\(700\)\]\)/);
+  assert.match(multiplayer,/async function netLeave\(notify=true\)\{[\s\S]*?const generation=netAuthGeneration;[\s\S]*?if\(generation!==netAuthGeneration\)return/);
   assert.match(multiplayer,/case 'bye':if\(!netHost&&m\.f===netHostId\)\{netLeave\(false\)/);
 });
