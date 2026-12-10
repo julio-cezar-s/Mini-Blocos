@@ -451,9 +451,10 @@ async function netFlush(){
       for(const[i,v]of updates){netLast[i]=v;if(B[i]===v)netQ.delete(i);}
       return;
     }
-    const batches=Math.max(1,Math.ceil(d.length/3000));
+    const batches=Math.max(1,Math.ceil(d.length/3000),Math.ceil(dr.length/100));
     for(let batch=0;batch<batches;batch++){
-      const ok=await netSend({t:'blk',d:d.slice(batch*3000,(batch+1)*3000),dr:batch===0?dr:undefined});
+      const doorPart=dr.slice(batch*100,(batch+1)*100);
+      const ok=await netSend({t:'blk',d:d.slice(batch*3000,(batch+1)*3000),dr:doorPart.length?doorPart:undefined});
       if(generation!==netFlushGeneration||!ok)return;   // mantém blocos e portas na fila para tentar novamente
     }
     for(const[i,v]of updates){netLast[i]=v;if(B[i]===v)netQ.delete(i);}
