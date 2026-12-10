@@ -239,8 +239,9 @@ async function netResumeRecoveryFlow(){
     });
     if(resumed.error)throw resumed.error;
     const state=resumed.data&&resumed.data.result;
-    if(!resumed.data||resumed.data.ok!==true||!state||state.ok!==true||state.status!=='recovering'||state.room_code!==netCode||state.host_user_id!==netCurrentUserId||!state.session_id||!Number.isSafeInteger(state.epoch)||state.epoch<2||!Number.isSafeInteger(state.revision)||state.revision<0||!Number.isInteger(state.seed))throw new Error('Esta conta não é o anfitrião eleito ou a sala não está em recuperação.');
-    if(state.seed!==SEED){location.replace(location.pathname+'?recover='+encodeURIComponent(netCode)+'&seed='+encodeURIComponent(state.seed));return;}
+    const recoverySeed=state&&typeof state.seed==='string'&&/^\\d{1,7}$/.test(state.seed)?Number(state.seed):state&&state.seed;
+    if(!resumed.data||resumed.data.ok!==true||!state||state.ok!==true||state.status!=='recovering'||state.room_code!==netCode||state.host_user_id!==netCurrentUserId||!state.session_id||!Number.isSafeInteger(state.epoch)||state.epoch<2||!Number.isSafeInteger(state.revision)||state.revision<0||!Number.isSafeInteger(recoverySeed)||recoverySeed<1||recoverySeed>900)throw new Error('Esta conta não é o anfitrião eleito ou a sala não está em recuperação.');
+    if(recoverySeed!==SEED){location.replace(location.pathname+'?recover='+encodeURIComponent(netCode)+'&seed='+encodeURIComponent(recoverySeed));return;}
     netSessionId=state.session_id;netEpoch=state.epoch;netRevision=state.revision;
     const pulse=await netCl.functions.invoke('heartbeat-world-session',{
       body:Object.assign({session_id:netSessionId},netPeerPublicKey?{peer_id:netId,public_key:netPeerPublicKey}:{}),
