@@ -388,7 +388,7 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
   const originalWater=[{x:0,y:1,z:0,v:2}];
   const originalFire=[{x:0,y:0,z:0}],originalLamps=[{x:1,y:0,z:0}];
   const netQ=new Set([2]),netDr=[{cells:[[0,0,0]],s:-1}];
-  let water=originalWater.slice(),buildCalls=0;
+  const W=1,D=2;let water=originalWater.slice(),buildCalls=0;
   const context={
     Uint8Array,crypto:webcrypto,console,JSON,Math,Number,Array,Object,Error,
     B:originalBlocks.slice(),W:1,H:2,D:2,SEED:7,hm:[0,0],
