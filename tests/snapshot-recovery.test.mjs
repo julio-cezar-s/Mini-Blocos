@@ -464,3 +464,26 @@ test('retomada de recuperação só reativa a presença do host já eleito, sem 
   assert.match(endpoint,/data\.ok !== true/);
   assert.match(endpoint,/authClient\.auth\.getUser\(match\[1\]\)/);
 });
+
+
+test('retomada por código de sala revela a sessão somente ao host eleito e exige estado recovering',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261210130000_add_recovery_resume_by_room_code.sql','utf8');
+  const endpoint=fs.readFileSync('supabase/functions/manage-world-host/index.ts','utf8');
+  for(const part of [
+    'public.resume_world_host_recovery_by_code',
+    "v_session.status <> 'recovering'",
+    'v_session.host_user_id <> p_user_id',
+    'v_session.session_id',
+    'v_session.seed',
+    'v_session.epoch',
+    'left_at is null',
+    "set member_status = 'online'",
+    'revoke all on function public.resume_world_host_recovery_by_code',
+    'grant execute on function public.resume_world_host_recovery_by_code'
+  ]) assert.ok(migration.includes(part),part);
+  assert.match(endpoint,/action === "resume_by_room_code"/);
+  assert.match(endpoint,/admin\.rpc\("resume_world_host_recovery_by_code"/);
+  assert.match(endpoint,/p_user_id: authData\.user\.id/);
+  assert.match(endpoint,/p_room_code: roomCode/);
+  assert.match(endpoint,/!\/\^\[A-Z0-9\]\{4,8\}\$\//);
+});
