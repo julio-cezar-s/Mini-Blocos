@@ -949,3 +949,40 @@ test('protocolo de transferência não aceita ativação de resync por mensagem 
   assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
   assert.doesNotMatch(multiplayer,/netServe\([^,]+,true\)/);
 });
+
+
+test('ticket de resync é emitido somente pelo host oficial para peer ativo e expira em 60 segundos',()=>{
+  const sql=fs.readFileSync('supabase/migrations/20261210221500_add_one_time_world_resync_tickets.sql','utf8');
+  const edge=fs.readFileSync('supabase/functions/authorize-world-resync-transfer/index.ts','utf8');
+  assert.match(sql,/v_session\.host_user_id<>p_requester_user_id/);
+  assert.match(sql,/v_session\.epoch<>p_epoch/);
+  assert.match(sql,/v_session\.status not in \('active','recovering'\)/);
+  assert.match(sql,/v_target_binding\.user_id=p_requester_user_id/);
+  assert.match(sql,/v_target_member\.member_status='online'/);
+  assert.match(sql,/v_host_binding\.last_seen_at/);
+  assert.match(sql,/interval '60 seconds'/);
+  assert.match(sql,/manifest_hash text not null check/);
+  assert.match(sql,/revoke all on function public\.issue_world_resync_ticket/);
+  assert.match(sql,/grant execute on function public\.issue_world_resync_ticket[\s\S]*to service_role/);
+  assert.match(edge,/authClient\.auth\.getUser\(match\[1\]\)/);
+  assert.match(edge,/body\.action === "issue"/);
+  assert.match(edge,/issue_world_resync_ticket/);
+});
+
+test('ticket de resync é consumido uma única vez pelo peer destinatário e exige host ainda oficial',()=>{
+  const sql=fs.readFileSync('supabase/migrations/20261210221500_add_one_time_world_resync_tickets.sql','utf8');
+  const edge=fs.readFileSync('supabase/functions/authorize-world-resync-transfer/index.ts','utf8');
+  const consume=sql.slice(sql.indexOf('create or replace function public.consume_world_resync_ticket'));
+  assert.match(consume,/target_user_id=p_requester_user_id/);
+  assert.match(consume,/target_peer_id=p_peer_id/);
+  assert.match(consume,/consumed_at is null/);
+  assert.match(consume,/expires_at>pg_catalog\.clock_timestamp\(\)/);
+  assert.match(consume,/v_session\.host_user_id<>v_ticket\.host_user_id/);
+  assert.match(consume,/v_host_binding\.user_id=v_ticket\.host_user_id/);
+  assert.match(consume,/v_target_binding\.user_id=p_requester_user_id/);
+  assert.match(consume,/set consumed_at=pg_catalog\.clock_timestamp\(\)/);
+  assert.match(consume,/public_key',v_host_binding\.public_key/);
+  assert.match(edge,/body\.action === "consume"/);
+  assert.match(edge,/consume_world_resync_ticket/);
+  assert.match(edge,/authorization\.target_user_id !== authData\.user\.id/);
+});
