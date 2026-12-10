@@ -246,8 +246,8 @@ test('fila de assinaturas invalida operações pendentes ao sair ou perder a con
   assert.ok(multiplayer.includes('if(generation!==netAuthGeneration)return false;'));
   assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netAuthGeneration\+\+/);
   assert.match(multiplayer,/function netFailConnection\([\s\S]*?netAuthGeneration\+\+/);
-  assert.match(multiplayer,/function netLeave\(\)[\\s\\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
-  assert.match(multiplayer,/function netFailConnection\([\\s\\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
+  assert.match(multiplayer,/function netLeave\(\)[\s\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
+  assert.match(multiplayer,/function netFailConnection\([\s\S]*?netFlushGeneration\+\+;netFlushBusy=false/);
 });
 
 
@@ -323,7 +323,7 @@ test('netFlush ignora uma entrega concluída depois que a sala foi invalidada',a
 
 test('netFlush divide portas em lotes de no máximo 100 registros',async()=>{
   const start=multiplayer.indexOf('async function netFlush(){');
-  const end=multiplayer.indexOf('\\n// ---------- outros jogadores ----------',start);
+  const end=multiplayer.indexOf('// ---------- outros jogadores ----------',start);
   assert.ok(start>=0&&end>start);
   const source=multiplayer.slice(start,end);
   const netQ=new Set(),netDr=Array.from({length:205},()=>({cells:[],s:1}));
