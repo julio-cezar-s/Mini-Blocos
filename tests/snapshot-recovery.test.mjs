@@ -547,3 +547,14 @@ test('retomada por código não exige session_id do cliente e mantém UUID obrig
   assert.match(endpoint,/if \(action === "resume_by_room_code"\)/);
   assert.match(endpoint,/admin\.rpc\("resume_world_host_recovery_by_code"/);
 });
+
+
+test('retomada converte seed textual do banco em inteiro validado antes de comparar o mundo',()=>{
+  const source=fs.readFileSync('js/net/multiplayer.js','utf8');
+  const schema=fs.readFileSync('supabase/migrations/20261208185543_create_private_world_storage.sql','utf8');
+  assert.match(schema,/seed text not null/);
+  assert.match(source,/typeof state\.seed==='string'&&\/\^\\\\d\{1,7\}\$\//);
+  assert.match(source,/Number\.isSafeInteger\(recoverySeed\)/);
+  assert.match(source,/recoverySeed<1\|\|recoverySeed>900/);
+  assert.match(source,/if\(recoverySeed!==SEED\)/);
+});
