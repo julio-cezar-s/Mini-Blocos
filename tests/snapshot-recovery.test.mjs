@@ -508,5 +508,5 @@ test('retomada pelo código da sala exige o anfitrião eleito e mantém sessão 
   assert.match(endpoint,/admin\.rpc\("resume_world_host_recovery_by_code"/);
   assert.match(endpoint,/p_user_id: authData\.user\.id/);
   assert.match(endpoint,/p_room_code: roomCode/);
-  assert.match(endpoint,/^[\s\S]*?roomCode\.trim\(\)\.toUpperCase\(\)/);
+  assert.match(endpoint,/roomCode = typeof body\.room_code === "string" \? body\.room_code\.trim\(\)\.toUpperCase\(\) : "";/);
 });
