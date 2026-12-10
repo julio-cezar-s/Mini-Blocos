@@ -228,6 +228,7 @@ function netCreate(){netHost=true;netCode=netRand();
 
 // Retomada explícita: só o usuário já eleito pode reabrir uma sessão em recuperação.
 async function netResumeRecoveryFlow(){
+  if(typeof window!=='undefined')window.__mbRecoveryInProgress=true;
   try{
     netStatus('Verificando a recuperação da sala…');
     const auth=await netCl.auth.getSession();
@@ -265,6 +266,8 @@ async function netResumeRecoveryFlow(){
   }catch(error){
     console.error('[MiniBlocos] retomada de recuperação:',error);
     netFailConnection('Não foi possível retomar a recuperação: '+String(error&&error.message||error),netCh);
+  }finally{
+    if(typeof window!=='undefined')window.__mbRecoveryInProgress=false;
   }
 }
 function netResumeRecovery(code){
