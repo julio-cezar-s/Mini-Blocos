@@ -695,7 +695,7 @@ test('autosnapshot periódico fica bloqueado durante recovery, mas a gravação 
     netSessionId:'123e4567-e89b-42d3-a456-426614174000',netEpoch:2,netRevision:4,
     netCurrentUserId:'host-user',netServerHostId:'host-user',netLastHeartbeatAt:Date.now(),
     netCl:{},netBuildWorldSnapshot:()=>new Uint8Array(16),MBWorldSnapshot:{},
-    Date,Number,typeof:undefined
+    Date,Number,MAX_AGE:45000
   };
   vm.createContext(context);
   vm.runInContext(match[0]+';globalThis.__eligible=eligible;',context);
