@@ -425,4 +425,19 @@ test('rollback de snapshot preserva filas locais quando a construção do mundo 
   assert.deepEqual([...context.netQ],[2]);
   assert.deepEqual(context.netDr,netDr);
   assert.equal(context.netApply,false);
+
+  const restored=await context.netRestoreRecoverySnapshot(bytes,expected);
+  assert.deepEqual(Array.from(context.B),[1,2,3,4]);
+  assert.deepEqual(context.doors,[]);
+  assert.deepEqual(context.chests,{});
+  assert.deepEqual(context.water,[{x:9}]);
+  assert.equal(context.dayT,.8);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.P)),{x:4,y:5,z:6,yaw:1});
+  assert.deepEqual(JSON.parse(JSON.stringify(context.inv)),{wood:8});
+  assert.equal(context.netQ.size,0);
+  assert.equal(context.netDr.length,0);
+  assert.equal(restored.ok,true);
+  assert.equal(restored.snapshot_epoch,1);
+  assert.equal(restored.snapshot_revision,1);
+  assert.equal(restored.target_epoch,2);
 });
