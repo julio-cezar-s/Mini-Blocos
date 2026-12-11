@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source=fs.readFileSync('js/ui/update-check.js','utf8');
+
+function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true}={}){
+  const events={reloads:0,saves:0,interval:null};
+  class Element{
+    constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
+    appendChild(child){child.parentNode=this;this.children.push(child);return child;}
+    removeChild(child){this.children=this.children.filter(x=>x!==child);child.parentNode=null;return child;}
+    setAttribute(key,value){this.attributes[key]=value;}
+    addEventListener(name,fn){this.listeners[name]=fn;}
+    click(){if(this.listeners.click)this.listeners.click();}
+  }
+  const head=new Element('head'),body=new Element('body');
+  const document={
+    visibilityState:'visible',head,body,
+    querySelector(selector){return {content:selector.includes('save-format')?String(localFormat):localBuild};},
+    createElement:tag=>new Element(tag),
+    getElementById:id=>head.children.find(x=>x.id===id)||null,
+    addEventListener:()=>{}
+  };
+  const window={
+    __worldBuildDone:worldBuildDone,
+    __mbGetUpdateBlockReason:()=>blocked,
+    saveWorldEmergency:()=>{events.saves++;return saveResult;},
+    saveValidationOptions:()=>({w:2}),
+    MBSaveValidation:{validate:(raw,options)=>raw==='valid-save'&&options.w===2&&valid}
+  };
+  const context={
+    window,document,URL,
+    fetch:async()=>({ok:true,json:async()=>remote}),
+    setInterval:fn=>{events.interval=fn;return 1;},
+    localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
+    location:{reload:()=>{events.reloads++;}},
+    console:{warn:()=>{}}
+  };
+  vm.runInNewContext(source,context);
+  return {events,document,window};
+}
+async function settle(){await Promise.resolve();await Promise.resolve();await Promise.resolve();}
+
+function noticeOf(document){return document.body.children.find(x=>x.id==='mb-update-notice')||null;}
+function buttonOf(notice){return notice&&notice.children[1];}
+function messageOf(notice){return notice&&notice.children[0].children[1];}
+
+test('detecção exibe aviso e botão quando a versão nova tem formato compatível',async()=>{
+  const env=harness();
+  await settle();
+  const notice=noticeOf(env.document);
+  assert.ok(notice,'aviso de atualização deve aparecer');
+  assert.equal(notice.children[0].children[0].textContent,'Atualização disponível');
+  assert.equal(buttonOf(notice).textContent,'ATUALIZAR AGORA');
+  assert.match(messageOf(notice).textContent,/compatibilidade do formato do mundo foi confirmada/);
+});
+
+test('formato incompatível mostra aviso bloqueado e não oferece atualização',async()=>{
+  const env=harness({remote:{gameVersion:'2.0.0',buildId:'87654321',saveFormatVersion:2}});
+  await settle();
+  const notice=noticeOf(env.document);
+  assert.ok(notice);
+  assert.equal(notice.children[0].children[0].textContent,'Atualização bloqueada');
+  assert.equal(buttonOf(notice).textContent,'Entendi');
+  buttonOf(notice).click();
+  assert.equal(env.events.saves,0);
+  assert.equal(env.events.reloads,0);
+  assert.equal(noticeOf(env.document),null);
+});
+
+test('clique só recarrega depois de salvar e validar o mundo',async()=>{
+  const env=harness();
+  await settle();
+  buttonOf(noticeOf(env.document)).click();
+  assert.equal(env.events.saves,1);
+  assert.equal(env.events.reloads,1);
+});
+
+test('falha na validação mantém o jogo aberto e permite tentar novamente',async()=>{
+  const env=harness({valid:false});
+  await settle();
+  const button=buttonOf(noticeOf(env.document));
+  button.click();
+  assert.equal(env.events.saves,1);
+  assert.equal(env.events.reloads,0);
+  assert.equal(button.disabled,false);
+  assert.equal(button.textContent,'Tentar novamente');
+});
+
+test('não exibe aviso quando o build publicado já é o build atual',async()=>{
+  const env=harness({remote:{gameVersion:'1.0.0',buildId:'abcdef12',saveFormatVersion:1}});
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+});
+
+test('ignora manifesto inválido sem oferecer atualização',async()=>{
+  const env=harness({remote:{gameVersion:'2.0.0',buildId:'not-a-hash',saveFormatVersion:1}});
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+});
