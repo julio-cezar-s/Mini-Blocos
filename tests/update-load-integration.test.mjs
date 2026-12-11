@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const loaderSource=fs.readFileSync('js/storage/load-world.js','utf8');
+const playerSource=fs.readFileSync('js/player/player.js','utf8');
 const restoreFile=fs.readFileSync('js/storage/save-world.js','utf8');
 const restoreSource=restoreFile.slice(restoreFile.indexOf('const _num='),restoreFile.length);
 
@@ -35,6 +36,14 @@ test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=
   assert.equal(loaded.SV.p.x,1.5);
   assert.equal(loaded.SV.s.hp,17);
   assert.equal(writes.length,0);
+
+  Object.assign(context,{spawnSpot:()=>[0,0],get:()=>false,H:10,W:2,D:1});
+  const player=vm.runInNewContext(playerSource+';P',context);
+  assert.equal(player.x,1.5);
+  assert.equal(player.y,2);
+  assert.equal(player.z,3);
+  assert.equal(player.yaw,0.5);
+  assert.equal(player.pitch,0.1);
 
   const calls={picked:null,tool:null};
   Object.assign(context,{
