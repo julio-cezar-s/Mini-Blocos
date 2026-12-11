@@ -20,7 +20,7 @@ function savedMetadata(){
     fuelLeft:4,furnsToSave:()=>[{x:2}],pin:{x:3},waterToSave:()=>({a:1}),
     twToSave:()=>({b:2})
   };
-  return vm.runInNewContext('('+match[0]+')()',state);
+  return vm.runInNewContext(match[0]+';saveMeta()',state);
 }
 
 test('save inclui posição, rotação, inventário, hotbar e progresso do jogador',()=>{
