@@ -1052,14 +1052,18 @@ test('ticket de resync é consumido uma única vez pelo peer destinatário e exi
 });
 
 
+
 test('emissão de ticket de resync exige anfitrião e destinatário online na sessão e época atuais',()=>{
   const migration=fs.readFileSync('supabase/migrations/20261210233000_require_online_host_for_resync_ticket.sql','utf8');
-  assert.match(migration,/v_host_member private\\.world_members%rowtype/);
-  assert.match(migration,/v_session\\.host_user_id<>p_requester_user_id/);
-  assert.match(migration,/user_id=p_requester_user_id and member_status='online'/);
-  assert.match(migration,/left_at is null and last_seen_at>=pg_catalog\\.clock_timestamp\\(\\)-interval '45 seconds'/);
-  assert.match(migration,/user_id=v_target_binding\\.user_id and member_status='online'/);
-  assert.match(migration,/v_host_member/);
-  assert.match(migration,/v_target_member/);
-  assert.match(migration,/security definer[\\s\\S]*set search_path = pg_catalog, private, public/i);
+  for(const part of [
+    'v_host_member private.world_members%rowtype',
+    'v_session.host_user_id<>p_requester_user_id',
+    "user_id=p_requester_user_id and member_status='online'",
+    "left_at is null and last_seen_at>=pg_catalog.clock_timestamp()-interval '45 seconds'",
+    "user_id=v_target_binding.user_id and member_status='online'",
+    'v_host_member',
+    'v_target_member',
+    'security definer',
+    'set search_path = pg_catalog, private, public'
+  ]) assert.ok(migration.includes(part),part);
 });
