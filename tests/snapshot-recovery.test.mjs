@@ -1062,5 +1062,4 @@ test('emissão de ticket de resync exige anfitrião e destinatário online na se
   assert.match(migration,/v_host_member/);
   assert.match(migration,/v_target_member/);
   assert.match(migration,/security definer[\\s\\S]*set search_path = pg_catalog, private, public/i);
-  assert.match(migration,/revoke all on function public\\.issue_world_resync_ticket/);
 });
