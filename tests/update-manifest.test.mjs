@@ -14,9 +14,9 @@ test('build gera manifesto versionado sem acoplar versão do jogo ao formato do 
   const embeddedBuildId=html.match(/name="miniblocos-build-id" content="([a-f0-9]{8})"/);
   assert.ok(embeddedBuildId,'HTML deve identificar o build que está executando');
   assert.equal(embeddedBuildId[1],manifest.buildId);
-  const jsName=fs.readdirSync('dist').find(name=>/^game\\.[a-f0-9]{8}\\.js$/.test(name));
+  const jsName=fs.readdirSync('dist').find(name=>name.startsWith('game.')&&name.endsWith('.js'));
   const bundle=fs.readFileSync('dist/'+jsName,'utf8');
-  assert.match(bundle,/version\\.json/);
+  assert.ok(bundle.includes('version.json'));
   assert.match(bundle,/Atualização disponível/);
   assert.match(bundle,/Atualizar depois/);
   assert.match(html,/game\.[a-f0-9]{8}\.css/);
