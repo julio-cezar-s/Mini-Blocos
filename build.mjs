@@ -70,12 +70,15 @@ function dl(f,k){k=k||0;
       got+=x.value.length;txt+=dec.decode(x.value,{stream:true});
       var p=Math.min(.98,got/f.n);L.set(f.a+(f.b-f.a)*p,'Baixando '+f.t+'… '+Math.floor(p*100)+'%');return pump();});})();})
    .catch(function(e){if(k>=3)throw e;L.set(f.a,'Conexão instável, tentando de novo ('+(k+1)+'/3)…');return wait(600*(k+1)).then(function(){return dl(f,k+1);});});}
-function run(code,name){var s=document.createElement('script');s.text=code+'\n//# sourceURL='+name;document.head.appendChild(s);}
+function run(code,name){var s=document.createElement('script');s.text=code+'\\n//# sourceURL='+name;document.head.appendChild(s);}
 dl(FILES[0]).then(function(c){run(c,'three.min.js');L.set(FILES[0].b,'Baixando o jogo…');return dl(FILES[1]);}).then(function(c){
   L.set(.88,'Montando o mundo… (pode levar alguns segundos)');L.busy();
   return wait(80).then(function(){try{run(c,'game.js');}catch(e){L.fail('O jogo teve um erro ao iniciar ('+(e&&e.message||e)+'). Recarregue a página.',false);return;}L.finish();});
 }).catch(function(e){L.fail('Não consegui baixar o jogo ('+(e&&e.message||e)+'). Verifique a internet e recarregue.',false);});
 })();`;
+// Valida também o carregador gerado: ele é código executável independente do bundle do jogo.
+try{new vm.Script(loader,{filename:'dist-loader.js'});}
+catch(e){fail('Erro no carregador de publicação: '+e.message);}
 const tags='<script>'+loader+'</script>\n';
 let out=html.slice(0,start)+tags+html.slice(end);
 out=out.replace('</head>','<link rel="stylesheet" href="'+cssName+'">\n</head>');
