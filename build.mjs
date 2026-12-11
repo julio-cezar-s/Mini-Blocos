@@ -28,7 +28,7 @@ const workerRefs=new Set();
 for(const f of JS){const src=read(f);for(const m of src.matchAll(/new\s+Worker\s*\(\s*(['"])([^'"]+)\1/g))workerRefs.add(m[2]);}
 for(const f of workerRefs)if(!fs.existsSync(f))fail('Web Worker referenciado, mas não encontrado: '+f);
 const missing=onDisk.filter(f=>!listed.has(f)&&!workerRefs.has(f));
-if(missing.length)fail('Estes arquivos existem mas NÃO estão nas listas do index.html nem são Web Workers referenciados:\\n   - '+missing.join('\\n   - ')+'\\n   Confira se devem ser registrados na lista correta.');
+if(missing.length)fail('Estes arquivos existem mas NÃO estão nas listas do index.html nem são Web Workers referenciados:\n   - '+missing.join('\n   - ')+'\n   Confira se devem ser registrados na lista correta.');
 
 // 3) junta CSS e JS
 const css=CSS.map(f=>'/* ===== '+f+' ===== */\n'+read(f)).join('\n');
@@ -70,15 +70,15 @@ function dl(f,k){k=k||0;
       got+=x.value.length;txt+=dec.decode(x.value,{stream:true});
       var p=Math.min(.98,got/f.n);L.set(f.a+(f.b-f.a)*p,'Baixando '+f.t+'… '+Math.floor(p*100)+'%');return pump();});})();})
    .catch(function(e){if(k>=3)throw e;L.set(f.a,'Conexão instável, tentando de novo ('+(k+1)+'/3)…');return wait(600*(k+1)).then(function(){return dl(f,k+1);});});}
-function run(code,name){var s=document.createElement('script');s.text=code+'\\n//# sourceURL='+name;document.head.appendChild(s);}
+function run(code,name){var s=document.createElement('script');s.text=code+'\n//# sourceURL='+name;document.head.appendChild(s);}
 dl(FILES[0]).then(function(c){run(c,'three.min.js');L.set(FILES[0].b,'Baixando o jogo…');return dl(FILES[1]);}).then(function(c){
   L.set(.88,'Montando o mundo… (pode levar alguns segundos)');L.busy();
   return wait(80).then(function(){try{run(c,'game.js');}catch(e){L.fail('O jogo teve um erro ao iniciar ('+(e&&e.message||e)+'). Recarregue a página.',false);return;}L.finish();});
 }).catch(function(e){L.fail('Não consegui baixar o jogo ('+(e&&e.message||e)+'). Verifique a internet e recarregue.',false);});
 })();`;
-const tags='<script>'+loader+'</script>\\n';
+const tags='<script>'+loader+'</script>\n';
 let out=html.slice(0,start)+tags+html.slice(end);
-out=out.replace('</head>','<link rel="stylesheet" href="'+cssName+'">\\n</head>');
+out=out.replace('</head>','<link rel="stylesheet" href="'+cssName+'">\n</head>');
 fs.writeFileSync('dist/index.html',out);
 
 // 7) publica um identificador determinístico da build, separado da versão do formato do mundo.
@@ -86,10 +86,10 @@ fs.writeFileSync('dist/index.html',out);
 const packageInfo=JSON.parse(read('package.json'));
 const manifest={
   gameVersion:packageInfo.version||'0.0.0',
-  buildId:hash(css+'\\0'+js+'\\0'+out),
+  buildId:hash(css+'\0'+js+'\0'+out),
   saveFormatVersion:1
 };
-fs.writeFileSync('dist/version.json',JSON.stringify(manifest,null,2)+'\\n');
+fs.writeFileSync('dist/version.json',JSON.stringify(manifest,null,2)+'\n');
 
 const kb=f=>(fs.statSync('dist/'+f).size/1024).toFixed(0)+' KB';
 console.log('✅ Jogo montado em dist/');
