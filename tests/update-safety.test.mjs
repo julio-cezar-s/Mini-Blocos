@@ -53,19 +53,19 @@ test('código limpa estado de conexão pendente após falha, entrada e saída',(
 
 
 const updateSource=fs.readFileSync('js/ui/update-check.js','utf8');
-function updateEnv({blocked='',saveResult=true,valid=true,hasGate=true}={}){
+function updateEnv({blocked='',saveResult=true,valid=true,hasGate=true,worldBuildDone=true,readError=false,validationError=false}={}){
   let reloads=0,saves=0;
   const stored='save-v1-validado';
   const window={
-    __worldBuildDone:true,
+    __worldBuildDone:worldBuildDone,
     saveWorldEmergency:()=>{saves++;return saveResult;},
     saveValidationOptions:()=>({w:1,d:1,h:1}),
-    MBSaveValidation:{validate:(raw,expected)=>raw===stored&&expected.w===1&&valid}
+    MBSaveValidation:{validate:(raw,expected)=>{if(validationError)throw new Error('validação interrompida');return raw===stored&&expected.w===1&&valid;}}
   };
   if(hasGate)window.__mbGetUpdateBlockReason=()=>blocked;
   const document={visibilityState:'hidden',querySelector:selector=>({content:selector.indexOf('save-format')>=0?'1':'abcdef12'}),addEventListener:()=>{},getElementById:()=>null};
   const location={reload:()=>{reloads++;}};
-  const localStorage={getItem:key=>key==='miniblocos_v1'?stored:null};
+  const localStorage={getItem:key=>{if(readError)throw new Error('Storage indisponível');return key==='miniblocos_v1'?stored:null;}};
   vm.runInNewContext(updateSource,{window,document,location,localStorage,URL,fetch:()=>Promise.reject(new Error('unused')),setInterval:()=>0,console:{warn:()=>{},error:()=>{}}});
   return {window,reloads:()=>reloads,saves:()=>saves};
 }
@@ -121,4 +121,32 @@ test('compatibilidade permite atualização apenas quando o formato do save é i
   assert.equal(compatibility({saveFormatVersion:2},1),'incompatible');
   assert.equal(compatibility({saveFormatVersion:0},1),'invalid');
   assert.equal(compatibility({},1),'invalid');
+});
+
+
+test('bloqueia atualização antes da conclusão da montagem do mundo',()=>{
+  const env=updateEnv({worldBuildDone:false}),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.saves(),0);
+  assert.equal(env.reloads(),0);
+  assert.match(ui.message.textContent,/carregamento completo/);
+});
+test('bloqueia atualização se a leitura final do armazenamento lançar erro',()=>{
+  const env=updateEnv({readError:true}),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.saves(),1);
+  assert.equal(env.reloads(),0);
+  assert.match(ui.message.textContent,/Storage indisponível/);
+});
+test('bloqueia atualização se o validador do save lançar erro',()=>{
+  const env=updateEnv({validationError:true}),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.saves(),1);
+  assert.equal(env.reloads(),0);
+});
+test('não recarrega quando o formato do mundo é incompatível',()=>{
+  const env=updateEnv(),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,false,{buildId:'12345678',saveFormatVersion:2});
+  assert.equal(env.saves(),0);
+  assert.equal(env.reloads(),0);
 });
