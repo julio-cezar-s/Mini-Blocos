@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source=fs.readFileSync('js/storage/save-validation.js','utf8');
+const window={};
+vm.runInNewContext(source,{window,atob:value=>Buffer.from(value,'base64').toString('binary'),Set,JSON,console});
+const api=window.MBSaveValidation;
+const expected={w:2,d:2,h:1,blockCount:4,validIds:[0,1,3,26]};
+const encoded=Buffer.from([0,1,1,1,3,2]).toString('base64');
+const valid=JSON.stringify({v:1,w:2,d:2,h:1,seed:42,p:{x:1},s:{hp:20},b:encoded});
+
+test('aceita save v1 íntegro com dimensões e IDs de blocos válidos',()=>{
+  assert.equal(api.validate(valid,expected),true);
+});
+test('rejeita JSON, versão, dimensões e estrutura inválidos',()=>{
+  for(const raw of ['{',JSON.stringify({v:2,w:2,d:2,h:1,p:{},s:{},b:encoded}),
+    JSON.stringify({v:1,w:3,d:2,h:1,p:{},s:{},b:encoded}),
+    JSON.stringify({v:1,w:2,d:2,h:1,p:{},b:encoded}),
+    JSON.stringify({v:1,w:2,d:2,h:1,p:{},s:{},b:'%%%'} )])assert.equal(api.validate(raw,expected),false);
+});
+test('rejeita RLE truncado, contagem excedente, insuficiente e IDs desconhecidos',()=>{
+  const make=b=>JSON.stringify({v:1,w:2,d:2,h:1,p:{},s:{},b:Buffer.from(b).toString('base64')});
+  for(const raw of [make([0]),make([0,5]),make([0,2]),make([99,4]),make([0,1,0,1,0,1])])
+    assert.equal(api.validate(raw,expected),false);
+});
+test('grava, lê de volta e valida sem alterar o conteúdo',()=>{
+  const values=new Map();
+  const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+  assert.equal(api.writeAndVerify(storage,'world',valid,expected),true);
+  assert.equal(values.get('world'),valid);
+});
+test('restaura o save anterior se a leitura de retorno divergir',()=>{
+  const values=new Map([['world','save-antigo']]);
+  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+  const original=storage.getItem.bind(storage);let reads=0;
+  storage.getItem=k=>{reads++;return reads===2?'conteudo-corrompido':original(k);};
+  assert.equal(api.writeAndVerify(storage,'world',valid,expected),false);
+  assert.equal(values.get('world'),'save-antigo');
+});
+test('preserva save anterior quando localStorage lança erro de quota',()=>{
+  const values=new Map([['world','save-antigo']]);
+  const storage={getItem:k=>values.get(k)??null,setItem:()=>{throw new Error('QuotaExceededError');},removeItem:k=>values.delete(k)};
+  assert.equal(api.writeAndVerify(storage,'world',valid,expected),false);
+  assert.equal(values.get('world'),'save-antigo');
+});
+test('o salvamento de emergência retorna o resultado da gravação verificada',()=>{
+  const saver=fs.readFileSync('js/storage/save-world.js','utf8');
+  assert.match(saver,/function saveWorldEmergency\(\)\{if\(noSave\)return false;[\s\S]*return saveWorldSync\(false\);\}/);
+  assert.match(saver,/MBSaveValidation\.writeAndVerify/);
+});

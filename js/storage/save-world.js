@@ -4,8 +4,12 @@ function saveMeta(){return {v:1,w:W,d:D,h:H,seed:SEED,p:{x:P.x,y:P.y,z:P.z,yaw:P
   s:{hp,food,air,meat,apples,cooked,dayT,inv,names,cur,tool,bFull,arrows,chests,bedPos,doors,cooks:cooksToSave(),fuelLeft,furns:furnsToSave(),pin:pin,wd:waterToSave(),tw:twToSave()}};}
 function encodeWorldSync(source){const rle=[];const n=source.length;let i=0;while(i<n){const v=source[i];let c=1;while(i+c<n&&source[i+c]===v&&c<255)c++;rle.push(v,c);i+=c;}
   const u=Uint8Array.from(rle);let str='';for(let k=0;k<u.length;k+=8192)str+=String.fromCharCode.apply(null,u.subarray(k,k+8192));return btoa(str);}
-function saveWorldSync(msg){if(noSave)return;try{const o=saveMeta();o.b=encodeWorldSync(B);localStorage.setItem(SAVE_KEY,JSON.stringify(o));if(msg)toast('💾 Mundo salvo');return true;}
-  catch(e){if(msg)toast('Não foi possível salvar neste navegador');console.error('[MiniBlocos] falha no salvamento:',e);return false;}}
+function saveValidationOptions(){const ids=[0,...Object.keys(T).map(Number)];for(let id=26;id<=33;id++)ids.push(id);return {w:W,d:D,h:H,blockCount:B.length,validIds:ids};}
+function saveWorldSync(msg){if(noSave)return false;try{const o=saveMeta();o.b=encodeWorldSync(B);const raw=JSON.stringify(o);
+    const ok=window.MBSaveValidation&&window.MBSaveValidation.writeAndVerify(localStorage,SAVE_KEY,raw,saveValidationOptions());
+    if(!ok)throw new Error('A gravação não foi confirmada pela leitura de retorno.');
+    if(msg)toast('💾 Mundo salvo e verificado');return true;}
+  catch(e){if(msg)toast('Não foi possível confirmar o salvamento');console.error('[MiniBlocos] falha no salvamento:',e);return false;}}
 let saveWorker=null,saveBusy=false,saveQueued=false,saveQueuedMsg=false,saveSeq=0,saveMetaPending=null,saveMsgPending=false;
 function stopSaveWorker(){saveSeq++;if(saveWorker){saveWorker.terminate();saveWorker=null;}saveBusy=false;saveMetaPending=null;}
 function startWorkerSave(msg){if(noSave)return;
@@ -13,8 +17,10 @@ function startWorkerSave(msg){if(noSave)return;
     if(!saveWorker){saveWorker=new Worker('js/storage/save-worker.js');
       saveWorker.onmessage=e=>{const d=e.data;if(!saveBusy||!d||d.id!==saveSeq)return;
         if(d.error){const show=saveMsgPending||saveQueuedMsg;stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(show);return;}
-        try{const o=JSON.parse(saveMetaPending);o.b=d.b;localStorage.setItem(SAVE_KEY,JSON.stringify(o));if(saveMsgPending)toast('💾 Mundo salvo');}
-        catch(err){if(saveMsgPending)toast('Não foi possível salvar neste navegador');console.error('[MiniBlocos] falha ao gravar save:',err);}
+        try{const o=JSON.parse(saveMetaPending);o.b=d.b;const ok=window.MBSaveValidation&&window.MBSaveValidation.writeAndVerify(localStorage,SAVE_KEY,JSON.stringify(o),saveValidationOptions());
+          if(!ok)throw new Error('A gravação do Worker não passou na verificação.');
+          if(saveMsgPending)toast('💾 Mundo salvo e verificado');}
+        catch(err){if(saveMsgPending)toast('Não foi possível confirmar o salvamento');console.error('[MiniBlocos] falha ao gravar save:',err);saveWorldSync(false);}
         saveBusy=false;saveMetaPending=null;const again=saveQueued,show=saveQueuedMsg;saveQueued=false;saveQueuedMsg=false;if(again)startWorkerSave(show);
       };
       saveWorker.onerror=()=>{const show=saveMsgPending||saveQueuedMsg;stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(show);};
@@ -24,7 +30,7 @@ function startWorkerSave(msg){if(noSave)return;
   }catch(e){stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(msg);}
 }
 function saveWorld(msg){if(noSave)return;if(saveBusy){saveQueued=true;saveQueuedMsg=saveQueuedMsg||!!msg;return;}startWorkerSave(msg);}
-function saveWorldEmergency(){if(noSave)return;stopSaveWorker();saveQueued=false;saveQueuedMsg=false;saveWorldSync(false);}
+function saveWorldEmergency(){if(noSave)return false;stopSaveWorker();saveQueued=false;saveQueuedMsg=false;return saveWorldSync(false);}
 setInterval(()=>saveWorld(false),15000);
 addEventListener('pagehide',saveWorldEmergency);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorldEmergency();});
