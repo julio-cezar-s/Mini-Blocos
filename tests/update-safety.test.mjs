@@ -106,3 +106,19 @@ test('falha de forma segura quando não é possível confirmar o estado online',
   assert.equal(env.reloads(),0);
   assert.match(ui.message.textContent,/modo online está desligado/);
 });
+
+
+test('compatibilidade permite atualização apenas quando o formato do save é igual',()=>{
+  const context={
+    window:{},
+    document:{visibilityState:'hidden',querySelector:selector=>({content:selector.indexOf('save-format')>=0?'1':'abcdef12'}),addEventListener:()=>{},getElementById:()=>null},
+    URL,fetch:()=>Promise.reject(new Error('unused')),setInterval:()=>0,
+    console:{warn:()=>{},error:()=>{}}
+  };
+  vm.runInNewContext(updateSource,context);
+  const compatibility=context.window.__miniblocosUpdateCompatibility;
+  assert.equal(compatibility({saveFormatVersion:1},1),'compatible');
+  assert.equal(compatibility({saveFormatVersion:2},1),'incompatible');
+  assert.equal(compatibility({saveFormatVersion:0},1),'invalid');
+  assert.equal(compatibility({},1),'invalid');
+});
