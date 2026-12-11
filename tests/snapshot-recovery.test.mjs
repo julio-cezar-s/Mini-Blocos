@@ -941,6 +941,25 @@ test('transferência inicial exige chave do anfitrião oficial e assinatura vinc
   assert.match(part,/manifest!==sn\.manifest_hash/);
 });
 
+
+test('aplicação do snapshot de entrada é assíncrona, transacional e preserva alterações locais pendentes',()=>{
+  const match=multiplayer.match(/async function netApplySnap\(\)\{[\\s\\S]*?\n\}/);
+  assert.ok(match,'aplicador assíncrono de snapshot encontrado');
+  const apply=match[0];
+  assert.match(apply,/netValidMeta\(sn\.meta\)/,'metadados são validados antes de alterar o mundo');
+  assert.match(apply,/const pendingBlocks=\[\.\.\.netQ\]/,'captura alterações locais ainda não enviadas');
+  assert.match(apply,/const pendingDoors=netDr\.map/,'captura portas locais ainda não enviadas');
+  assert.match(apply,/B\.set\(tmp\);netLast\.set\(tmp\)/,'estabelece a base remota recebida');
+  assert.match(apply,/for\(const \[i,v\] of pendingBlocks\)B\[i\]=v/,'reaplica alterações locais sem substituir a base remota');
+  assert.match(apply,/for\(const d of pendingDoors\)netDoorRec\(d\)/,'reaplica portas pendentes');
+  assert.match(apply,/await rebuildWorld\(\)/,'aguarda a reconstrução visual terminar');
+  assert.match(apply,/netQ\.clear\(\);backup\.queuedBlocks\.forEach/,'restaura fila de blocos no rollback');
+  assert.match(apply,/netDr\.splice\(0,netDr\.length,\.\.\.backup\.queuedDoors\)/,'restaura fila de portas no rollback');
+  assert.match(apply,/catch\(rollbackError\)/,'registra falha de rollback sem ocultar a falha original');
+  assert.doesNotMatch(apply,/netQ\.clear\(\);netDr\.length=0/,'não descarta alterações pendentes ao aplicar snapshot');
+  assert.match(apply,/netSnap!==sn\|\|!netOn/,'interrompe a aplicação se a transferência for cancelada');
+});
+
 test('protocolo de transferência não aceita ativação de resync por mensagem não autenticada',()=>{
   const dispatch=multiplayer.slice(multiplayer.indexOf('function netDispatch'),multiplayer.indexOf('// anfitrião: envia o mundo atual'));
   assert.match(dispatch,/case 'resync_hello':break/);
