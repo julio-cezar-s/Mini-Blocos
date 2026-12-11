@@ -62,7 +62,7 @@
     if(!style){
       style=document.createElement('style');
       style.id='mb-update-style';
-      style.textContent='#mb-update-notice{position:fixed;z-index:10020;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:520px;margin:auto;padding:14px 15px;background:#142b22;color:#fff;border:1px solid #55b879;border-radius:12px;box-shadow:0 8px 28px #0009;font:14px/1.45 system-ui,sans-serif;display:flex;align-items:center;gap:12px}#mb-update-notice .mb-update-copy{flex:1;min-width:0}#mb-update-notice strong{display:block;color:#9ee6b7;font-size:15px;margin-bottom:2px}#mb-update-notice button{flex:none;border:0;border-radius:8px;padding:9px 12px;background:#ffffff1c;color:#fff;font:600 13px system-ui,sans-serif}';
+      style.textContent='#mb-update-notice{position:fixed;z-index:10020;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:520px;margin:auto;padding:14px 15px;background:#142b22;color:#fff;border:1px solid #55b879;border-radius:12px;box-shadow:0 8px 28px #0009;font:14px/1.45 system-ui,sans-serif;display:flex;align-items:center;gap:12px}#mb-update-notice .mb-update-copy{flex:1;min-width:0}#mb-update-notice strong{display:block;color:#9ee6b7;font-size:15px;margin-bottom:2px}#mb-update-notice button{flex:none;border:0;border-radius:8px;padding:9px 12px;background:#ffffff1c;color:#fff;font:600 13px system-ui,sans-serif}#mb-update-notice .mb-update-later{background:transparent;border:1px solid #ffffff66;color:#fff}';
       document.head.appendChild(style);
     }
     notice=document.createElement('div');
@@ -87,6 +87,17 @@
     });
     notice.appendChild(copy);
     notice.appendChild(button);
+    if(isCompatible){
+      var later=document.createElement('button');
+      later.type='button';
+      later.className='mb-update-later';
+      later.textContent='Atualizar depois';
+      later.addEventListener('click',function(){
+        dismissedBuild=manifest.buildId;
+        closeNotice();
+      });
+      notice.appendChild(later);
+    }
     document.body.appendChild(notice);
   }
   function check(){
