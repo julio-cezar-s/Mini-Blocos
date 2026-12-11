@@ -773,7 +773,7 @@ function buildBook(){if(bookEl)return;
    +'#rlb .rch b.on{background:#347d42;color:#fff;border-color:#8fd69a}'
    +'#rlb .rnote{font-size:12px;color:#d5e0e8;opacity:1;padding:10px 6px 6px}'
    +'#rlf{display:flex;gap:8px;padding:10px 12px 12px}'
-   +'#rlf div{flex:1;text-align:center;padding:11px 6px;border-radius:9px;font-weight:700;cursor:pointer;border:2px solid #718493;font-size:14px;background:#293b49;color:#f4f7fa}';
+   +'#rlf div{flex:1;text-align:center;padding:11px 6px;border-radius:9px;font-weight:700;cursor:pointer;border:2px solid #718493;font-size:14px;background:#293b49;color:#f4f7fa}'
    +'#rlf #rlok{background:#347d42;color:#fff;border-color:#8fd69a}';
   document.head.appendChild(st);
   bookEl=document.createElement('div');bookEl.id='rlv';
