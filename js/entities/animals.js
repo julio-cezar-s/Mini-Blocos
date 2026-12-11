@@ -146,6 +146,7 @@ function hitFence(px,py,pz,r,hh,x,y,z){
 function hitB(px,py,pz,r,hh){
   for(let x=Math.floor(px-r);x<=Math.floor(px+r);x++)for(let y=Math.floor(py);y<=Math.floor(py+hh);y++)for(let z=Math.floor(pz-r);z<=Math.floor(pz+r);z++){
     const t=get(x,y,z);
+    if(t>=64&&t<=67)continue;   // portão aberto: os animais atravessam sem colidir com a folha recolhida
     if(t===60){if(hitFence(px,py,pz,r,hh,x,y,z))return true;continue;}
     if(solid(x,y,z)||aSlope(x,y,z))return true;
   }
