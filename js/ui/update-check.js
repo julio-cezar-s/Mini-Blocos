@@ -53,6 +53,7 @@
       button.textContent='Tentar novamente';
     }
   }
+  window.__mbApplySafeUpdate=applyUpdate;
   function showNotice(manifest,isCompatible){
     if(dismissedBuild===manifest.buildId||notice)return;
     var style=document.getElementById('mb-update-style');
