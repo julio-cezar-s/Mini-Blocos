@@ -59,14 +59,24 @@ function placeGate(r){if(inv[61]<=0||!r.prev)return;const[x,y,z]=r.prev,old=B[id
   B[idx(x,y,z)]=Math.abs(fz)>Math.abs(fx)?62:63;   // olhando ao longo de z, a largura do portão fica em x (e vice-versa)
   if(hit(P.x,P.y,P.z)){B[idx(x,y,z)]=old;toast('Saia da frente para colocar o portão');return;}
   inv[61]--;renderBar();buildAt(x,y,z);waterTouch(x,y,z);toast('🚪 Portão colocado: toque nele para abrir e fechar');}
-function tryGate(){const r=ray();if(!r)return false;const i=idx(r.x,r.y,r.z),t=B[i];if(t<62||t>67)return false;
+function toggleGateAt(x,y,z){const i=idx(x,y,z),t=B[i];if(t<62||t>67)return false;
   const g=gateGeom(t);
   if(!g.open){   // abrir: a folha vai para o lado oposto ao jogador; se estiver ocupado, tenta o outro
-    const pq=g.ax?P.x:P.z,qc=(g.ax?r.x:r.z)+.5,pref=pq<qc?1:-1;let s=0;
-    for(const c of[pref,-pref]){const nx=g.ax?r.x+c:r.x,nz=g.ax?r.z:r.z+c;if(nx>=0&&nz>=0&&nx<W&&nz<D&&!B[idx(nx,r.y,nz)]){s=c;break;}}
+    const pq=g.ax?P.x:P.z,qc=(g.ax?x:z)+.5,pref=pq<qc?1:-1;let s=0;
+    for(const c of[pref,-pref]){const nx=g.ax?x+c:x,nz=g.ax?z:z+c;if(nx>=0&&nz>=0&&nx<W&&nz<D&&!B[idx(nx,y,nz)]){s=c;break;}}
     if(!s){toast('Sem espaço para abrir o portão');return true;}
     B[i]=g.ax?(s>0?66:67):(s>0?64:65);}
   else{B[i]=g.ax?63:62;if(hit(P.x,P.y,P.z)){B[i]=t;toast('Saia do portão para fechá-lo');return true;}}
-  buildAt(r.x,r.y,r.z);return true;}
+  buildAt(x,y,z);return true;}
+function tryGate(){const r=ray();return r?toggleGateAt(r.x,r.y,r.z):false;}
+// A tecla Espaço encontra o portão mais próximo, sem exigir que o jogador mire exatamente na folha.
+function tryGateNearby(){let best=null,bestD=2.25;
+  const px=P.x,pz=P.z,py=P.y;
+  for(let y=Math.max(1,Math.floor(py)-1);y<=Math.min(H-1,Math.floor(py)+1);y++)
+    for(let x=Math.max(0,Math.floor(px)-2);x<=Math.min(W-1,Math.floor(px)+2);x++)
+      for(let z=Math.max(0,Math.floor(pz)-2);z<=Math.min(D-1,Math.floor(pz)+2);z++){
+        const t=get(x,y,z);if(t<62||t>67||py+PH<=y||py>=y+1.5)continue;
+        const d=Math.hypot(px-(x+.5),pz-(z+.5));if(d<bestD){bestD=d;best=[x,y,z];}}
+  return best?toggleGateAt(...best):false;}
 function breakGate(r){const t=B[idx(r.x,r.y,r.z)];if(t<62||t>67)return false;
   B[idx(r.x,r.y,r.z)]=0;inv[61]++;renderBar();buildAt(r.x,r.y,r.z);waterTouch(r.x,r.y,r.z);return true;}
