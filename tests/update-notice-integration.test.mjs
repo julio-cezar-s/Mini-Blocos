@@ -17,7 +17,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   }
   const head=new Element('head'),body=new Element('body');
   const document={
-    visibilityState:'visible',head,body,
+    visibilityState:'visible',baseURI:'https://miniblocos.test/game/',head,body,
     querySelector(selector){return {content:selector.includes('save-format')?String(localFormat):localBuild};},
     createElement:tag=>new Element(tag),
     getElementById:id=>head.children.find(x=>x.id===id)||null,
