@@ -1,5 +1,4 @@
-/* MiniBlocos · Detecção de atualização disponível.
-   Esta etapa apenas avisa: não recarrega a página nem altera o mundo salvo. */
+/* MiniBlocos · Detecção e aplicação segura de atualizações. */
 (function(){
   'use strict';
   var meta=document.querySelector('meta[name="miniblocos-build-id"]');
@@ -25,6 +24,9 @@
     button.textContent='Verificando…';
     message.textContent='Conferindo conexão e salvando seu mundo com segurança…';
     try{
+      if(window.__worldBuildDone!==true){
+        throw new Error('Aguarde o carregamento completo e a restauração do seu mundo antes de atualizar.');
+      }
       if(typeof window.__mbGetUpdateBlockReason!=='function'){
         throw new Error('Não foi possível confirmar se o modo online está desligado. Feche a sala e tente novamente.');
       }

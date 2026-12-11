@@ -13,6 +13,7 @@ const functionSource=source.slice(start,end+4);
 function create(options={}){
   const state={saves:0,reads:0,validations:0,reloads:0};
   const window={
+    __worldBuildDone:options.worldReady===undefined?true:options.worldReady,
     __mbGetUpdateBlockReason:options.noBlocker?undefined:()=>options.blockReason||'',
     saveWorldEmergency:()=>{state.saves++;return options.saveResult!==false;},
     MBSaveValidation:options.noValidator?undefined:{
@@ -33,6 +34,11 @@ function create(options={}){
   return {state,button,message,run:compatible=>context.window.__apply(button,message,compatible!==false,{buildId:'1234abcd'})};
 }
 
+test('bloqueia atualização antes da restauração completa do mundo',()=>{
+  const t=create({worldReady:false});t.run();
+  assert.equal(t.state.saves,0);assert.equal(t.state.reads,0);assert.equal(t.state.reloads,0);
+  assert.match(t.message.textContent,/carregamento completo e a restauração/);
+});
 test('bloqueia atualização em sala online sem tentar salvar',()=>{
   const t=create({blockReason:'online'});t.run();
   assert.equal(t.state.saves,0);assert.equal(t.state.reloads,0);
