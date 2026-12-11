@@ -21,15 +21,15 @@
     }catch(e){return false;}
   }
   function writeAndVerify(storage,key,raw,expected){
-    let previous;
+    let previous,previousRead=false,writeAttempted=false;
     try{
-      previous=storage.getItem(key);
-      storage.setItem(key,raw);
+      previous=storage.getItem(key);previousRead=true;
+      writeAttempted=true;storage.setItem(key,raw);
       const readback=storage.getItem(key);
       if(readback!==raw||!validate(readback,expected))throw new Error('A gravação do mundo não passou na verificação de integridade.');
       return true;
     }catch(error){
-      try{if(previous===null||typeof previous==='undefined')storage.removeItem(key);else storage.setItem(key,previous);}catch(rollbackError){
+      try{if(writeAttempted&&previousRead){if(previous===null||typeof previous==='undefined')storage.removeItem(key);else storage.setItem(key,previous);}}catch(rollbackError){
         console.error('[MiniBlocos] não foi possível restaurar o save anterior:',rollbackError);
       }
       console.error('[MiniBlocos] falha ao gravar/verificar o save:',error);

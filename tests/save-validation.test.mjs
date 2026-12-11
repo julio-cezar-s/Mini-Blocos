@@ -50,3 +50,10 @@ test('o salvamento de emergência retorna o resultado da gravação verificada',
   assert.match(saver,/function saveWorldEmergency\(\)\{if\(noSave\)return false;[\s\S]*return saveWorldSync\(false\);\}/);
   assert.match(saver,/MBSaveValidation\.writeAndVerify/);
 });
+
+test('não tenta remover o save se a leitura inicial do armazenamento falhar',()=>{
+  let removed=false;
+  const storage={getItem:()=>{throw new Error('Storage indisponível');},setItem:()=>{},removeItem:()=>{removed=true;}};
+  assert.equal(api.writeAndVerify(storage,'world',valid,expected),false);
+  assert.equal(removed,false);
+});
