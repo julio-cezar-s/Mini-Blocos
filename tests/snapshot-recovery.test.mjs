@@ -943,7 +943,7 @@ test('transferência inicial exige chave do anfitrião oficial e assinatura vinc
 
 
 test('aplicação do snapshot de entrada é assíncrona, transacional e preserva alterações locais pendentes',()=>{
-  const match=multiplayer.match(/async function netApplySnap\(\)\{[\\s\\S]*?\n\}/);
+  const match=multiplayer.match(/async function netApplySnap\(\)\{[\s\S]*?\n\}/);
   assert.ok(match,'aplicador assíncrono de snapshot encontrado');
   const apply=match[0];
   assert.match(apply,/netValidMeta\(sn\.meta\)/,'metadados são validados antes de alterar o mundo');
