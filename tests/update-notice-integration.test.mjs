@@ -57,6 +57,21 @@ test('detecção exibe aviso e botão quando a versão nova tem formato compatí
   assert.match(messageOf(notice).textContent,/compatibilidade do formato do mundo foi confirmada/);
 });
 
+test('permite adiar uma atualização compatível sem salvar nem recarregar',async()=>{
+  const env=harness();
+  await settle();
+  const notice=noticeOf(env.document);
+  const later=notice.children[2];
+  assert.equal(later.textContent,'Atualizar depois');
+  later.click();
+  assert.equal(env.events.saves,0);
+  assert.equal(env.events.reloads,0);
+  assert.equal(noticeOf(env.document),null);
+  env.events.interval();
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+});
+
 test('formato incompatível mostra aviso bloqueado e não oferece atualização',async()=>{
   const env=harness({remote:{gameVersion:'2.0.0',buildId:'87654321',saveFormatVersion:2}});
   await settle();
