@@ -8,8 +8,11 @@ const loader=fs.readFileSync('js/player/player.js','utf8');
 const restore=fs.readFileSync('js/storage/save-world.js','utf8');
 
 function savedMetadata(){
-  const match=saver.match(/function saveMeta\(\)\{[^\n]*\}/);
-  assert.ok(match,'saveMeta deve existir como função completa');
+  const start=saver.indexOf('function saveMeta(){');
+  const end=saver.indexOf('\nfunction encodeWorldSync',start);
+  assert.notEqual(start,-1,'saveMeta deve existir');
+  assert.notEqual(end,-1,'saveMeta deve estar completo antes de encodeWorldSync');
+  const saveFunction=saver.slice(start,end);
   const state={
     W:64,D:64,H:48,SEED:987654321,
     P:{x:12.5,y:9.25,z:31.75,yaw:1.2,pitch:-0.3},
@@ -20,7 +23,7 @@ function savedMetadata(){
     fuelLeft:4,furnsToSave:()=>[{x:2}],pin:{x:3},waterToSave:()=>({a:1}),
     twToSave:()=>({b:2})
   };
-  return vm.runInNewContext(match[0]+';saveMeta()',state);
+  return vm.runInNewContext(saveFunction+';saveMeta()',state);
 }
 
 test('save inclui posição, rotação, inventário, hotbar e progresso do jogador',()=>{
