@@ -1050,3 +1050,17 @@ test('ticket de resync é consumido uma única vez pelo peer destinatário e exi
   assert.match(edge,/consume_world_resync_ticket/);
   assert.match(edge,/authorization\.target_user_id !== authData\.user\.id/);
 });
+
+
+test('emissão de ticket de resync exige anfitrião e destinatário online na sessão e época atuais',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261210233000_require_online_host_for_resync_ticket.sql','utf8');
+  assert.match(migration,/v_host_member private\\.world_members%rowtype/);
+  assert.match(migration,/v_session\\.host_user_id<>p_requester_user_id/);
+  assert.match(migration,/user_id=p_requester_user_id and member_status='online'/);
+  assert.match(migration,/left_at is null and last_seen_at>=pg_catalog\\.clock_timestamp\\(\\)-interval '45 seconds'/);
+  assert.match(migration,/user_id=v_target_binding\\.user_id and member_status='online'/);
+  assert.match(migration,/v_host_member/);
+  assert.match(migration,/v_target_member/);
+  assert.match(migration,/security definer[\\s\\S]*set search_path = pg_catalog, private, public/i);
+  assert.match(migration,/revoke all on function public\\.issue_world_resync_ticket/);
+});
