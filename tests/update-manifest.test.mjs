@@ -18,7 +18,7 @@ test('build gera manifesto versionado sem acoplar versão do jogo ao formato do 
   const bundle=fs.readFileSync('dist/'+jsName,'utf8');
   assert.ok(bundle.includes('version.json'));
   assert.match(bundle,/Atualização disponível/);
-  assert.match(bundle,/Atualizar depois/);
+  assert.match(bundle,/ATUALIZAR AGORA/);\n  assert.match(bundle,/saveWorldEmergency/);\n  assert.match(bundle,/__mbGetUpdateBlockReason/);
   assert.match(html,/game\.[a-f0-9]{8}\.css/);
   assert.ok(fs.readdirSync('dist').some(name=>/^game\.[a-f0-9]{8}\.js$/.test(name)));
 });
