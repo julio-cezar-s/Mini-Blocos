@@ -960,6 +960,51 @@ test('aplicação do snapshot de entrada é assíncrona, transacional e preserva
   assert.match(apply,/netSnap!==sn\|\|!netOn/,'interrompe a aplicação se a transferência for cancelada');
 });
 
+
+test('snapshot reaplica blocos e portas pendentes e restaura o mundo se a reconstrução falhar',async()=>{
+  const match=multiplayer.match(/async function netApplySnap\(\)\{[\s\S]*?\n\}/);
+  assert.ok(match,'aplicador transacional encontrado');
+  function harness(failFirstBuild=false){
+    const B=new Uint8Array([1,2,1,1]),netLast=new Uint8Array([1,1,1,1]),netQ=new Set([1]);
+    const door={cells:[[0,0,0],[0,0,1],[1,0,0],[1,0,1],[0,0,0],[1,0,1]],s:-1};
+    const netDr=[door],doors=[],chests={old:{wood:2}},fires=[],hm=new Int16Array([0,0,0,0]);
+    const context={
+      Uint8Array,JSON,Object,Number,Array,Error,console,atob:value=>Buffer.from(value,'base64').toString('binary'),
+      B,netLast,netQ,netDr,doors,chests,fires,hm,W:2,H:1,D:2,
+      idx:(x,y,z)=>x+z*2+y*4,netSnap:{n:1,parts:[Buffer.from([3,4]).toString('base64')],meta:{doors:[],chests:{},water:[]},dayT:.5,pos:[1,0,1],resync:false},
+      netValidMeta:()=>true,netOkId:()=>true,netApply:false,netOn:true,netReady:false,
+      waterToSave:()=>[0,2],waterResetForRestore:()=>{},waterFromSave:()=>{},
+      netDoorRec:value=>doors.push(value),removeFire:(x,y,z)=>{const i=fires.findIndex(f=>f.x===x&&f.y===y&&f.z===z);if(i>=0)fires.splice(i,1);},
+      P:{x:5,y:6,z:7,vx:1,vy:2,vz:3},fallMax:9,stepOff:4,inv:{wood:1},SP0:[0,0],
+      safeSpawn:()=>({x:8,y:2,z:8}),build:(progress,done,error)=>{context.buildCalls++;queueMicrotask(()=>failFirstBuild&&context.buildCalls===1?error(new Error('falha de renderização')):done());},
+      buildCalls:0,dayT:0,netHostId:'',netResyncNeeded:false,netResyncAt:0,netRevision:0,
+      netStartHeartbeat:()=>{},netBuf:[],netApplyBlocks:()=>{},netRefresh:()=>{},toast:()=>{},netCode:'ABCDE',
+      netFailConnection:message=>{context.failed=message;},netCh:{}
+    };
+    vm.createContext(context);
+    vm.runInContext(match[0]+';globalThis.applySnapshot=netApplySnap;',context);
+    return context;
+  }
+  const ok=harness();
+  await ok.applySnapshot();
+  assert.deepEqual(Array.from(ok.B),[3,2,3,3],'patch local deve ser reaplicado ao snapshot remoto');
+  assert.deepEqual(Array.from(ok.netLast),[3,3,3,3],'baseline continua refletindo o snapshot remoto');
+  assert.deepEqual([...ok.netQ],[1],'bloco local continua aguardando envio');
+  assert.equal(ok.netDr.length,1,'porta local continua aguardando envio');
+  assert.equal(ok.doors.length,1,'porta local é reaplicada ao mundo');
+  assert.equal(ok.netReady,true);
+  assert.equal(ok.failed,undefined);
+  const failed=harness(true);
+  await failed.applySnapshot();
+  assert.deepEqual(Array.from(failed.B),[1,2,1,1],'falha restaura os blocos anteriores');
+  assert.deepEqual(Array.from(failed.netLast),[1,1,1,1],'falha restaura o baseline anterior');
+  assert.deepEqual([...failed.netQ],[1],'rollback preserva a fila local');
+  assert.equal(failed.netDr.length,1,'rollback preserva portas pendentes');
+  assert.equal(failed.buildCalls,2,'reconstrói a cena anterior depois da falha');
+  assert.match(failed.failed,/falha de renderização/);
+  assert.equal(failed.netApply,false,'libera o bloqueio de aplicação ao terminar');
+});
+
 test('protocolo de transferência não aceita ativação de resync por mensagem não autenticada',()=>{
   const dispatch=multiplayer.slice(multiplayer.indexOf('function netDispatch'),multiplayer.indexOf('// anfitrião: envia o mundo atual'));
   assert.match(dispatch,/case 'resync_hello':break/);
