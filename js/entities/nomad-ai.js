@@ -758,23 +758,23 @@ let bookEl=null,draft=null;
 function buildBook(){if(bookEl)return;
   const st=document.createElement('style');st.id='rlv-css';
   st.textContent='#rlv{position:fixed;inset:0;z-index:700;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-family:system-ui,-apple-system,sans-serif}'
-   +'#rlb{width:min(94vw,460px);max-height:88vh;display:flex;flex-direction:column;background:#f3e6c4;color:#3b2a14;border:4px solid #6b4a1e;border-radius:12px;box-shadow:0 0 0 3px #000,0 12px 30px #000a}'
+   +'#rlb{width:min(94vw,460px);max-height:88vh;display:flex;flex-direction:column;background:#17232d;color:#f4f7fa;border:2px solid #718493;border-radius:12px;box-shadow:0 0 0 3px #000,0 12px 30px #000a}'
    +'#rlb h2{margin:0;padding:12px 14px 2px;font-size:19px;text-align:center}'
-   +'#rlb .rsub{padding:0 14px 8px;font-size:12px;opacity:.75;text-align:center}'
+   +'#rlb .rsub{padding:0 14px 8px;font-size:12px;color:#d5e0e8;opacity:1;text-align:center}'
    +'#rlbody{overflow:auto;padding:2px 12px;-webkit-overflow-scrolling:touch}'
-   +'#rlb .rg{font-weight:700;font-size:12px;margin:10px 0 2px;color:#6b4a1e;text-transform:uppercase;letter-spacing:.5px}'
-   +'#rlb .rr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 6px;border-bottom:1px solid #00000018;font-size:14px;cursor:pointer}'
+   +'#rlb .rg{font-weight:700;font-size:12px;margin:10px 0 2px;color:#f0c66b;text-transform:uppercase;letter-spacing:.5px}'
+   +'#rlb .rr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 6px;border-bottom:1px solid #ffffff24;font-size:14px;color:#f4f7fa;cursor:pointer}'
    +'#rlb .rr .rt{flex:1}'
    +'#rlb .rck{width:46px;height:26px;border-radius:13px;background:#b9a57a;position:relative;flex:none;border:2px solid #6b4a1e;box-sizing:border-box;pointer-events:none}'
    +'#rlb .rck::after{content:"";position:absolute;top:1px;left:1px;width:20px;height:20px;border-radius:50%;background:#fff}'
    +'#rlb .rck.on{background:#5fa032}#rlb .rck.on::after{left:21px}'
    +'#rlb .rch{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}'
-   +'#rlb .rch b{padding:6px 10px;border-radius:7px;background:#e3d3a8;border:2px solid #6b4a1e;font-size:13px;font-weight:600;cursor:pointer;min-width:34px;text-align:center}'
-   +'#rlb .rch b.on{background:#5fa032;color:#fff}'
-   +'#rlb .rnote{font-size:12px;opacity:.75;padding:10px 6px 6px}'
+   +'#rlb .rch b{padding:6px 10px;border-radius:7px;background:#293b49;color:#f4f7fa;border:2px solid #647989;font-size:13px;font-weight:600;cursor:pointer;min-width:34px;text-align:center}'
+   +'#rlb .rch b.on{background:#347d42;color:#fff;border-color:#8fd69a}'
+   +'#rlb .rnote{font-size:12px;color:#d5e0e8;opacity:1;padding:10px 6px 6px}'
    +'#rlf{display:flex;gap:8px;padding:10px 12px 12px}'
-   +'#rlf div{flex:1;text-align:center;padding:11px 6px;border-radius:9px;font-weight:700;cursor:pointer;border:2px solid #000;font-size:14px;background:#e3d3a8}'
-   +'#rlf #rlok{background:#5fa032;color:#fff}';
+   +'#rlf div{flex:1;text-align:center;padding:11px 6px;border-radius:9px;font-weight:700;cursor:pointer;border:2px solid #000;font-size:14px;#rlf div{background:#293b49;color:#f4f7fa;border-color:#718493}';
+   +'#rlf #rlok{background:#347d42;color:#fff;border-color:#8fd69a}';
   document.head.appendChild(st);
   bookEl=document.createElement('div');bookEl.id='rlv';
   bookEl.innerHTML='<div id="rlb"><h2>📖 Livro de Regras da Aldeia</h2><div class="rsub">Escolha o que os nômades podem fazer e toque em Confirmar: eles passam a seguir.</div><div id="rlbody"></div>'
