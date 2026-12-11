@@ -8,7 +8,7 @@ const restoreSource=source.slice(source.indexOf('const _num='),source.length);
 
 function runRestore(saved){
   const calls={picked:null,tool:null,doors:0,cooks:null,furnaces:null,pin:null,water:null,time:null};
-  const state={
+  const context={
     W:64,D:64,H:48,B:new Uint8Array(64*64*48),idx:()=>0,
     hp:20,food:20,air:10,meat:0,apples:0,cooked:0,dayT:0,arrows:0,
     inv:{'1':0,'3':0,'4':0},names:['Grama','Pedra'],ALL:['Grama','Pedra'],
@@ -17,10 +17,10 @@ function runRestore(saved){
     pick:v=>calls.picked=v,setTool:v=>calls.tool=v,rebuildCells:()=>{calls.doors++;},
     cooksFromSave:v=>{calls.cooks=v;},furnsFromSave:v=>{calls.furnaces=v;},
     restorePin:v=>{calls.pin=v;},waterFromSave:v=>{calls.water=v;},
-    twFromSave:v=>{calls.time=v;}
+    twFromSave:v=>{calls.time=v;},__saved:saved
   };
-  vm.runInNewContext(restoreSource+';restoreState(__saved)',{...state,__saved:saved});
-  return {state,calls};
+  vm.runInNewContext(restoreSource+';restoreState(__saved)',context);
+  return {state:context,calls};
 }
 
 test('restoreState real restaura inventário, vida, fome, posição de hotbar e progresso',()=>{
