@@ -76,13 +76,24 @@ dl(FILES[0]).then(function(c){run(c,'three.min.js');L.set(FILES[0].b,'Baixando o
   return wait(80).then(function(){try{run(c,'game.js');}catch(e){L.fail('O jogo teve um erro ao iniciar ('+(e&&e.message||e)+'). Recarregue a página.',false);return;}L.finish();});
 }).catch(function(e){L.fail('Não consegui baixar o jogo ('+(e&&e.message||e)+'). Verifique a internet e recarregue.',false);});
 })();`;
-const tags='<script>'+loader+'</script>\n';
+const tags='<script>'+loader+'</script>\\n';
 let out=html.slice(0,start)+tags+html.slice(end);
-out=out.replace('</head>','<link rel="stylesheet" href="'+cssName+'">\n</head>');
+out=out.replace('</head>','<link rel="stylesheet" href="'+cssName+'">\\n</head>');
 fs.writeFileSync('dist/index.html',out);
+
+// 7) publica um identificador determinístico da build, separado da versão do formato do mundo.
+// O cliente poderá consultar version.json sem baixar novamente os bundles.
+const packageInfo=JSON.parse(read('package.json'));
+const manifest={
+  gameVersion:packageInfo.version||'0.0.0',
+  buildId:hash(css+'\\0'+js+'\\0'+out),
+  saveFormatVersion:1
+};
+fs.writeFileSync('dist/version.json',JSON.stringify(manifest,null,2)+'\\n');
 
 const kb=f=>(fs.statSync('dist/'+f).size/1024).toFixed(0)+' KB';
 console.log('✅ Jogo montado em dist/');
 console.log('   '+JS.length+' arquivos JS → '+jsName+' ('+kb(jsName)+')');
 console.log('   '+CSS.length+' arquivos CSS → '+cssName+' ('+kb(cssName)+')');
+console.log('   versão '+manifest.gameVersion+' · build '+manifest.buildId+' · formato de mundo '+manifest.saveFormatVersion);
 console.log('   three.js: '+(localThree?'local (lib/three.min.js)':'CDN'));
