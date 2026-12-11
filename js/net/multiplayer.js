@@ -6,6 +6,12 @@
 const netEl=id=>document.getElementById(id);
 let netWelcomeChecking=false,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netRecoveryAuto=new URLSearchParams(location.search).get('recover')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0,netLeaving=false;
 const netId=Math.random().toString(36).slice(2,8);
+window.__mbOnlineConnectPending=false;
+window.__mbGetUpdateBlockReason=function(){
+  if(netRecoveryAuto||window.__mbRecoveryInProgress||new URLSearchParams(location.search).has('recover'))return 'recovery';
+  if(NETQ.get('sala')||netAuto||netOn||netReady||netCh||window.__mbOnlineConnectPending)return 'online';
+  return '';
+};
 const NET_ID_RE=/^[a-z0-9]{6}$/;
 const NET_MAX_PLAYERS=15,NET_MAX_PEERS=NET_MAX_PLAYERS-1;
 const NET_MAX_PARTS=Math.ceil(B.length*2/36000)+1,NET_MAX_PART_CHARS=48000,NET_MAX_BUF=120;
@@ -147,7 +153,7 @@ function netRefresh(){const inRoom=netOn&&netReady,n=Object.keys(netPeers).lengt
 // ---------- conexão ----------
 function netLoadLib(cb){if(window.supabase&&supabase.createClient)return cb();
   const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
-  s.onload=cb;s.onerror=()=>netStatus('Sem internet (ou a biblioteca do Supabase foi bloqueada).');document.head.appendChild(s);}
+  s.onload=cb;s.onerror=()=>{window.__mbOnlineConnectPending=false;netStatus('Sem internet (ou a biblioteca do Supabase foi bloqueada).');};document.head.appendChild(s);}
 // confere o js/net/config.js e devolve {url,key} limpos ou {err: texto explicando o que está errado}
 function netCfg(){
   if(typeof NETCFG==='undefined')return{err:'⚠️ O arquivo js/net/config.js não foi carregado.'};
@@ -161,6 +167,7 @@ function netCfg(){
   return{url,key};}
 function netFailConnection(message,ch){
   if(ch&&netCh!==ch)return;
+  window.__mbOnlineConnectPending=false;
   netStopHeartbeat();
   if(ch&&netCl){try{netCl.removeChannel(ch);}catch(e){}}
   if(!ch||netCh===ch)netCh=null;
@@ -174,6 +181,7 @@ function netFailConnection(message,ch){
 }
 function netConnect(cb){
   const cf=netCfg();if(cf.err){netStatus(cf.err);return;}
+  window.__mbOnlineConnectPending=true;
   netStatus('Autenticando e conectando…');
   netLoadLib(async()=>{try{
     netCl=supabase.createClient(cf.url,cf.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:30}}});
@@ -198,7 +206,7 @@ function netConnect(cb){
     netCh=ch;
     ch.on('broadcast',{event:'m'},ev=>netQueueRecv(ev.payload));
     ch.subscribe(st=>{
-      if(st==='SUBSCRIBED'){if(netCh===ch&&!netOn){netOn=true;netLast.set(B);cb();}}
+      if(st==='SUBSCRIBED'){window.__mbOnlineConnectPending=false;if(netCh===ch&&!netOn){netOn=true;netLast.set(B);cb();}}
       else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')netFailConnection('Falha na conexão ('+st+'). Confira a URL, a chave e a internet. Tente novamente.',ch);
       else if(st==='CLOSED'&&netOn&&netCh===ch)netFailConnection('Conexão encerrada. Você pode tentar novamente.',ch);});
   }catch(e){console.error('[MiniBlocos] autenticação/conexão:',e);netFailConnection('Não foi possível autenticar ou conectar ao Supabase. Confira a internet e se o login anônimo está ativado.',netCh);}});
@@ -323,7 +331,7 @@ async function netLeave(notify=true){
   if(generation!==netAuthGeneration)return;
   clearTimeout(netWait);clearTimeout(netHello);for(const id in netPeers)netDropPeer(id,true);
   netPending.clear();for(const tr of netTransfers.values())tr.cancelled=true;netTransfers.clear();
-  netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;netLeaving=false;
+  window.__mbOnlineConnectPending=false;netOn=false;netReady=false;netHost=false;netCh=null;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;netLeaving=false;
   if(NETQ.get('sala')){location.replace(location.pathname);return;}   // volta ao seu mundo salvo
   netStatus('Desconectado.');netRefresh();
 }
