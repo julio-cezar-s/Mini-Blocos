@@ -5,7 +5,7 @@
 #nx{float:right;width:30px;height:30px;border-radius:6px;background:#a33;color:#fff;font-size:18px;line-height:30px;text-align:center;cursor:pointer;border:2px solid #fff6}
 .nb{padding:10px;text-align:center;background:#3a3a3a;border:2px solid #fff4;border-radius:8px;cursor:pointer;font-size:14px;margin-top:8px}
 #ncreate{background:#2d6a3a}#njoinb{background:#2d5a8a;flex:0 0 38%;margin-top:0}#nleave{display:none;background:#6a2d2d}
-#nbtns,#njoin{display:flex;gap:8px;flex-direction:column}#njoin{flex-direction:row;margin-top:10px;align-items:stretch}
+#nbtns,#njoin{display:flex;gap:8px;flex-direction:column}#njoin{flex-direction:row;flex-wrap:wrap;margin-top:10px;align-items:stretch}#nin{flex:1 1 0;min-width:0}#njoinb{flex:0 0 auto;min-width:76px}#nresume{flex:1 0 100%;width:100%;box-sizing:border-box;margin-top:0}
 #nin{flex:1;min-width:0;padding:10px;font-size:16px;text-transform:uppercase;border-radius:8px;border:2px solid #fff4;background:#1c1c1c;color:#fff}
 #nroom{display:none;margin-top:6px}#ncode{font-size:22px;font-weight:bold;letter-spacing:2px;text-align:center}
 #nlink{font-size:11px;word-break:break-all;opacity:.8;margin-top:6px;text-align:center}
