@@ -62,7 +62,7 @@ function updateEnv({blocked='',saveResult=true,valid=true,hasGate=true}={}){
     MBSaveValidation:{validate:(raw,expected)=>raw===stored&&expected.w===1&&valid}
   };
   if(hasGate)window.__mbGetUpdateBlockReason=()=>blocked;
-  const document={visibilityState:'hidden',querySelector:()=>({content:'abcdef12'}),addEventListener:()=>{},getElementById:()=>null};
+  const document={visibilityState:'hidden',querySelector:selector=>({content:selector.indexOf('save-format')>=0?'1':'abcdef12'}),addEventListener:()=>{},getElementById:()=>null};
   const location={reload:()=>{reloads++;}};
   const localStorage={getItem:key=>key==='miniblocos_v1'?stored:null};
   vm.runInNewContext(updateSource,{window,document,location,localStorage,URL,fetch:()=>Promise.reject(new Error('unused')),setInterval:()=>0,console:{warn:()=>{},error:()=>{}}});
