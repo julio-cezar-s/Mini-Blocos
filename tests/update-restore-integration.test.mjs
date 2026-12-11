@@ -19,6 +19,7 @@ function runRestore(saved){
     restorePin:v=>{calls.pin=v;},waterFromSave:v=>{calls.water=v;},
     twFromSave:v=>{calls.time=v;},__saved:saved
   };
+  if(saved.doors?.length)context.B[0]=20;
   vm.runInNewContext(restoreSource+';restoreState(__saved)',context);
   return {state:context,calls};
 }
@@ -54,7 +55,6 @@ test('restoreState real preserva estruturas e dados auxiliares do mundo',()=>{
     cooks:[{x:1}],fuelLeft:4,furns:[{x:2}],pin:{x:3},wd:{water:1},tw:{time:2}
   };
   const {state,calls}=runRestore(saved);
-  state.B[0]=20;
   assert.deepEqual(JSON.parse(JSON.stringify(state.chests)),{'1,2,3':{1:5}});
   assert.deepEqual(JSON.parse(JSON.stringify(state.bedPos)),[12,31]);
   assert.equal(state.doors.length,1);
