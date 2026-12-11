@@ -450,28 +450,64 @@ async function netOnSnap(m){
   }catch(error){console.warn('[MiniBlocos] parte do snapshot rejeitada:',error);}
   finally{sn.pending.delete(m.k);}
 }
-function netApplySnap(){const sn=netSnap;
-  try{let bin='';for(let k=0;k<sn.n;k++)bin+=atob(sn.parts[k]);
+async function netApplySnap(){
+  const sn=netSnap;if(!sn||sn.applying)return;
+  sn.applying=true;let backup=null,changed=false;
+  const rebuildWorld=()=>new Promise((resolve,reject)=>{try{build(null,resolve,reject);}catch(error){reject(error);}});
+  const restoreFires=()=>{for(const f of fires.slice())removeFire(f.x,f.y,f.z);};
+  try{
+    let bin='';for(let k=0;k<sn.n;k++)bin+=atob(sn.parts[k]);
     const tmp=new Uint8Array(B.length);let pos=0;
     for(let k=0;k+1<bin.length;k+=2){const c=bin.charCodeAt(k+1);if(pos+c>tmp.length)throw new Error('mundo inválido');tmp.fill(bin.charCodeAt(k),pos,pos+c);pos+=c;}
     if(pos!==B.length)throw new Error('mundo incompleto');
     for(let i=0;i<tmp.length;i++)if(!netOkId(tmp[i]))throw new Error('bloco desconhecido');
-    B.set(tmp);netLast.set(B);
-    for(let x=0;x<W;x++)for(let z=0;z<D;z++){let y=H-1;while(y>0&&!B[idx(x,y,z)])y--;hm[x*D+z]=y;}
-    const md=sn.meta;doors.length=0;if(Array.isArray(md.doors))md.doors.forEach(netDoorRec);
-    for(const k in chests)delete chests[k];
-    if(md.chests&&typeof md.chests==='object'&&!Array.isArray(md.chests)){let count=0;for(const k in md.chests){if(++count>2000)break;const m=/^(\d+),(\d+),(\d+)$/.exec(k),c=md.chests[k];if(!m||+m[1]>=W||+m[2]>=H||+m[3]>=D||!c||typeof c!=='object'||Array.isArray(c))continue;const o={};let items=0;for(const q in c){if(++items>64)break;const v=Math.floor(+c[q]);if(v>0&&Object.prototype.hasOwnProperty.call(inv,q))o[q]=Math.min(v,99999);}chests[k]=o;}}
-    for(const f of fires.slice())removeFire(f.x,f.y,f.z);
-    for(let i=0;i<B.length;i++)if(B[i]===14)addFire(i%W,Math.floor(i/(W*D)),Math.floor(i/W)%D);else if(B[i]===15)addLamp(i%W,Math.floor(i/(W*D)),Math.floor(i/W)%D);
+    if(!netValidMeta(sn.meta))throw new Error('metadados do mundo inválidos');
+    const md=sn.meta;
+    const pendingBlocks=[...netQ].filter(i=>Number.isInteger(i)&&i>=0&&i<B.length&&B[i]!==netLast[i]&&B[i]!==8).map(i=>[i,B[i]]);
+    const pendingDoors=netDr.map(d=>({cells:d.cells.map(c=>c.slice()),s:d.s}));
+    backup={blocks:B.slice(),last:netLast.slice(),height:hm.slice(),doors:doors.map(d=>({cells:d.cells.map(c=>c.slice()),s:d.s})),chests:JSON.parse(JSON.stringify(chests)),water:waterToSave(),dayT,position:{x:P.x,y:P.y,z:P.z,vx:P.vx,vy:P.vy,vz:P.vz},fallMax,stepOff,queuedBlocks:[...netQ],queuedDoors:netDr.map(d=>({cells:d.cells.map(c=>c.slice()),s:d.s}))};
+    netApply=true;changed=true;
+    B.set(tmp);netLast.set(tmp);
+    doors.length=0;if(Array.isArray(md.doors))md.doors.forEach(netDoorRec);
+    for(const k of Object.keys(chests))delete chests[k];
+    if(md.chests&&typeof md.chests==='object'&&!Array.isArray(md.chests))for(const k of Object.keys(md.chests)){
+      const c=md.chests[k],o={};
+      for(const q of Object.keys(c)){const v=Math.floor(+c[q]);if(v>0&&Object.prototype.hasOwnProperty.call(inv,q))o[q]=Math.min(v,99999);}
+      chests[k]=o;
+    }
+    restoreFires();waterResetForRestore();
     if(Array.isArray(md.water))waterFromSave(md.water);else if(Array.isArray(md.wd))waterFromSave(md.wd);
-    build();
+    // Reaplica alterações locais ainda não enviadas, mantendo netLast como base remota.
+    for(const [i,v] of pendingBlocks)B[i]=v;
+    for(const d of pendingDoors)netDoorRec(d);
+    for(let x=0;x<W;x++)for(let z=0;z<D;z++){let y=H-1;while(y>0&&!B[idx(x,y,z)])y--;hm[x*D+z]=y;}
     if(Number.isFinite(sn.dayT))dayT=((sn.dayT%1)+1)%1;
+    await rebuildWorld();
+    if(netSnap!==sn||!netOn)throw new Error('transferência interrompida durante a aplicação');
     if(!sn.resync){const ps=sn.pos||[SP0[0],0,SP0[1]],sp=safeSpawn(ps[0]+1.5,ps[2])||safeSpawn(SP0[0],SP0[1]);
-    if(sp){P.x=sp.x;P.y=sp.y;P.z=sp.z;P.vx=P.vy=P.vz=0;fallMax=P.y;stepOff=0;}}
-    netQ.clear();netDr.length=0;netSnap=null;netReady=true;if(sn.resync){netHostId=sn.host;netResyncNeeded=false;netResyncAt=0;netRevision=sn.revision;}netStartHeartbeat();
-    netBuf.splice(0).forEach(netApplyBlocks);
+      if(sp){P.x=sp.x;P.y=sp.y;P.z=sp.z;P.vx=P.vy=P.vz=0;fallMax=P.y;stepOff=0;}}
+    netSnap=null;netReady=true;
+    if(sn.resync){netHostId=sn.host;netResyncNeeded=false;netResyncAt=0;netRevision=sn.revision;}
+    netStartHeartbeat();netBuf.splice(0).forEach(netApplyBlocks);
     netRefresh();toast('🌐 Você entrou na sala '+netCode);
-  }catch(e){console.error('[MiniBlocos] snapshot:',e);netFailConnection('Não consegui carregar o mundo da sala ('+e.message+'). A conexão foi encerrada; tente novamente.',netCh);}}
+  }catch(e){
+    if(backup&&changed){
+      try{
+        B.set(backup.blocks);netLast.set(backup.last);hm.set(backup.height);
+        doors.length=0;backup.doors.forEach(netDoorRec);
+        for(const k of Object.keys(chests))delete chests[k];
+        for(const k of Object.keys(backup.chests))chests[k]=backup.chests[k];
+        restoreFires();waterResetForRestore();waterFromSave(backup.water);dayT=backup.dayT;
+        Object.assign(P,backup.position);fallMax=backup.fallMax;stepOff=backup.stepOff;
+        netQ.clear();backup.queuedBlocks.forEach(i=>netQ.add(i));
+        netDr.splice(0,netDr.length,...backup.queuedDoors);
+        await rebuildWorld();
+      }catch(rollbackError){console.error('[MiniBlocos] rollback do snapshot falhou:',rollbackError);}
+    }
+    console.error('[MiniBlocos] snapshot:',e);
+    netFailConnection('Não consegui carregar o mundo da sala ('+e.message+'). A conexão foi encerrada; tente novamente.',netCh);
+  }finally{netApply=false;}
+}
 // ---------- blocos e portas ----------
 function netDoorRec(r){if(!r||!Array.isArray(r.cells)||r.cells.length!==6||(r.s!==1&&r.s!==-1)||doors.length>=1000)return;
   if(!r.cells.every(c=>Array.isArray(c)&&c.length===3&&c.every(Number.isInteger)&&c[0]>=0&&c[0]<W&&c[1]>=0&&c[1]<H&&c[2]>=0&&c[2]<D))return;
