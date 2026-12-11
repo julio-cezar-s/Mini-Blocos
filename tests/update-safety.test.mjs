@@ -57,6 +57,7 @@ function updateEnv({blocked='',saveResult=true,valid=true,hasGate=true}={}){
   let reloads=0,saves=0;
   const stored='save-v1-validado';
   const window={
+    __worldBuildDone:true,
     saveWorldEmergency:()=>{saves++;return saveResult;},
     saveValidationOptions:()=>({w:1,d:1,h:1}),
     MBSaveValidation:{validate:(raw,expected)=>raw===stored&&expected.w===1&&valid}
