@@ -45,7 +45,8 @@ test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=
     rebuildCells:()=>{},cooksFromSave:()=>{},furnsFromSave:()=>{},
     restorePin:()=>{},waterFromSave:()=>{},twFromSave:()=>{}
   });
-  vm.runInNewContext(restoreSource+';restoreState(__savedState)',{...context,__savedState:loaded.SV.s});
+  context.__savedState=loaded.SV.s;
+  vm.runInNewContext(restoreSource+';restoreState(__savedState)',context);
   assert.equal(context.hp,17);
   assert.equal(context.food,13);
   assert.equal(context.inv[1],32);
