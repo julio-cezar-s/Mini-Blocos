@@ -50,3 +50,58 @@ test('código limpa estado de conexão pendente após falha, entrada e saída',(
   assert.match(source,/s\.onerror=\(\)=>\{window\.__mbOnlineConnectPending=false;/);
   assert.match(source,/window\.__mbOnlineConnectPending=false;netOn=false;netReady=false;netHost=false;netCh=null/);
 });
+
+
+const updateSource=fs.readFileSync('js/ui/update-check.js','utf8');
+function updateEnv({blocked='',saveResult=true,valid=true,hasGate=true}={}){
+  let reloads=0,saves=0;
+  const stored='save-v1-validado';
+  const window={
+    saveWorldEmergency:()=>{saves++;return saveResult;},
+    saveValidationOptions:()=>({w:1,d:1,h:1}),
+    MBSaveValidation:{validate:(raw,expected)=>raw===stored&&expected.w===1&&valid}
+  };
+  if(hasGate)window.__mbGetUpdateBlockReason=()=>blocked;
+  const document={visibilityState:'hidden',querySelector:()=>({content:'abcdef12'}),addEventListener:()=>{},getElementById:()=>null};
+  const location={reload:()=>{reloads++;}};
+  const localStorage={getItem:key=>key==='miniblocos_v1'?stored:null};
+  vm.runInNewContext(updateSource,{window,document,location,localStorage,URL,fetch:()=>Promise.reject(new Error('unused')),setInterval:()=>0,console:{warn:()=>{},error:()=>{}}});
+  return {window,reloads:()=>reloads,saves:()=>saves};
+}
+function updateControls(){return {button:{disabled:false,textContent:''},message:{textContent:''}};}
+
+test('atualiza somente depois de salvar e validar o conteúdo persistido',()=>{
+  const env=updateEnv(),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.saves(),1);
+  assert.equal(env.reloads(),1);
+  assert.equal(ui.button.textContent,'Atualizando…');
+  assert.match(ui.message.textContent,/Mundo salvo e verificado/);
+});
+test('bloqueia atualização quando o estado online ou recuperação está ativo',()=>{
+  const env=updateEnv({blocked:'online'}),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.saves(),0);
+  assert.equal(env.reloads(),0);
+  assert.equal(ui.button.disabled,false);
+  assert.match(ui.message.textContent,/Saia da sala online/);
+});
+test('bloqueia atualização quando o salvamento de emergência falha',()=>{
+  const env=updateEnv({saveResult:false}),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.reloads(),0);
+  assert.match(ui.message.textContent,/salvamento do mundo/);
+});
+test('bloqueia atualização quando a leitura final do save não passa na integridade',()=>{
+  const env=updateEnv({valid:false}),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.reloads(),0);
+  assert.match(ui.message.textContent,/leitura final/);
+});
+test('falha de forma segura quando não é possível confirmar o estado online',()=>{
+  const env=updateEnv({hasGate:false}),ui=updateControls();
+  env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+  assert.equal(env.saves(),0);
+  assert.equal(env.reloads(),0);
+  assert.match(ui.message.textContent,/modo online está desligado/);
+});
