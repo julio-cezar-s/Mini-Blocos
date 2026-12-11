@@ -30,6 +30,6 @@ test('formato local é declarado no HTML publicado',()=>{
 });
 test('aviso incompatível nunca oferece atualização',()=>{
  assert.match(source,/title\.textContent=isCompatible\?'Atualização disponível':'Atualização bloqueada'/);
- assert.match(source,/button\.textContent=isCompatible\?'Atualizar depois':'Entendi'/);
+ assert.match(source,/button\.textContent=isCompatible\?'ATUALIZAR AGORA':'Entendi'/);
  assert.match(source,/A atualização foi bloqueada para proteger seu progresso salvo/);
 });
