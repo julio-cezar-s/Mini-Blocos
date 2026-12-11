@@ -4,14 +4,22 @@
   'use strict';
   var meta=document.querySelector('meta[name="miniblocos-build-id"]');
   var currentBuildId=meta&&meta.content;
-  if(!/^[a-f0-9]{8}$/.test(currentBuildId||''))return;
+  var formatMeta=document.querySelector('meta[name="miniblocos-save-format"]');
+  var currentSaveFormat=formatMeta?Number(formatMeta.content):NaN;
+  if(!/^[a-f0-9]{8}$/.test(currentBuildId||'')||!Number.isInteger(currentSaveFormat)||currentSaveFormat<1)return;
+
+  function compatibility(remote,localFormat){
+    if(!remote||!Number.isInteger(remote.saveFormatVersion)||remote.saveFormatVersion<1)return 'invalid';
+    return remote.saveFormatVersion===localFormat?'compatible':'incompatible';
+  }
+  window.__miniblocosUpdateCompatibility=compatibility;
 
   var dismissedBuild='',notice=null,checking=false;
   function closeNotice(){
     if(notice&&notice.parentNode)notice.parentNode.removeChild(notice);
     notice=null;
   }
-  function showNotice(manifest){
+  function showNotice(manifest,isCompatible){
     if(dismissedBuild===manifest.buildId||notice)return;
     var style=document.getElementById('mb-update-style');
     if(!style){
@@ -27,14 +35,14 @@
     var copy=document.createElement('div');
     copy.className='mb-update-copy';
     var title=document.createElement('strong');
-    title.textContent='Atualização disponível';
+    title.textContent=isCompatible?'Atualização disponível':'Atualização bloqueada';
     var message=document.createElement('span');
-    message.textContent='Uma nova versão do MiniBlocos está publicada. Você pode continuar jogando; este aviso não altera seu mundo salvo.';
+    message.textContent=isCompatible?'Uma nova versão do MiniBlocos está publicada. A compatibilidade do formato do mundo foi confirmada; a atualização ainda depende da verificação do salvamento.':'Esta versão usa um formato de mundo diferente. A atualização foi bloqueada para proteger seu progresso salvo.';
     copy.appendChild(title);
     copy.appendChild(message);
     var button=document.createElement('button');
     button.type='button';
-    button.textContent='Atualizar depois';
+    button.textContent=isCompatible?'Atualizar depois':'Entendi';
     button.addEventListener('click',function(){
       dismissedBuild=manifest.buildId;
       closeNotice();
@@ -52,7 +60,7 @@
       .then(function(remote){
         if(!remote||typeof remote.gameVersion!=='string'||!/^[a-f0-9]{8}$/.test(remote.buildId||'')||
           !Number.isInteger(remote.saveFormatVersion)||remote.saveFormatVersion<1)return;
-        if(remote.buildId!==currentBuildId)showNotice(remote);
+        if(remote.buildId!==currentBuildId){var state=compatibility(remote,currentSaveFormat);if(state!=='invalid')showNotice(remote,state==='compatible');}
       })
       .catch(function(error){console.warn('[MiniBlocos] não foi possível verificar atualizações:',error);})
       .finally(function(){checking=false;});
