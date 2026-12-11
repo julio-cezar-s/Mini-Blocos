@@ -27,7 +27,7 @@ test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=
   const saved={
     v:1,w:2,d:1,h:1,seed:12345,
     b:Buffer.from([1,1,0,1]).toString('base64'),
-    p:{x:1.5,y:2,z:3,yaw:0.5,pitch:0.1},
+    p:{x:1.5,y:2,z:0.5,yaw:0.5,pitch:0.1},
     s:{hp:17,food:13,inv:{1:32},names:['Pedra'],cur:0,tool:1,chests:{'1,2,3':{1:5}},bedPos:[12,31]}
   };
   const {context,loaded,writes}=loadSavedWorld(saved);
@@ -41,7 +41,7 @@ test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=
   const player=vm.runInNewContext(playerSource+';P',context);
   assert.equal(player.x,1.5);
   assert.equal(player.y,2);
-  assert.equal(player.z,3);
+  assert.equal(player.z,0.5);
   assert.equal(player.yaw,0.5);
   assert.equal(player.pitch,0.1);
 
