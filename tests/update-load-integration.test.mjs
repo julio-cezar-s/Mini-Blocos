@@ -18,8 +18,8 @@ function loadSavedWorld(saved){
     W:2,D:1,H:1,B:new Uint8Array(2),T:{1:'Pedra'},SEED:0,
     idx:(x,y,z)=>x,hm:new Int16Array(2)
   };
-  vm.runInNewContext(loaderSource,context);
-  return {context,writes};
+  const loaded=vm.runInNewContext(loaderSource+';({SV,SEED})',context);
+  return {context,loaded,writes};
 }
 
 test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=>{
@@ -29,11 +29,11 @@ test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=
     p:{x:1.5,y:2,z:3,yaw:0.5,pitch:0.1},
     s:{hp:17,food:13,inv:{1:32},names:['Pedra'],cur:0,tool:1,chests:{'1,2,3':{1:5}},bedPos:[12,31]}
   };
-  const {context,writes}=loadSavedWorld(saved);
+  const {context,loaded,writes}=loadSavedWorld(saved);
   assert.deepEqual(Array.from(context.B),[1,0]);
-  assert.equal(context.SV.seed,12345);
-  assert.equal(context.SV.p.x,1.5);
-  assert.equal(context.SV.s.hp,17);
+  assert.equal(loaded.SV.seed,12345);
+  assert.equal(loaded.SV.p.x,1.5);
+  assert.equal(loaded.SV.s.hp,17);
   assert.equal(writes.length,0);
 
   const calls={picked:null,tool:null};
@@ -45,7 +45,7 @@ test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=
     rebuildCells:()=>{},cooksFromSave:()=>{},furnsFromSave:()=>{},
     restorePin:()=>{},waterFromSave:()=>{},twFromSave:()=>{}
   });
-  vm.runInNewContext(restoreSource+';restoreState(SV.s)',context);
+  vm.runInNewContext(restoreSource+';restoreState(__savedState)',{...context,__savedState:loaded.SV.s});
   assert.equal(context.hp,17);
   assert.equal(context.food,13);
   assert.equal(context.inv[1],32);
@@ -57,8 +57,8 @@ test('carrega blocos RLE e restaura progresso do save real sem criar backup',()=
 
 test('save incompatível não é aplicado e uma cópia de segurança é preservada',()=>{
   const saved={v:1,w:99,d:1,h:1,seed:7,b:'AQE='};
-  const {context,writes}=loadSavedWorld(saved);
-  assert.equal(context.SV,null);
+  const {context,loaded,writes}=loadSavedWorld(saved);
+  assert.equal(loaded.SV,null);
   assert.deepEqual(Array.from(context.B),[0,0]);
   assert.equal(writes.length,1);
   assert.equal(writes[0][0],'miniblocos_v1_backup');
