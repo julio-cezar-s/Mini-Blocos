@@ -1,0 +1,64 @@
+/* MiniBlocos · Detecção de atualização disponível.
+   Esta etapa apenas avisa: não recarrega a página nem altera o mundo salvo. */
+(function(){
+  'use strict';
+  var meta=document.querySelector('meta[name="miniblocos-build-id"]');
+  var currentBuildId=meta&&meta.content;
+  if(!/^[a-f0-9]{8}$/.test(currentBuildId||''))return;
+
+  var dismissedBuild='',notice=null,checking=false;
+  function closeNotice(){
+    if(notice&&notice.parentNode)notice.parentNode.removeChild(notice);
+    notice=null;
+  }
+  function showNotice(manifest){
+    if(dismissedBuild===manifest.buildId||notice)return;
+    var style=document.getElementById('mb-update-style');
+    if(!style){
+      style=document.createElement('style');
+      style.id='mb-update-style';
+      style.textContent='#mb-update-notice{position:fixed;z-index:10020;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:520px;margin:auto;padding:14px 15px;background:#142b22;color:#fff;border:1px solid #55b879;border-radius:12px;box-shadow:0 8px 28px #0009;font:14px/1.45 system-ui,sans-serif;display:flex;align-items:center;gap:12px}#mb-update-notice .mb-update-copy{flex:1;min-width:0}#mb-update-notice strong{display:block;color:#9ee6b7;font-size:15px;margin-bottom:2px}#mb-update-notice button{flex:none;border:0;border-radius:8px;padding:9px 12px;background:#ffffff1c;color:#fff;font:600 13px system-ui,sans-serif}';
+      document.head.appendChild(style);
+    }
+    notice=document.createElement('div');
+    notice.id='mb-update-notice';
+    notice.setAttribute('role','status');
+    notice.setAttribute('aria-live','polite');
+    var copy=document.createElement('div');
+    copy.className='mb-update-copy';
+    var title=document.createElement('strong');
+    title.textContent='Atualização disponível';
+    var message=document.createElement('span');
+    message.textContent='Uma nova versão do MiniBlocos está publicada. Você pode continuar jogando; este aviso não altera seu mundo salvo.';
+    copy.appendChild(title);
+    copy.appendChild(message);
+    var button=document.createElement('button');
+    button.type='button';
+    button.textContent='Atualizar depois';
+    button.addEventListener('click',function(){
+      dismissedBuild=manifest.buildId;
+      closeNotice();
+    });
+    notice.appendChild(copy);
+    notice.appendChild(button);
+    document.body.appendChild(notice);
+  }
+  function check(){
+    if(checking||document.visibilityState==='hidden')return;
+    checking=true;
+    var url=new URL('version.json',document.baseURI);
+    fetch(url.href,{cache:'no-store',headers:{Accept:'application/json'}})
+      .then(function(response){if(!response.ok)throw new Error('HTTP '+response.status);return response.json();})
+      .then(function(remote){
+        if(!remote||typeof remote.gameVersion!=='string'||!/^[a-f0-9]{8}$/.test(remote.buildId||'')||
+          !Number.isInteger(remote.saveFormatVersion)||remote.saveFormatVersion<1)return;
+        if(remote.buildId!==currentBuildId)showNotice(remote);
+      })
+      .catch(function(error){console.warn('[MiniBlocos] não foi possível verificar atualizações:',error);})
+      .finally(function(){checking=false;});
+  }
+  window.__miniblocosUpdateCheck=check;
+  check();
+  setInterval(check,30000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')check();});
+})();

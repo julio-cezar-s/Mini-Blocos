@@ -79,14 +79,15 @@ dl(FILES[0]).then(function(c){run(c,'three.min.js');L.set(FILES[0].b,'Baixando o
 const tags='<script>'+loader+'</script>\n';
 let out=html.slice(0,start)+tags+html.slice(end);
 out=out.replace('</head>','<link rel="stylesheet" href="'+cssName+'">\n</head>');
-fs.writeFileSync('dist/index.html',out);
-
-// 7) publica um identificador determinístico da build, separado da versão do formato do mundo.
-// O cliente poderá consultar version.json sem baixar novamente os bundles.
+// 7) identifica o código do jogo e injeta o mesmo identificador no HTML e no manifesto.
 const packageInfo=JSON.parse(read('package.json'));
+const buildId=hash(css+'\0'+js);
+out=out.replace('__MINIBLOCOS_BUILD_ID__',buildId);
+if(out.includes('__MINIBLOCOS_BUILD_ID__'))fail('Não foi possível injetar o identificador da build no HTML.');
+fs.writeFileSync('dist/index.html',out);
 const manifest={
   gameVersion:packageInfo.version||'0.0.0',
-  buildId:hash(css+'\0'+js+'\0'+out),
+  buildId,
   saveFormatVersion:1
 };
 fs.writeFileSync('dist/version.json',JSON.stringify(manifest,null,2)+'\n');

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="miniblocos-build-id" content="__MINIBLOCOS_BUILD_ID__">
 <title>MiniBlocos</title>
 
 <!-- CSS (a ordem importa só entre regras de mesma especificidade) -->
@@ -194,7 +195,8 @@ var CSS=[
  'js/core/loop.js',
  'js/audio/sound.js',
  'js/entities/leash.js',
- 'js/main.js'
+ 'js/main.js',
+ 'js/ui/update-check.js'
 ];
 var THREE_CDN='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 function get(url,max,cb,fail,n){n=n||0;
