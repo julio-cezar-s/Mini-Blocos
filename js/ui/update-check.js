@@ -19,6 +19,40 @@
     if(notice&&notice.parentNode)notice.parentNode.removeChild(notice);
     notice=null;
   }
+  function applyUpdate(button,message,isCompatible,manifest){
+    if(!isCompatible)return;
+    button.disabled=true;
+    button.textContent='Verificando…';
+    message.textContent='Conferindo conexão e salvando seu mundo com segurança…';
+    try{
+      if(typeof window.__mbGetUpdateBlockReason!=='function'){
+        throw new Error('Não foi possível confirmar se o modo online está desligado. Feche a sala e tente novamente.');
+      }
+      var blockReason=window.__mbGetUpdateBlockReason();
+      if(blockReason){
+        throw new Error(blockReason==='recovery'?'A atualização está bloqueada durante a recuperação do mundo. Aguarde a recuperação terminar.':'Saia da sala online antes de atualizar o jogo.');
+      }
+      if(typeof window.saveWorldEmergency!=='function'||typeof window.MBSaveValidation!=='object'||
+        typeof window.MBSaveValidation.validate!=='function'||typeof window.saveValidationOptions!=='function'){
+        throw new Error('Os recursos de verificação do salvamento ainda não estão disponíveis. Continue jogando e tente novamente.');
+      }
+      if(window.saveWorldEmergency()!==true){
+        throw new Error('Não foi possível confirmar o salvamento do mundo. A atualização foi cancelada.');
+      }
+      var raw=localStorage.getItem('miniblocos_v1');
+      if(!raw||!window.MBSaveValidation.validate(raw,window.saveValidationOptions())){
+        throw new Error('A leitura final do mundo salvo não passou na verificação. A atualização foi cancelada.');
+      }
+      message.textContent='Mundo salvo e verificado. Atualizando…';
+      button.textContent='Atualizando…';
+      location.reload();
+    }catch(error){
+      console.warn('[MiniBlocos] atualização segura bloqueada:',error);
+      message.textContent=error&&error.message?error.message:'Não foi possível validar o salvamento. A atualização foi cancelada.';
+      button.disabled=false;
+      button.textContent='Tentar novamente';
+    }
+  }
   function showNotice(manifest,isCompatible){
     if(dismissedBuild===manifest.buildId||notice)return;
     var style=document.getElementById('mb-update-style');
@@ -42,8 +76,9 @@
     copy.appendChild(message);
     var button=document.createElement('button');
     button.type='button';
-    button.textContent=isCompatible?'Atualizar depois':'Entendi';
+    button.textContent=isCompatible?'ATUALIZAR AGORA':'Entendi';
     button.addEventListener('click',function(){
+      if(isCompatible){applyUpdate(button,message,true,manifest);return;}
       dismissedBuild=manifest.buildId;
       closeNotice();
     });
