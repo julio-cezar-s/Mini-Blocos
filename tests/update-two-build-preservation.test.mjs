@@ -116,7 +116,7 @@ test('fluxo entre duas inicializações salva, atualiza e restaura o mesmo mundo
     hp:20,food:20,air:10,meat:0,apples:0,cooked:0,dayT:0,arrows:0,
     inv:{1:0},names:['Pedra'],ALL:['Pedra'],cur:0,tool:0,bFull:false,
     ICONS:[],BF:'cheio',BE:'vazio',chests:{},bedPos:null,doors:[],
-    P:loadContext.__player,TOOLS:[0,1],fallMax:0,hudKey:'',
+    P:loadContext.__player,__saved:loadContext.__loaded.SV.s,TOOLS:[0,1],fallMax:0,hudKey:'',
     pick:()=>{},setTool:()=>{},rebuildCells:()=>{},cooksFromSave:()=>{},
     furnsFromSave:()=>{},restorePin:()=>{},waterFromSave:()=>{},twFromSave:()=>{}
   };
