@@ -46,6 +46,12 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
+      - name: Baixar código para a verificação pós-publicação
+        uses: actions/checkout@v4
+      - name: Configurar Node.js para a verificação
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Conferir versão e arquivos realmente publicados
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
