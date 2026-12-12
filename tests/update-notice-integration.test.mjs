@@ -32,7 +32,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   };
   const context={
     window,document,URL,
-    fetch:(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});});return Promise.resolve({ok:httpOk,json:async()=>{if(jsonError)throw jsonError;return remote;}});},
+    fetch:(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});});return Promise.resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});},
     setInterval:(fn,ms)=>{events.interval=fn;events.intervalMs=ms;return 1;},
     localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
     location:{reload:()=>{events.reloads++;}},
