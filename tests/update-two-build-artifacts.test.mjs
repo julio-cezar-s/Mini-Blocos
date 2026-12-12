@@ -84,7 +84,7 @@ test('detector reconhece a segunda build real e só atualiza após validar o sav
     assert.ok(lists,'a segunda build deve ter lista de bundles');
     const changed=lists[2].match(/'([^']+)'/);
     assert.ok(changed,'a segunda build deve conter um bundle JavaScript');
-    fs.appendFileSync(path.join(second,changed[1]),'\\n// build exclusiva para teste integrado do detector.\\n');
+    fs.appendFileSync(path.join(second,changed[1]),'\n// build exclusiva para teste integrado do detector.\n');
     execFileSync(process.execPath,['build.mjs'],{cwd:first,stdio:'pipe'});
     execFileSync(process.execPath,['build.mjs'],{cwd:second,stdio:'pipe'});
     const oldManifest=JSON.parse(fs.readFileSync(path.join(first,'dist/version.json'),'utf8'));
