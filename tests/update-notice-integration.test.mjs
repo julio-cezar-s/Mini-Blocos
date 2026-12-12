@@ -5,8 +5,8 @@ import vm from 'node:vm';
 
 const source=fs.readFileSync('js/ui/update-check.js','utf8');
 
-function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible'}={}){
-  const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],visibilityListener:null};
+function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible',deferFetch=false}={}){
+  const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],visibilityListener:null,resolveFetch:null};
   class Element{
     constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
     appendChild(child){child.parentNode=this;this.children.push(child);return child;}
@@ -32,7 +32,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   };
   const context={
     window,document,URL,
-    fetch:async(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))throw new Error('network unavailable');if(fetchError)throw fetchError;return {ok:httpOk,json:async()=>remote};},
+    fetch:(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>remote});});return Promise.resolve({ok:httpOk,json:async()=>remote});},
     setInterval:(fn,ms)=>{events.interval=fn;events.intervalMs=ms;return 1;},
     localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
     location:{reload:()=>{events.reloads++;}},
@@ -46,6 +46,23 @@ async function settle(){await new Promise(resolve=>setImmediate(resolve));}
 function noticeOf(document){return document.body.children.find(x=>x.id==='mb-update-notice')||null;}
 function buttonOf(notice){return notice&&notice.children[1];}
 function messageOf(notice){return notice&&notice.children[0].children[1];}
+
+
+test('não inicia consultas simultâneas enquanto uma resposta anterior ainda está pendente',async()=>{
+  const env=harness({deferFetch:true});
+  await settle();
+  assert.equal(env.events.fetchCalls.length,1,'a consulta inicial deve permanecer pendente');
+  env.window.__miniblocosUpdateCheck();
+  env.events.interval();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,1,'chamadas concorrentes devem ser ignoradas');
+  env.events.resolveFetch();
+  await settle();
+  assert.ok(noticeOf(env.document),'a resposta pendente deve ser processada normalmente');
+  env.window.__miniblocosUpdateCheck();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,2,'uma nova consulta deve ser permitida após concluir a anterior');
+});
 
 test('consulta o manifesto sem cache e registra verificação periódica de 30 segundos',async()=>{
   const env=harness();
