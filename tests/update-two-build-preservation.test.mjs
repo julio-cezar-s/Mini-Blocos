@@ -168,7 +168,7 @@ test('falha real de gravação e rollback bloqueia a atualização sem recarrega
     section(saveSource,'function saveWorldSync(msg){','\nlet saveWorker'),
     'function stopSaveWorker(){}',
     'let saveQueued=false,saveQueuedMsg=false;',
-    section(saveSource,'function saveWorldEmergency(){','\\naddEventListener')
+    section(saveSource,'function saveWorldEmergency(){','\naddEventListener')
   ].join('\n');
   vm.runInContext(saveFunctions+';window.saveWorldEmergency=saveWorldEmergency;window.saveValidationOptions=saveValidationOptions;',saveState);
 
