@@ -46,8 +46,8 @@ test('duas builds reais geram identificadores diferentes sem mudar o formato do 
       const css=output.match(/href="(game\.[a-f0-9]{8}\.css)"/);
       assert.ok(js,'o HTML publicado deve apontar para o bundle JS versionado');
       assert.ok(css,'o HTML publicado deve apontar para o CSS versionado');
-      const runtimeCss=output.match(/<link\\b[^>]*href=[\"'](game\\.[a-f0-9]{8}\\.css)[\"']/i);
-      const runtimeJs=output.match(/\\bu:[\"'](game\\.[a-f0-9]{8}\\.js)[\"']/i);
+      const runtimeCss=output.match(/<link\b[^>]*href=["'](game\.[a-f0-9]{8}\.css)["']/i);
+      const runtimeJs=output.match(/\bu:["'](game\.[a-f0-9]{8}\.js)["']/i);
       assert.ok(runtimeCss,'o verificador em tempo de execução deve reconhecer o CSS da build real');
       assert.ok(runtimeJs,'o verificador em tempo de execução deve reconhecer o JS da build real');
       assert.equal(runtimeCss[1],css[1],'o verificador deve identificar o mesmo CSS produzido pelo build');
