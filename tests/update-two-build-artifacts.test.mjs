@@ -110,7 +110,7 @@ test('detector reconhece a segunda build real e só atualiza após validar o sav
       getElementById(id){return [...head.children,...body.children].find(node=>node.id===id)||null;},
       addEventListener(){}
     };
-    let saves=0,reloads=0;
+    let saves=0,reloads=0,htmlCalls=0,assetCalls=0,manifestCalls=0;
     const saved='valid-save';
     const context={
       window:{
@@ -126,7 +126,7 @@ test('detector reconhece a segunda build real e só atualiza após validar o sav
       console:{warn:()=>{}},
       fetch:async(url,options={})=>{
         const value=String(url);
-        if(value.endsWith('/version.json'))return {ok:true,json:async()=>newManifest};
+        if(value.endsWith('/version.json')){manifestCalls++;return {ok:true,json:async()=>newManifest};
         if(value.endsWith('/index.html'))return {ok:true,text:async()=>newHtml};
         if(options.method==='HEAD'&&(/\\.css$|\\.js$/).test(value))return {ok:true};
         throw new Error('recurso inesperado no teste: '+value);
@@ -135,7 +135,7 @@ test('detector reconhece a segunda build real e só atualiza após validar o sav
     vm.runInNewContext(updateSource,context);
     await new Promise(resolve=>setImmediate(resolve));
     const notice=body.children.find(node=>node.id==='mb-update-notice');
-    assert.ok(notice,'o detector deve exibir aviso ao reconhecer a segunda build');
+    assert.ok(notice,'o detector deve exibir aviso ao reconhecer a segunda build; fetches='+JSON.stringify({htmlCalls,assetCalls,manifestCalls}));
     assert.equal(notice.children[0].children[0].textContent,'Atualização disponível');
     assert.equal(saves,0,'detectar uma build não deve salvar automaticamente');
     assert.equal(reloads,0,'detectar uma build não deve recarregar automaticamente');
