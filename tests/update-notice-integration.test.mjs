@@ -41,7 +41,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   vm.runInNewContext(source,context);
   return {events,document,window};
 }
-async function settle(){await Promise.resolve();await Promise.resolve();await Promise.resolve();}
+async function settle(){await new Promise(resolve=>setImmediate(resolve));}
 
 function noticeOf(document){return document.body.children.find(x=>x.id==='mb-update-notice')||null;}
 function buttonOf(notice){return notice&&notice.children[1];}
