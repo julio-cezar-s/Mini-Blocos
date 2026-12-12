@@ -144,3 +144,4 @@
   setInterval(check,30000);
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')check();});
 })();
+// Build de validação em produção: alteração sem efeito no comportamento do jogo.
