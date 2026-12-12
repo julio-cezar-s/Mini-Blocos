@@ -162,14 +162,14 @@ test('falha real de gravação e rollback bloqueia a atualização sem recarrega
   vm.createContext(saveState);
   vm.runInContext(validationSource,saveState);
   const saveFunctions=[
-    section(saveSource,'function saveMeta(){','\\nfunction encodeWorldSync'),
-    section(saveSource,'function encodeWorldSync(source){','\\nfunction saveValidationOptions'),
-    section(saveSource,'function saveValidationOptions(){','\\nfunction saveWorldSync'),
-    section(saveSource,'function saveWorldSync(msg){','\\nlet saveWorker'),
+    section(saveSource,'function saveMeta(){','\nfunction encodeWorldSync'),
+    section(saveSource,'function encodeWorldSync(source){','\nfunction saveValidationOptions'),
+    section(saveSource,'function saveValidationOptions(){','\nfunction saveWorldSync'),
+    section(saveSource,'function saveWorldSync(msg){','\nlet saveWorker'),
     'function stopSaveWorker(){}',
     'let saveQueued=false,saveQueuedMsg=false;',
     section(saveSource,'function saveWorldEmergency(){','\\naddEventListener')
-  ].join('\\n');
+  ].join('\n');
   vm.runInContext(saveFunctions+';window.saveWorldEmergency=saveWorldEmergency;window.saveValidationOptions=saveValidationOptions;',saveState);
 
   const updateWindow={
