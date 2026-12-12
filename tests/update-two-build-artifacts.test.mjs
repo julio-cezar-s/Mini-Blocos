@@ -47,7 +47,7 @@ test('duas builds reais geram identificadores diferentes sem mudar o formato do 
       assert.ok(js,'o HTML publicado deve apontar para o bundle JS versionado');
       assert.ok(css,'o HTML publicado deve apontar para o CSS versionado');
       const htmlBuildId=output.match(/<meta name="miniblocos-build-id" content="([a-f0-9]{8})">/);
-      const htmlSaveFormat=output.match(/<meta name="miniblocos-save-format" content="(\\d+)">/);
+      const htmlSaveFormat=output.match(/<meta name="miniblocos-save-format" content="(\d+)">/);
       assert.ok(htmlBuildId,'o HTML deve receber o identificador real da build');
       assert.equal(htmlBuildId[1],manifest.buildId,'o HTML e o manifesto devem identificar a mesma build');
       assert.ok(!output.includes('__MINIBLOCOS_BUILD_ID__'),'o marcador de build não pode chegar ao site publicado');
