@@ -73,3 +73,12 @@ test('remove a primeira gravação quando não existe save anterior e a validaç
   assert.equal(api.writeAndVerify(storage,'world',invalid,expected),false);
   assert.equal(values.has('world'),false);
 });
+
+test('não deixa uma primeira gravação quando o armazenamento recusa por quota',()=>{
+  const values=new Map();
+  let removals=0;
+  const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:()=>{throw new Error('QuotaExceededError');},removeItem:k=>{removals++;values.delete(k);}};
+  assert.equal(api.writeAndVerify(storage,'world',valid,expected),false);
+  assert.equal(values.has('world'),false);
+  assert.equal(removals,1);
+});
