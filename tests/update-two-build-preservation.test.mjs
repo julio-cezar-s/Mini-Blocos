@@ -41,7 +41,7 @@ test('fluxo entre duas inicializações salva, atualiza e restaura o mesmo mundo
     noSave:false,SAVE_KEY:'miniblocos_v1',localStorage:storage,
     window:{},atob:value=>Buffer.from(value,'base64').toString('binary'),
     btoa:value=>Buffer.from(value,'binary').toString('base64'),
-    console
+    console,setInterval:()=>1
   };
   vm.createContext(saveState);
   vm.runInContext(validationSource,saveState);
