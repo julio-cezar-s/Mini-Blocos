@@ -74,6 +74,19 @@ test('remove a primeira gravação quando não existe save anterior e a validaç
   assert.equal(values.has('world'),false);
 });
 
+test('reverte gravação parcial quando setItem altera o armazenamento e depois lança erro',()=>{
+  const invalid=JSON.stringify({v:1,w:2,d:2,h:1,p:{},s:{},b:Buffer.from([0,1]).toString('base64')});
+  const emptyValues=new Map();
+  const emptyStorage={getItem:k=>emptyValues.has(k)?emptyValues.get(k):null,setItem:(k,v)=>{emptyValues.set(k,String(v));throw new Error('Falha após gravação parcial');},removeItem:k=>emptyValues.delete(k)};
+  assert.equal(api.writeAndVerify(emptyStorage,'world',invalid,expected),false);
+  assert.equal(emptyValues.has('world'),false);
+
+  const previousValues=new Map([['world','save-antigo']]);
+  const previousStorage={getItem:k=>previousValues.get(k)??null,setItem:(k,v)=>{previousValues.set(k,String(v));throw new Error('Falha após gravação parcial');},removeItem:k=>previousValues.delete(k)};
+  assert.equal(api.writeAndVerify(previousStorage,'world',invalid,expected),false);
+  assert.equal(previousValues.get('world'),'save-antigo');
+});
+
 test('não deixa uma primeira gravação quando o armazenamento recusa por quota',()=>{
   const values=new Map();
   let removals=0;
