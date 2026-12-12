@@ -22,8 +22,13 @@
         var formatMatch=html.match(/<meta\s+name=["']miniblocos-save-format["']\s+content=["'](\d+)["']/i);
         var cssMatch=html.match(/<link\b[^>]*href=["'](game\.[a-f0-9]{8}\.css)["']/i);
         var jsMatch=html.match(/\bu:["'](game\.[a-f0-9]{8}\.js)["']/i);
-        return !!(buildMatch&&formatMatch&&cssMatch&&jsMatch&&
-          buildMatch[1]===remote.buildId&&Number(formatMatch[1])===remote.saveFormatVersion);
+        if(!buildMatch||!formatMatch||!cssMatch||!jsMatch||
+          buildMatch[1]!==remote.buildId||Number(formatMatch[1])!==remote.saveFormatVersion)return false;
+        return Promise.all([cssMatch[1],jsMatch[1]].map(function(asset){
+          var assetUrl=new URL(asset,document.baseURI);
+          return fetch(assetUrl.href,{method:'HEAD',cache:'no-store'})
+            .then(function(response){return response.ok;});
+        })).then(function(results){return results.every(Boolean);});
       })
       .catch(function(error){console.warn('[MiniBlocos] publicação ainda não está consistente:',error);return false;});
   }
