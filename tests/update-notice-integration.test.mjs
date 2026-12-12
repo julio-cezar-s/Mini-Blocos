@@ -5,8 +5,10 @@ import vm from 'node:vm';
 
 const source=fs.readFileSync('js/ui/update-check.js','utf8');
 
-function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible',deferFetch=false,jsonError=null}={}){
-  const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],visibilityListener:null,resolveFetch:null};
+function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible',deferFetch=false,jsonError=null,publishedBuildId=remote.buildId,publishedFormat=remote.saveFormatVersion,htmlOk=true,htmlError=null,invalidAssets=false}={}){
+  const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],htmlCalls:0,visibilityListener:null,resolveFetch:null};
+  let deployedBuildId=publishedBuildId,deployedFormat=publishedFormat;
+  function publishedHtml(){return '<meta name="miniblocos-build-id" content="'+deployedBuildId+'"><meta name="miniblocos-save-format" content="'+deployedFormat+'"><link rel="stylesheet" href="game.1234abcd.css"><script>var FILES=[{u:"three.js"},{u:"'+(invalidAssets?'bundle.js':'game.1234abcd.js')+'"}]</script>';}
   class Element{
     constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
     appendChild(child){child.parentNode=this;this.children.push(child);return child;}
@@ -32,14 +34,14 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   };
   const context={
     window,document,URL,
-    fetch:(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});});return Promise.resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});},
+    fetch:(url,options)=>{if(String(url).endsWith('/index.html')){events.htmlCalls++;if(htmlError)return Promise.reject(htmlError);return Promise.resolve({ok:htmlOk,text:async()=>publishedHtml()});}events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});});return Promise.resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});},
     setInterval:(fn,ms)=>{events.interval=fn;events.intervalMs=ms;return 1;},
     localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
     location:{reload:()=>{events.reloads++;}},
     console:{warn:()=>{}}
   };
   vm.runInNewContext(source,context);
-  return {events,document,window};
+  return {events,document,window,setPublishedBuild:(buildId,format)=>{deployedBuildId=buildId;deployedFormat=format;}};
 }
 async function settle(){await new Promise(resolve=>setImmediate(resolve));}
 
@@ -133,6 +135,43 @@ test('JSON inválido no manifesto não derruba o detector e permite nova tentati
   await settle();
   assert.equal(env.events.fetchCalls.length,2,'o detector deve tentar novamente no próximo ciclo');
   assert.ok(noticeOf(env.document),'uma resposta válida posterior deve ser processada');
+});
+
+test('não oferece atualização enquanto o HTML publicado identifica outra build',async()=>{
+  const env=harness({publishedBuildId:'87654321'});
+  await settle();
+  assert.equal(noticeOf(env.document),null,'HTML de outra build não deve liberar atualização');
+  assert.equal(env.events.htmlCalls,1);
+  env.setPublishedBuild('12345678',1);
+  env.events.interval();
+  await settle();
+  assert.ok(noticeOf(env.document),'deve tentar novamente e liberar quando HTML e manifesto coincidirem');
+});
+
+test('não oferece atualização quando o formato declarado no HTML diverge do manifesto',async()=>{
+  const env=harness({publishedFormat:2});
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+  env.setPublishedBuild('12345678',1);
+  env.events.interval();
+  await settle();
+  assert.ok(noticeOf(env.document));
+});
+
+test('não oferece atualização se o HTML publicado não referencia bundles com hash',async()=>{
+  const env=harness({invalidAssets:true});
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+});
+
+test('falha ao consultar o HTML publicado permite nova tentativa',async()=>{
+  const env=harness({htmlError:new Error('HTML indisponível')});
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+  env.setPublishedBuild('12345678',1);
+  env.events.interval();
+  await settle();
+  assert.ok(noticeOf(env.document));
 });
 
 test('detecção exibe aviso e botão quando a versão nova tem formato compatível',async()=>{
