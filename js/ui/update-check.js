@@ -18,10 +18,10 @@
     return fetch(url.href,{cache:'no-store',headers:{Accept:'text/html'}})
       .then(function(response){if(!response.ok)throw new Error('HTTP '+response.status);return response.text();})
       .then(function(html){
-        var buildMatch=html.match(/<meta\\s+name=["']miniblocos-build-id["']\\s+content=["']([a-f0-9]{8})["']/i);
-        var formatMatch=html.match(/<meta\\s+name=["']miniblocos-save-format["']\\s+content=["'](\\d+)["']/i);
-        var cssMatch=html.match(/<link\\b[^>]*href=["'](game\\.[a-f0-9]{8}\\.css)["']/i);
-        var jsMatch=html.match(/\\bu:["'](game\\.[a-f0-9]{8}\\.js)["']/i);
+        var buildMatch=html.match(/<meta\s+name=["']miniblocos-build-id["']\s+content=["']([a-f0-9]{8})["']/i);
+        var formatMatch=html.match(/<meta\s+name=["']miniblocos-save-format["']\s+content=["'](\d+)["']/i);
+        var cssMatch=html.match(/<link\b[^>]*href=["'](game\.[a-f0-9]{8}\.css)["']/i);
+        var jsMatch=html.match(/\bu:["'](game\.[a-f0-9]{8}\.js)["']/i);
         return !!(buildMatch&&formatMatch&&cssMatch&&jsMatch&&
           buildMatch[1]===remote.buildId&&Number(formatMatch[1])===remote.saveFormatVersion);
       })
