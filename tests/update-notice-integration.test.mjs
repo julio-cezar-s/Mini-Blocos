@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=fs.readFileSync('js/ui/update-check.js','utf8');
 
-function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true}={}){
+function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null}={}){
   const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],visibilityListener:null};
   class Element{
     constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
@@ -32,7 +32,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   };
   const context={
     window,document,URL,
-    fetch:async(url,options)=>{events.fetchCalls.push({url,options});return {ok:true,json:async()=>remote};},
+    fetch:async(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))throw new Error('network unavailable');if(fetchError)throw fetchError;return {ok:httpOk,json:async()=>remote};},
     setInterval:(fn,ms)=>{events.interval=fn;events.intervalMs=ms;return 1;},
     localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
     location:{reload:()=>{events.reloads++;}},
@@ -68,6 +68,27 @@ test('verifica novamente quando o aplicativo volta para primeiro plano',async()=
   env.events.visibilityListener();
   await settle();
   assert.equal(env.events.fetchCalls.length,2);
+});
+
+test('falha temporária de rede não impede uma nova tentativa de detectar atualização',async()=>{
+  const env=harness({fetchSequence:count=>count===1});
+  await settle();
+  assert.equal(env.events.fetchCalls.length,1);
+  assert.equal(noticeOf(env.document),null);
+  env.events.interval();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,2);
+  assert.ok(noticeOf(env.document),'a segunda consulta deve detectar a atualização');
+});
+
+test('resposta HTTP com erro não exibe aviso e permite nova consulta',async()=>{
+  const env=harness({httpOk:false});
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+  env.events.interval();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,2);
+  assert.equal(noticeOf(env.document),null);
 });
 
 test('detecção exibe aviso e botão quando a versão nova tem formato compatível',async()=>{
