@@ -13,6 +13,21 @@
   }
   window.__miniblocosUpdateCompatibility=compatibility;
 
+  function verifyPublishedBuild(remote){
+    var url=new URL('index.html',document.baseURI);
+    return fetch(url.href,{cache:'no-store',headers:{Accept:'text/html'}})
+      .then(function(response){if(!response.ok)throw new Error('HTTP '+response.status);return response.text();})
+      .then(function(html){
+        var buildMatch=html.match(/<meta\\s+name=["']miniblocos-build-id["']\\s+content=["']([a-f0-9]{8})["']/i);
+        var formatMatch=html.match(/<meta\\s+name=["']miniblocos-save-format["']\\s+content=["'](\\d+)["']/i);
+        var cssMatch=html.match(/<link\\b[^>]*href=["'](game\\.[a-f0-9]{8}\\.css)["']/i);
+        var jsMatch=html.match(/\\bu:["'](game\\.[a-f0-9]{8}\\.js)["']/i);
+        return !!(buildMatch&&formatMatch&&cssMatch&&jsMatch&&
+          buildMatch[1]===remote.buildId&&Number(formatMatch[1])===remote.saveFormatVersion);
+      })
+      .catch(function(error){console.warn('[MiniBlocos] publicação ainda não está consistente:',error);return false;});
+  }
+
   var dismissedBuild='',notice=null,checking=false;
   function closeNotice(){
     if(notice&&notice.parentNode)notice.parentNode.removeChild(notice);
@@ -109,7 +124,12 @@
       .then(function(remote){
         if(!remote||typeof remote.gameVersion!=='string'||!/^[a-f0-9]{8}$/.test(remote.buildId||'')||
           !Number.isInteger(remote.saveFormatVersion)||remote.saveFormatVersion<1)return;
-        if(remote.buildId!==currentBuildId){var state=compatibility(remote,currentSaveFormat);if(state!=='invalid')showNotice(remote,state==='compatible');}
+        if(remote.buildId===currentBuildId)return;
+        return verifyPublishedBuild(remote).then(function(verified){
+          if(!verified)return;
+          var state=compatibility(remote,currentSaveFormat);
+          if(state!=='invalid')showNotice(remote,state==='compatible');
+        });
       })
       .catch(function(error){console.warn('[MiniBlocos] não foi possível verificar atualizações:',error);})
       .finally(function(){checking=false;});
