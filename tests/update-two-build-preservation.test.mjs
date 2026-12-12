@@ -131,3 +131,76 @@ test('fluxo entre duas inicializações salva, atualiza e restaura o mesmo mundo
   assert.equal(restored.bFull,true);
   assert.equal(storage.getItem('miniblocos_v1'),originalRaw,'o save original deve permanecer intacto após a restauração');
 });
+
+
+test('falha real de gravação e rollback bloqueia a atualização sem recarregar',()=>{
+  const values=new Map([['miniblocos_v1','save-antigo']]);
+  let writes=0,saveCalls=0,reloads=0;
+  const storage={
+    getItem:key=>values.has(key)?values.get(key):null,
+    setItem:(key,value)=>{
+      writes++;
+      if(writes===1){values.set(key,String(value));throw new Error('Falha após gravação parcial');}
+      throw new Error('Rollback indisponível');
+    },
+    removeItem:key=>values.delete(key)
+  };
+  const saveState={
+    W:2,D:1,H:1,SEED:123,
+    P:{x:1,y:2,z:0,yaw:0,pitch:0},
+    B:new Uint8Array([1,0]),T:{1:'Pedra'},
+    hp:20,food:20,air:10,meat:0,apples:0,cooked:0,dayT:0,
+    inv:{1:2},names:['Pedra'],cur:0,tool:0,bFull:false,arrows:0,
+    chests:{},bedPos:null,doors:[],
+    cooksToSave:()=>[],fuelLeft:0,furnsToSave:()=>[],
+    pin:null,waterToSave:()=>null,twToSave:()=>null,
+    noSave:false,SAVE_KEY:'miniblocos_v1',localStorage:storage,
+    window:{},atob:value=>Buffer.from(value,'base64').toString('binary'),
+    btoa:value=>Buffer.from(value,'binary').toString('base64'),
+    console:{error:()=>{}},setInterval:()=>1
+  };
+  vm.createContext(saveState);
+  vm.runInContext(validationSource,saveState);
+  const saveFunctions=[
+    section(saveSource,'function saveMeta(){','\\nfunction encodeWorldSync'),
+    section(saveSource,'function encodeWorldSync(source){','\\nfunction saveValidationOptions'),
+    section(saveSource,'function saveValidationOptions(){','\\nfunction saveWorldSync'),
+    section(saveSource,'function saveWorldSync(msg){','\\nlet saveWorker'),
+    'function stopSaveWorker(){}',
+    'let saveQueued=false,saveQueuedMsg=false;',
+    section(saveSource,'function saveWorldEmergency(){','\\naddEventListener')
+  ].join('\\n');
+  vm.runInContext(saveFunctions+';window.saveWorldEmergency=saveWorldEmergency;window.saveValidationOptions=saveValidationOptions;',saveState);
+
+  const updateWindow={
+    __worldBuildDone:true,
+    __mbGetUpdateBlockReason:()=> '',
+    saveWorldEmergency:()=>{saveCalls++;return saveState.window.saveWorldEmergency();},
+    saveValidationOptions:saveState.window.saveValidationOptions,
+    MBSaveValidation:saveState.window.MBSaveValidation
+  };
+  const head={appendChild:()=>{}},body={appendChild:()=>{}};
+  const document={
+    visibilityState:'hidden',baseURI:'https://miniblocos.test/game/',head,body,
+    querySelector:selector=>({content:selector.includes('save-format')?'1':'abcdef12'}),
+    createElement:tag=>({tagName:tag,appendChild:()=>{},setAttribute:()=>{},addEventListener:()=>{}}),
+    getElementById:()=>null,addEventListener:()=>{}
+  };
+  vm.runInNewContext(updateSource,{
+    window:updateWindow,document,URL,localStorage:storage,
+    location:{reload:()=>{reloads++;}},
+    fetch:()=>Promise.reject(new Error('rede não necessária neste teste')),
+    setInterval:()=>1,console:{warn:()=>{},error:()=>{}}
+  });
+  const button={disabled:false,textContent:'ATUALIZAR AGORA'};
+  const message={textContent:''};
+  updateWindow.__mbApplySafeUpdate(button,message,true,{buildId:'12345678',saveFormatVersion:1});
+
+  assert.equal(writes,2,'deve simular gravação parcial e tentativa de rollback');
+  assert.equal(saveCalls,1,'o atualizador deve executar o salvamento de emergência real');
+  assert.equal(reloads,0,'a página não pode recarregar se o salvamento falhar');
+  assert.equal(button.disabled,false,'o botão deve permitir nova tentativa');
+  assert.equal(button.textContent,'Tentar novamente');
+  assert.match(message.textContent,/Não foi possível confirmar o salvamento do mundo/);
+  assert.notEqual(values.get('miniblocos_v1'),'save-antigo','o teste deve confirmar que o cenário de rollback falhou de verdade');
+});
