@@ -80,7 +80,7 @@ test('detector reconhece a segunda build real e só atualiza após validar o sav
     fs.cpSync(root,first,copyOptions);
     fs.cpSync(root,second,copyOptions);
     const sourceHtml=fs.readFileSync(path.join(second,'index.html'),'utf8');
-    const lists=sourceHtml.match(/var CSS=\\[([\\s\\S]*?)\\],JS=\\[([\\s\\S]*?)\\];/);
+    const lists=sourceHtml.match(/var CSS=\[([\s\S]*?)\],JS=\[([\s\S]*?)\];/);
     assert.ok(lists,'a segunda build deve ter lista de bundles');
     const changed=lists[2].match(/'([^']+)'/);
     assert.ok(changed,'a segunda build deve conter um bundle JavaScript');
