@@ -65,3 +65,11 @@ test('não tenta remover o save se a leitura inicial do armazenamento falhar',()
   assert.equal(api.writeAndVerify(storage,'world',valid,expected),false);
   assert.equal(removed,false);
 });
+
+test('remove a primeira gravação quando não existe save anterior e a validação falha',()=>{
+  const values=new Map();
+  const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+  const invalid=JSON.stringify({v:1,w:2,d:2,h:1,p:{},s:{},b:Buffer.from([0,1]).toString('base64')});
+  assert.equal(api.writeAndVerify(storage,'world',invalid,expected),false);
+  assert.equal(values.has('world'),false);
+});
