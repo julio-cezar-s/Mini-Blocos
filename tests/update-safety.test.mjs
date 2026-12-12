@@ -53,7 +53,7 @@ test('código limpa estado de conexão pendente após falha, entrada e saída',(
 
 
 const updateSource=fs.readFileSync('js/ui/update-check.js','utf8');
-function updateEnv({blocked='',saveResult=true,valid=true,hasGate=true,worldBuildDone=true,readError=false,validationError=false}={}){
+function updateEnv({blocked='',guardState=null,saveResult=true,valid=true,hasGate=true,worldBuildDone=true,readError=false,validationError=false}={}){
   let reloads=0,saves=0;
   const stored='save-v1-validado';
   const window={
@@ -62,11 +62,13 @@ function updateEnv({blocked='',saveResult=true,valid=true,hasGate=true,worldBuil
     saveValidationOptions:()=>({w:1,d:1,h:1}),
     MBSaveValidation:{validate:(raw,expected)=>{if(validationError)throw new Error('validação interrompida');return raw===stored&&expected.w===1&&valid;}}
   };
-  if(hasGate)window.__mbGetUpdateBlockReason=()=>blocked;
+  if(hasGate&&!guardState)window.__mbGetUpdateBlockReason=()=>blocked;
   const document={visibilityState:'hidden',querySelector:selector=>({content:selector.indexOf('save-format')>=0?'1':'abcdef12'}),addEventListener:()=>{},getElementById:()=>null};
-  const location={reload:()=>{reloads++;}};
+  const location={search:guardState&&guardState.search||'',reload:()=>{reloads++;}};
   const localStorage={getItem:key=>{if(readError)throw new Error('Storage indisponível');return key==='miniblocos_v1'?stored:null;}};
-  vm.runInNewContext(updateSource,{window,document,location,localStorage,URL,fetch:()=>Promise.reject(new Error('unused')),setInterval:()=>0,console:{warn:()=>{},error:()=>{}}});
+  const context={window,document,location,localStorage,URL,URLSearchParams,NETQ:{get:key=>key==='sala'?(guardState&&guardState.room||''):null},netRecoveryAuto:guardState&&guardState.recoveryAuto||'',netAuto:guardState&&guardState.autoRoom||'',netOn:!!(guardState&&guardState.netOn),netReady:!!(guardState&&guardState.netReady),netCh:guardState&&guardState.channel||null,fetch:()=>Promise.reject(new Error('unused')),setInterval:()=>0,console:{warn:()=>{},error:()=>{}}};
+  if(guardState){window.__mbRecoveryInProgress=!!guardState.recovery;window.__mbOnlineConnectPending=!!guardState.pending;vm.runInNewContext(helper,context);}
+  vm.runInNewContext(updateSource,context);
   return {window,reloads:()=>reloads,saves:()=>saves};
 }
 function updateControls(){return {button:{disabled:false,textContent:''},message:{textContent:''}};}
@@ -87,6 +89,27 @@ test('bloqueia atualização quando o estado online ou recuperação está ativo
   assert.equal(ui.button.disabled,false);
   assert.match(ui.message.textContent,/Saia da sala online/);
 });
+test('integra o bloqueio real do multiplayer ao atualizador e não salva nem recarrega',()=>{
+  const scenarios=[
+    {state:{pending:true},message:/Saia da sala online/},
+    {state:{room:'ABC12'},message:/Saia da sala online/},
+    {state:{netOn:true},message:/Saia da sala online/},
+    {state:{netReady:true},message:/Saia da sala online/},
+    {state:{channel:{}},message:/Saia da sala online/},
+    {state:{recovery:true},message:/recuperação do mundo/},
+    {state:{recoveryAuto:'ABC12'},message:/recuperação do mundo/},
+    {state:{search:'?recover=ABC12'},message:/recuperação do mundo/}
+  ];
+  for(const scenario of scenarios){
+    const env=updateEnv({guardState:scenario.state}),ui=updateControls();
+    env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
+    assert.equal(env.saves(),0,'o bloqueio deve ocorrer antes de salvar');
+    assert.equal(env.reloads(),0,'o bloqueio deve impedir o reload');
+    assert.equal(ui.button.disabled,false,'o jogador deve poder tentar novamente após sair da sala');
+    assert.match(ui.message.textContent,scenario.message);
+  }
+});
+
 test('bloqueia atualização quando o salvamento de emergência falha',()=>{
   const env=updateEnv({saveResult:false}),ui=updateControls();
   env.window.__mbApplySafeUpdate(ui.button,ui.message,true,{buildId:'12345678'});
