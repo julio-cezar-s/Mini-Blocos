@@ -120,7 +120,7 @@ test('fluxo entre duas inicializações salva, atualiza e restaura o mesmo mundo
     pick:()=>{},setTool:()=>{},rebuildCells:()=>{},cooksFromSave:()=>{},
     furnsFromSave:()=>{},restorePin:()=>{},waterFromSave:()=>{},twFromSave:()=>{}
   };
-  const restoreSource=section(saveSource,'const _num=','\n'); 
+  const restoreSource=saveSource.slice(saveSource.indexOf('const _num='));
   vm.createContext(restored);
   vm.runInContext(restoreSource+';restoreState(globalThis.__saved);',restored);
   assert.equal(restored.hp,17);
