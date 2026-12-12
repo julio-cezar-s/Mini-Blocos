@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source=fs.readFileSync('js/ui/update-check.js','utf8');
 
 function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true}={}){
-  const events={reloads:0,saves:0,interval:null};
+  const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],visibilityListener:null};
   class Element{
     constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
     appendChild(child){child.parentNode=this;this.children.push(child);return child;}
@@ -21,7 +21,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
     querySelector(selector){return {content:selector.includes('save-format')?String(localFormat):localBuild};},
     createElement:tag=>new Element(tag),
     getElementById:id=>head.children.find(x=>x.id===id)||null,
-    addEventListener:()=>{}
+    addEventListener:(name,fn)=>{if(name==='visibilitychange')events.visibilityListener=fn;}
   };
   const window={
     __worldBuildDone:worldBuildDone,
@@ -32,8 +32,8 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   };
   const context={
     window,document,URL,
-    fetch:async()=>({ok:true,json:async()=>remote}),
-    setInterval:fn=>{events.interval=fn;return 1;},
+    fetch:async(url,options)=>{events.fetchCalls.push({url,options});return {ok:true,json:async()=>remote};},
+    setInterval:(fn,ms)=>{events.interval=fn;events.intervalMs=ms;return 1;},
     localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
     location:{reload:()=>{events.reloads++;}},
     console:{warn:()=>{}}
@@ -46,6 +46,29 @@ async function settle(){await Promise.resolve();await Promise.resolve();await Pr
 function noticeOf(document){return document.body.children.find(x=>x.id==='mb-update-notice')||null;}
 function buttonOf(notice){return notice&&notice.children[1];}
 function messageOf(notice){return notice&&notice.children[0].children[1];}
+
+test('consulta o manifesto sem cache e registra verificação periódica de 30 segundos',async()=>{
+  const env=harness();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,1,'deve verificar imediatamente ao iniciar');
+  assert.equal(env.events.fetchCalls[0].url,'https://miniblocos.test/game/version.json');
+  assert.equal(env.events.fetchCalls[0].options.cache,'no-store');
+  assert.equal(env.events.fetchCalls[0].options.headers.Accept,'application/json');
+  assert.equal(env.events.intervalMs,30000);
+  env.events.interval();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,2,'o polling deve consultar novamente');
+});
+
+test('verifica novamente quando o aplicativo volta para primeiro plano',async()=>{
+  const env=harness();
+  await settle();
+  assert.equal(typeof env.events.visibilityListener,'function');
+  env.document.visibilityState='visible';
+  env.events.visibilityListener();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,2);
+});
 
 test('detecção exibe aviso e botão quando a versão nova tem formato compatível',async()=>{
   const env=harness();
