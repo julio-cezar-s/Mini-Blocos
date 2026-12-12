@@ -5,8 +5,8 @@ import vm from 'node:vm';
 
 const source=fs.readFileSync('js/ui/update-check.js','utf8');
 
-function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible',deferFetch=false,jsonError=null,publishedBuildId=remote.buildId,publishedFormat=remote.saveFormatVersion,htmlOk=true,htmlError=null,invalidAssets=false}={}){
-  const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],htmlCalls:0,visibilityListener:null,resolveFetch:null};
+function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible',deferFetch=false,jsonError=null,publishedBuildId=remote.buildId,publishedFormat=remote.saveFormatVersion,htmlOk=true,htmlError=null,invalidAssets=false,assetOk=true}={}){
+  const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],htmlCalls:0,assetCalls:0,visibilityListener:null,resolveFetch:null};
   let deployedBuildId=publishedBuildId,deployedFormat=publishedFormat,deployedHtmlError=htmlError;
   function publishedHtml(){return '<meta name="miniblocos-build-id" content="'+deployedBuildId+'"><meta name="miniblocos-save-format" content="'+deployedFormat+'"><link rel="stylesheet" href="game.1234abcd.css"><script>var FILES=[{u:"three.js"},{u:"'+(invalidAssets?'bundle.js':'game.1234abcd.js')+'"}]</script>';}
   class Element{
@@ -34,14 +34,14 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   };
   const context={
     window,document,URL,
-    fetch:(url,options)=>{if(String(url).endsWith('/index.html')){events.htmlCalls++;if(deployedHtmlError)return Promise.reject(deployedHtmlError);return Promise.resolve({ok:htmlOk,text:async()=>publishedHtml()});}events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});});return Promise.resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});},
+    fetch:(url,options)=>{if(String(url).endsWith('/index.html')){events.htmlCalls++;if(deployedHtmlError)return Promise.reject(deployedHtmlError);return Promise.resolve({ok:htmlOk,text:async()=>publishedHtml()});}if(String(url).endsWith('.css')||String(url).endsWith('.js')){events.assetCalls++;return Promise.resolve({ok:assetOk});}events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});});return Promise.resolve({ok:httpOk,json:async()=>{if(typeof jsonError==='function'?jsonError():jsonError)throw new SyntaxError('Invalid JSON');return remote;}});},
     setInterval:(fn,ms)=>{events.interval=fn;events.intervalMs=ms;return 1;},
     localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
     location:{reload:()=>{events.reloads++;}},
     console:{warn:()=>{}}
   };
   vm.runInNewContext(source,context);
-  return {events,document,window,setPublishedBuild:(buildId,format)=>{deployedBuildId=buildId;deployedFormat=format;deployedHtmlError=null;}};
+  return {events,document,window,setPublishedBuild:(buildId,format)=>{deployedBuildId=buildId;deployedFormat=format;deployedHtmlError=null;},setAssetsAvailable:value=>{assetOk=value;}};
 }
 async function settle(){await new Promise(resolve=>setImmediate(resolve));}
 
@@ -162,6 +162,17 @@ test('não oferece atualização se o HTML publicado não referencia bundles com
   const env=harness({invalidAssets:true});
   await settle();
   assert.equal(noticeOf(env.document),null);
+});
+
+test('não oferece atualização quando um bundle publicado ainda não está disponível',async()=>{
+  const env=harness({assetOk:false});
+  await settle();
+  assert.equal(noticeOf(env.document),null);
+  assert.equal(env.events.assetCalls,2,'deve verificar os bundles CSS e JS');
+  env.setAssetsAvailable(true);
+  env.events.interval();
+  await settle();
+  assert.ok(noticeOf(env.document),'deve liberar quando os dois bundles estiverem disponíveis');
 });
 
 test('falha ao consultar o HTML publicado permite nova tentativa',async()=>{
