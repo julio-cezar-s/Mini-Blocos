@@ -46,6 +46,13 @@ test('duas builds reais geram identificadores diferentes sem mudar o formato do 
       const css=output.match(/href="(game\.[a-f0-9]{8}\.css)"/);
       assert.ok(js,'o HTML publicado deve apontar para o bundle JS versionado');
       assert.ok(css,'o HTML publicado deve apontar para o CSS versionado');
+      const htmlBuildId=output.match(/<meta name="miniblocos-build-id" content="([a-f0-9]{8})">/);
+      const htmlSaveFormat=output.match(/<meta name="miniblocos-save-format" content="(\\d+)">/);
+      assert.ok(htmlBuildId,'o HTML deve receber o identificador real da build');
+      assert.equal(htmlBuildId[1],manifest.buildId,'o HTML e o manifesto devem identificar a mesma build');
+      assert.ok(!output.includes('__MINIBLOCOS_BUILD_ID__'),'o marcador de build não pode chegar ao site publicado');
+      assert.ok(htmlSaveFormat,'o HTML deve declarar o formato do mundo');
+      assert.equal(Number(htmlSaveFormat[1]),manifest.saveFormatVersion,'o HTML e o manifesto devem declarar o mesmo formato do mundo');
       assert.ok(fs.existsSync(path.join(dir,'dist',js[1])),'o bundle JS referenciado deve existir');
       assert.ok(fs.existsSync(path.join(dir,'dist',css[1])),'o bundle CSS referenciado deve existir');
       assert.equal(manifest.saveFormatVersion,1);
