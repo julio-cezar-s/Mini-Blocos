@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=fs.readFileSync('js/ui/update-check.js','utf8');
 
-function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible',deferFetch=false}={}){
+function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible',deferFetch=false,jsonError=null}={}){
   const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],visibilityListener:null,resolveFetch:null};
   class Element{
     constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
@@ -32,7 +32,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   };
   const context={
     window,document,URL,
-    fetch:(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>remote});});return Promise.resolve({ok:httpOk,json:async()=>remote});},
+    fetch:(url,options)=>{events.fetchCalls.push({url,options});if(fetchSequence&&fetchSequence(events.fetchCalls.length))return Promise.reject(new Error('network unavailable'));if(fetchError)return Promise.reject(fetchError);if(deferFetch)return new Promise(resolve=>{events.resolveFetch=()=>resolve({ok:httpOk,json:async()=>{if(jsonError)throw jsonError;return remote;}});});return Promise.resolve({ok:httpOk,json:async()=>{if(jsonError)throw jsonError;return remote;}});},
     setInterval:(fn,ms)=>{events.interval=fn;events.intervalMs=ms;return 1;},
     localStorage:{getItem:key=>key==='miniblocos_v1'?'valid-save':null},
     location:{reload:()=>{events.reloads++;}},
@@ -121,6 +121,17 @@ test('resposta HTTP com erro não exibe aviso e permite nova consulta',async()=>
   await settle();
   assert.equal(env.events.fetchCalls.length,2);
   assert.equal(noticeOf(env.document),null);
+});
+
+
+test('JSON inválido no manifesto não derruba o detector e permite nova tentativa',async()=>{
+  const env=harness({jsonError:new SyntaxError('Unexpected token')});
+  await settle();
+  assert.equal(noticeOf(env.document),null,'manifesto malformado não deve exibir aviso');
+  env.events.interval();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,2,'o detector deve tentar novamente no próximo ciclo');
+  assert.ok(noticeOf(env.document),'uma resposta válida posterior deve ser processada');
 });
 
 test('detecção exibe aviso e botão quando a versão nova tem formato compatível',async()=>{
