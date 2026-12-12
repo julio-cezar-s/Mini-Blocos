@@ -39,6 +39,14 @@ test('restaura o save anterior se a leitura de retorno divergir',()=>{
   assert.equal(api.writeAndVerify(storage,'world',valid,expected),false);
   assert.equal(values.get('world'),'save-antigo');
 });
+test('restaura o save anterior quando o conteúdo gravado falha na validação de integridade',()=>{
+  const values=new Map([['world','save-antigo']]);
+  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+  const invalid=JSON.stringify({v:1,w:2,d:2,h:1,p:{},s:{},b:Buffer.from([0,1]).toString('base64')});
+  assert.equal(api.writeAndVerify(storage,'world',invalid,expected),false);
+  assert.equal(values.get('world'),'save-antigo');
+});
+
 test('preserva save anterior quando localStorage lança erro de quota',()=>{
   const values=new Map([['world','save-antigo']]);
   const storage={getItem:k=>values.get(k)??null,setItem:()=>{throw new Error('QuotaExceededError');},removeItem:k=>values.delete(k)};
