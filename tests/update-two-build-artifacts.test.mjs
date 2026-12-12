@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
 
 test('duas builds reais geram identificadores diferentes sem mudar o formato do mundo',()=>{
