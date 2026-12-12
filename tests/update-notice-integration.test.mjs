@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=fs.readFileSync('js/ui/update-check.js','utf8');
 
-function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null}={}){
+function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersion:1},localBuild='abcdef12',localFormat=1,saveResult=true,valid=true,blocked='',worldBuildDone=true,fetchError=null,httpOk=true,fetchSequence=null,visibility='visible'}={}){
   const events={reloads:0,saves:0,interval:null,intervalMs:null,fetchCalls:[],visibilityListener:null};
   class Element{
     constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
@@ -17,7 +17,7 @@ function harness({remote={gameVersion:'1.0.1',buildId:'12345678',saveFormatVersi
   }
   const head=new Element('head'),body=new Element('body');
   const document={
-    visibilityState:'visible',baseURI:'https://miniblocos.test/game/',head,body,
+    visibilityState:visibility,baseURI:'https://miniblocos.test/game/',head,body,
     querySelector(selector){return {content:selector.includes('save-format')?String(localFormat):localBuild};},
     createElement:tag=>new Element(tag),
     getElementById:id=>head.children.find(x=>x.id===id)||null,
@@ -68,6 +68,21 @@ test('verifica novamente quando o aplicativo volta para primeiro plano',async()=
   env.events.visibilityListener();
   await settle();
   assert.equal(env.events.fetchCalls.length,2);
+});
+
+test('não consulta o manifesto enquanto o aplicativo está em segundo plano e retoma ao voltar',async()=>{
+  const env=harness({visibility:'hidden'});
+  await settle();
+  assert.equal(env.events.fetchCalls.length,0,'a consulta inicial deve ser ignorada enquanto oculto');
+  env.events.interval();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,0,'o polling não deve consultar enquanto oculto');
+  assert.equal(noticeOf(env.document),null);
+  env.document.visibilityState='visible';
+  env.events.visibilityListener();
+  await settle();
+  assert.equal(env.events.fetchCalls.length,1,'deve consultar assim que voltar ao primeiro plano');
+  assert.ok(noticeOf(env.document),'deve detectar a atualização ao voltar');
 });
 
 test('falha temporária de rede não impede uma nova tentativa de detectar atualização',async()=>{
