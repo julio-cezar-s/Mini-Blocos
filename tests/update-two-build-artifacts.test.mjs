@@ -67,3 +67,83 @@ test('duas builds reais geram identificadores diferentes sem mudar o formato do 
     fs.rmSync(temp,{recursive:true,force:true});
   }
 });
+
+
+test('detector reconhece a segunda build real e só atualiza após validar o save',async()=>{
+  const root=process.cwd();
+  const updateSource=fs.readFileSync(path.join(root,'js/ui/update-check.js'),'utf8');
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'miniblocos-update-runtime-'));
+  const first=path.join(temp,'build-a');
+  const second=path.join(temp,'build-b');
+  const copyOptions={recursive:true,filter:source=>!path.relative(root,source).split(path.sep).some(part=>part==='.git'||part==='node_modules'||part==='dist')};
+  try{
+    fs.cpSync(root,first,copyOptions);
+    fs.cpSync(root,second,copyOptions);
+    const sourceHtml=fs.readFileSync(path.join(second,'index.html'),'utf8');
+    const lists=sourceHtml.match(/var CSS=\\[([\\s\\S]*?)\\],JS=\\[([\\s\\S]*?)\\];/);
+    assert.ok(lists,'a segunda build deve ter lista de bundles');
+    const changed=lists[2].match(/'([^']+)'/);
+    assert.ok(changed,'a segunda build deve conter um bundle JavaScript');
+    fs.appendFileSync(path.join(second,changed[1]),'\\n// build exclusiva para teste integrado do detector.\\n');
+    execFileSync(process.execPath,['build.mjs'],{cwd:first,stdio:'pipe'});
+    execFileSync(process.execPath,['build.mjs'],{cwd:second,stdio:'pipe'});
+    const oldManifest=JSON.parse(fs.readFileSync(path.join(first,'dist/version.json'),'utf8'));
+    const newManifest=JSON.parse(fs.readFileSync(path.join(second,'dist/version.json'),'utf8'));
+    const oldHtml=fs.readFileSync(path.join(first,'dist/index.html'),'utf8');
+    const newHtml=fs.readFileSync(path.join(second,'dist/index.html'),'utf8');
+    assert.notEqual(oldManifest.buildId,newManifest.buildId);
+
+    class Element{
+      constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.parentNode=null;this.textContent='';this.disabled=false;this.attributes={};}
+      appendChild(child){child.parentNode=this;this.children.push(child);return child;}
+      removeChild(child){this.children=this.children.filter(item=>item!==child);child.parentNode=null;return child;}
+      setAttribute(key,value){this.attributes[key]=value;}
+      addEventListener(name,fn){this.listeners[name]=fn;}
+      click(){if(this.listeners.click)this.listeners.click();}
+    }
+    const head=new Element('head'),body=new Element('body');
+    const document={
+      visibilityState:'visible',baseURI:'https://miniblocos.test/game/',head,body,
+      querySelector(selector){return {content:selector.includes('save-format')?String(oldManifest.saveFormatVersion):oldManifest.buildId};},
+      createElement:tag=>new Element(tag),
+      getElementById(id){return [...head.children,...body.children].find(node=>node.id===id)||null;},
+      addEventListener(){}
+    };
+    let saves=0,reloads=0;
+    const saved='valid-save';
+    const context={
+      window:{
+        __worldBuildDone:true,
+        __mbGetUpdateBlockReason:()=> '',
+        saveWorldEmergency:()=>{saves++;return true;},
+        saveValidationOptions:()=>({format:1}),
+        MBSaveValidation:{validate:(raw,options)=>raw===saved&&options.format===1}
+      },
+      document,URL,localStorage:{getItem:key=>key==='miniblocos_v1'?saved:null},
+      location:{reload:()=>{reloads++;}},
+      setInterval:()=>1,
+      console:{warn:()=>{}},
+      fetch:async(url,options={})=>{
+        const value=String(url);
+        if(value.endsWith('/version.json'))return {ok:true,json:async()=>newManifest};
+        if(value.endsWith('/index.html'))return {ok:true,text:async()=>newHtml};
+        if(options.method==='HEAD'&&(/\\.css$|\\.js$/).test(value))return {ok:true};
+        throw new Error('recurso inesperado no teste: '+value);
+      }
+    };
+    vm.runInNewContext(updateSource,context);
+    await new Promise(resolve=>setImmediate(resolve));
+    const notice=body.children.find(node=>node.id==='mb-update-notice');
+    assert.ok(notice,'o detector deve exibir aviso ao reconhecer a segunda build');
+    assert.equal(notice.children[0].children[0].textContent,'Atualização disponível');
+    assert.equal(saves,0,'detectar uma build não deve salvar automaticamente');
+    assert.equal(reloads,0,'detectar uma build não deve recarregar automaticamente');
+    notice.children[1].click();
+    assert.equal(saves,1,'a confirmação deve executar o salvamento de emergência');
+    assert.equal(reloads,1,'o reload só pode ocorrer após a validação do save');
+    assert.equal(oldManifest.saveFormatVersion,newManifest.saveFormatVersion,'as builds devem manter o formato do mundo');
+    assert.ok(oldHtml.includes(oldManifest.buildId)&&newHtml.includes(newManifest.buildId),'cada HTML deve identificar sua própria build');
+  }finally{
+    fs.rmSync(temp,{recursive:true,force:true});
+  }
+});
