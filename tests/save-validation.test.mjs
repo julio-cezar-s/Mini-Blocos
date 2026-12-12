@@ -95,3 +95,25 @@ test('não deixa uma primeira gravação quando o armazenamento recusa por quota
   assert.equal(values.has('world'),false);
   assert.equal(removals,1);
 });
+test('retorna falha e registra quando o rollback também falha',()=>{
+  const values=new Map([['world','save-antigo']]);
+  let writes=0;
+  const storage={
+    getItem:k=>values.get(k)??null,
+    setItem:(k,v)=>{
+      writes++;
+      if(writes===1){values.set(k,String(v));throw new Error('Falha após gravação parcial');}
+      throw new Error('Rollback indisponível');
+    },
+    removeItem:k=>values.delete(k)
+  };
+  const errors=[];
+  const originalError=console.error;
+  console.error=(...args)=>errors.push(args);
+  try{
+    assert.equal(api.writeAndVerify(storage,'world',valid,expected),false);
+  }finally{console.error=originalError;}
+  assert.equal(values.get('world'),valid);
+  assert.equal(errors.some(args=>String(args[0]).includes('não foi possível restaurar')),true);
+  assert.equal(errors.some(args=>String(args[0]).includes('falha ao gravar/verificar')),true);
+});
