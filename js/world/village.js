@@ -1,4 +1,5 @@
 /* MiniBlocos · Aldeia nômade: acha um terreno plano, nivela e constrói a VILA: 12 casas (anel interno e externo), praça com fogueira, poço, estradas com lampiões e hortas de abóbora
+const __mbVillageStart=performance.now();
    Carrega DEPOIS de js/storage/load-world.js e ANTES de js/main.js (a fogueira e os lampiões são ligados no main.js).
    O resultado fica em VILLAGE ({cx,cz,y0,R,doors,farms}); os nômades (js/entities/nomads.js) nascem a partir dele (1 por casa + 1 na fogueira). */
 const VILLAGE=(function(){
@@ -151,5 +152,8 @@ const VILLAGE=(function(){
   if(need){farmCells=build(site);if(!noSave){try{localStorage.setItem(VKEY,JSON.stringify({cx:site.cx,cz:site.cz,y0:site.y0,R:R,t:Date.now(),farms:farmCells}));}catch(e){}}}
   // só conta as casas que existem de verdade (mundo salvo com a aldeia antiga tem só as 5 primeiras)
   const alive=houses(site).filter(h=>{const p=loc(h,-2,-2);return get(p[0],site.y0+1,p[1])===16;});
+  window.__mbStartupMetrics=window.__mbStartupMetrics||{};
+  window.__mbStartupMetrics.villageMs=+(performance.now()-__mbVillageStart).toFixed(1);
+  console.info('[MiniBlocos] preparação da aldeia:',window.__mbStartupMetrics.villageMs+' ms');
   return{cx:site.cx+.5,cz:site.cz+.5,y0:site.y0,R,doors:alive.map(h=>({x:h.x+h.fx*5+.5,z:h.z+h.fz*5+.5})),houses:alive.map(h=>({x:h.x+.5,z:h.z+.5,fx:h.fx,fz:h.fz})),farms:farmCells};   // houses: centro e direção da porta de cada casa
 })();
