@@ -23,6 +23,19 @@ build((done,total)=>{
   window.__mbStartupMetrics.restoreMs=+(performance.now()-__mbRestoreStart).toFixed(1);
   window.__mbStartupMetrics.startupTotalMs=+(performance.now()-__mbMainStart).toFixed(1);
   console.info('[MiniBlocos] diagnóstico de inicialização:',JSON.stringify(window.__mbStartupMetrics));
+  window.__mbStartupMetrics.totalMeasuredMs=+(
+    (window.__mbStartupMetrics.terrainMs||0)+
+    (window.__mbStartupMetrics.villageMs||0)+
+    (window.__mbStartupMetrics.startupTotalMs||0)
+  ).toFixed(1);
+  if(new URLSearchParams(location.search).get('debugPerf')==='1'){
+    const panel=document.createElement('section');
+    panel.id='mb-perf-report';
+    panel.style.cssText='position:fixed;z-index:10050;top:8px;left:8px;right:8px;max-height:42vh;overflow:auto;padding:12px;border:1px solid #65d36e;border-radius:10px;background:#07130fee;color:#fff;font:12px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:auto';
+    const labels={terrainMs:'Geração do terreno',villageMs:'Preparação da aldeia',floorRepairMs:'Correção do fundo',chunkBuildMs:'Montagem dos chunks',restoreMs:'Restauração do save',startupTotalMs:'Inicialização após scripts',totalMeasuredMs:'Total aproximado medido'};
+    panel.textContent='DIAGNÓSTICO DE DESEMPENHO\\n'+Object.keys(labels).map(k=>labels[k]+': '+(window.__mbStartupMetrics[k]??'não medido')+' ms').join('\\n')+'\\n\\nEnvie uma captura desta tela.';
+    document.body.appendChild(panel);
+  }
   window.__worldBuildDone=true;
   requestAnimationFrame(loop);
 });
