@@ -1,4 +1,5 @@
 /* MiniBlocos · Geração do terreno: biomas, cavernas, minérios, rio, árvores, spawn */
+const __mbTerrainStart=performance.now();
 // terreno (biomas, cavernas, minérios)
 const NETQ=new URLSearchParams(location.search);   // ?sala=CODIGO&seed=N ou ?recover=CODIGO&seed=N
 const NETSEEDROOM=NETQ.get('sala')||NETQ.get('recover');
@@ -79,3 +80,6 @@ for(let x=3;x<W-3;x++)for(let z=3;z<D-3;z++){
 }
 function spawnSpot(){for(let r=0;r<45;r++)for(let a=0;a<12;a++){const x=Math.floor(W/2+Math.cos(a*.52)*r),z=Math.floor(D/2+Math.sin(a*.52)*r);
   for(let y=H-1;y>=0;y--){const t=B[idx(x,y,z)];if(t){if(t!==8&&t!==5&&t!==4&&t!==13&&y>WL+1&&y===hm[x*D+z])return[x+.5,z+.5];break;}}}return[W/2,D/2];}
+window.__mbStartupMetrics=window.__mbStartupMetrics||{};
+window.__mbStartupMetrics.terrainMs=+(performance.now()-__mbTerrainStart).toFixed(1);
+console.info('[MiniBlocos] geração do terreno:',window.__mbStartupMetrics.terrainMs+' ms');
