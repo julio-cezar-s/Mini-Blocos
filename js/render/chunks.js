@@ -37,13 +37,16 @@ function buildChunk(cx,cz){
     if((t===20||t===21)&&doorCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf)){if(__perf)__perf.specialCells++;continue;}
     if(t===60){if(__perf)__perf.specialCells++;fenceCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
     if(t>=62&&t<=67){if(__perf)__perf.specialCells++;gateCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
+    // Lê os seis vizinhos uma única vez e reutiliza os valores na oclusão e nas faces.
+    const i0=x+z*W+y*WD,
+      nb0=x<W-1?B[i0+1]:0,nb1=x>0?B[i0-1]:0,
+      nb2=y<H-1?B[i0+WD]:0,nb3=y>0?B[i0-WD]:0,
+      nb4=z<D-1?B[i0+W]:0,nb5=z>0?B[i0-W]:0;
     // célula totalmente cercada por blocos opacos: nenhuma face visível (a maioria das células do subsolo)
-    if(t!==8&&x>0&&x<W-1&&y>0&&y<H-1&&z>0&&z<D-1){const i0=x+z*W+y*WD;
-      if(OPQ(B[i0+1],t)&&OPQ(B[i0-1],t)&&OPQ(B[i0+W],t)&&OPQ(B[i0-W],t)&&OPQ(B[i0+WD],t)&&OPQ(B[i0-WD],t))continue;}
+    if(t!==8&&OPQ(nb0,t)&&OPQ(nb1,t)&&OPQ(nb2,t)&&OPQ(nb3,t)&&OPQ(nb4,t)&&OPQ(nb5,t))continue;
     const v=cellV(x,y,z);   // variação de brilho por bloco (só calculada para células com alguma face visível)
-    const i0=x+z*W+y*WD;
     for(let fi=0;fi<6;fi++){if(__perf)__perf.facesChecked++;const FC=FACES[fi],n=FC[0],cs=FC[1],sh=FC[2],ci=FC[3];
-      const nb=fi===0?(x<W-1?B[i0+1]:0):fi===1?(x>0?B[i0-1]:0):fi===2?(y<H-1?B[i0+WD]:0):fi===3?(y>0?B[i0-WD]:0):fi===4?(z<D-1?B[i0+W]:0):(z>0?B[i0-W]:0);if(t===8?nb!==0:(nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb)))continue;if(y===0&&n[1]<0)continue;if(__perf)__perf.facesVisible++;
+      const nb=fi===0?nb0:fi===1?nb1:fi===2?nb2:fi===3?nb3:fi===4?nb4:nb5;if(t===8?nb!==0:(nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb)))continue;if(y===0&&n[1]<0)continue;if(__perf)__perf.facesVisible++;
       const k=col[t][ci],f=sh*v,pp=t===8?wp:p,cc=t===8?wc:c,dy=t===8?-.12:0;const fb=fireB(x,y,z,n);
       if(t!==8){const tile=TILE(t,ci),side=n[1]===0;
         for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,n,cs[k]);
