@@ -9,7 +9,7 @@ const OPQ=(nb,t)=>nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<2
 // oclusão ambiente: escurece cantos e encontros de blocos
 const AOV=[.55,.72,.88,1],aoF=[1,1,1,1];
 const aoOcc=(x,y,z)=>{const b=get(x,y,z);return(b&&b!==8&&b!==17&&b!==20&&b!==21&&(b<60||b>67)&&(b<26||b>33)&&(b<52||b>59))?1:0;};
-function aoAt(x,y,z,n,q){const t1=n[0]?1:0,t2=n[2]?1:2,d1=q[t1]*2-1,d2=q[t2]*2-1,bx=x+n[0],by=y+n[1],bz=z+n[2],
+function aoAt(x,y,z,n,q){if(window.__mbPerfDebug)window.__mbChunkMetrics.aoCalls++;const t1=n[0]?1:0,t2=n[2]?1:2,d1=q[t1]*2-1,d2=q[t2]*2-1,bx=x+n[0],by=y+n[1],bz=z+n[2],
   dx1=t1===0?d1:0,dy1=t1===1?d1:0,dy2=t2===1?d2:0,dz2=t2===2?d2:0,
   s1=aoOcc(bx+dx1,by+dy1,bz),s2=aoOcc(bx,by+dy2,bz+dz2),c=aoOcc(bx+dx1,by+dy1+dy2,bz+dz2);
   return AOV[(s1&&s2)?0:3-(s1+s2+c)];}
@@ -26,18 +26,20 @@ function buildChunk(cx,cz){
   const __cellStart=__perf?performance.now():0;
   const p=[],c=[],wp=[],wc=[],wu=[],tp=[],tc=[],tu=[],pf=[],wf=[],tf=[];
   for(let y=0;y<H;y++)for(let z=cz*CS;z<cz*CS+CS;z++)for(let x=cx*CS;x<cx*CS+CS;x++){
+    if(__perf)__perf.cellsExamined++;
     const t=B[idx(x,y,z)];if(!t)continue;
-    if(t>=26&&t<=33){shapeCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
-    if(t>=52&&t<=59){hatchCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
-    if((t===20||t===21)&&doorCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf))continue;
-    if(t===60){fenceCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
-    if(t>=62&&t<=67){gateCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
+    if(__perf)__perf.occupiedCells++;
+    if(t>=26&&t<=33){if(__perf)__perf.specialCells++;shapeCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
+    if(t>=52&&t<=59){if(__perf)__perf.specialCells++;hatchCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
+    if((t===20||t===21)&&doorCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf)){if(__perf)__perf.specialCells++;continue;}
+    if(t===60){if(__perf)__perf.specialCells++;fenceCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
+    if(t>=62&&t<=67){if(__perf)__perf.specialCells++;gateCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
     // célula totalmente cercada por blocos opacos: nenhuma face visível (a maioria das células do subsolo)
     if(t!==8&&x>0&&x<W-1&&y>0&&y<H-1&&z>0&&z<D-1){const i0=x+z*W+y*WD;
       if(OPQ(B[i0+1],t)&&OPQ(B[i0-1],t)&&OPQ(B[i0+W],t)&&OPQ(B[i0-W],t)&&OPQ(B[i0+WD],t)&&OPQ(B[i0-WD],t))continue;}
     const v=cellV(x,y,z);   // variação de brilho por bloco (só calculada para células com alguma face visível)
-    for(let fi=0;fi<6;fi++){const FC=FACES[fi],n=FC[0],cs=FC[1],sh=FC[2],ci=FC[3];
-      const nb=get(x+n[0],y+n[1],z+n[2]);if(t===8?nb!==0:(nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb)))continue;if(y===0&&n[1]<0)continue;
+    for(let fi=0;fi<6;fi++){if(__perf)__perf.facesChecked++;const FC=FACES[fi],n=FC[0],cs=FC[1],sh=FC[2],ci=FC[3];
+      const nb=get(x+n[0],y+n[1],z+n[2]);if(t===8?nb!==0:(nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb)))continue;if(y===0&&n[1]<0)continue;if(__perf)__perf.facesVisible++;
       const k=col[t][ci],f=sh*v,pp=t===8?wp:p,cc=t===8?wc:c,dy=t===8?-.12:0;const fb=fireB(x,y,z,n);
       if(t!==8){const tile=TILE(t,ci),side=n[1]===0;
         for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,n,cs[k]);
@@ -67,16 +69,17 @@ function buildChunk(cx,cz){
 function build(onProgress,onDone,onError){
   // Instrumentação somente no modo debugPerf; não altera o caminho normal.
   window.__mbPerfDebug=new URLSearchParams(location.search).get('debugPerf')==='1';
-  if(window.__mbPerfDebug)window.__mbChunkMetrics={fireFilterMs:0,cellScanMs:0,meshCreateMs:0,entityScanMs:0,chunks:0,vertices:0};
+  if(window.__mbPerfDebug)window.__mbChunkMetrics={fireFilterMs:0,cellScanMs:0,meshCreateMs:0,entityScanMs:0,chunks:0,vertices:0,cellsExamined:0,occupiedCells:0,facesChecked:0,facesVisible:0,aoCalls:0,specialCells:0,stepWorkMs:0,frameWaitMs:0,frames:0,maxStepMs:0};
   // Monta primeiro os chunks próximos ao ponto inicial e distribui o trabalho entre frames.
   const sp=spawnSpot(),queue=[];
   for(let cx=0;cx<W/CS;cx++)for(let cz=0;cz<D/CS;cz++)
     queue.push({cx,cz,d:Math.hypot(cx*CS+CS/2-sp[0],cz*CS+CS/2-sp[1])});
   queue.sort((a,b)=>a.d-b.d);
-  let i=0;
+  let i=0,__lastStepEnd=0;
   function step(){
     try{
       const start=performance.now();
+      if(window.__mbPerfDebug){const m=window.__mbChunkMetrics;m.frames++;if(__lastStepEnd)m.frameWaitMs+=Math.max(0,start-__lastStepEnd);}
       do{
         const q=queue[i++];
         // Objetos de fogo e lampiões também são inicializados por região,
@@ -90,6 +93,7 @@ function build(onProgress,onDone,onError){
         buildChunk(q.cx,q.cz);
         if(onProgress)onProgress(i,queue.length);
       }while(i<queue.length&&performance.now()-start<8);
+      if(window.__mbPerfDebug){const m=window.__mbChunkMetrics,work=performance.now()-start;m.stepWorkMs+=work;m.maxStepMs=Math.max(m.maxStepMs,work);__lastStepEnd=performance.now();}
       if(i<queue.length)requestAnimationFrame(step);
       else {if(window.__mbPerfDebug)console.info('[MiniBlocos] diagnóstico interno dos chunks:',JSON.stringify(window.__mbChunkMetrics));if(onDone)onDone();}
     }catch(error){
