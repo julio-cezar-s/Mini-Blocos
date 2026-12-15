@@ -1,7 +1,7 @@
 /* MiniBlocos · Aldeia nômade: acha um terreno plano, nivela e constrói a VILA: 12 casas (anel interno e externo), praça com fogueira, poço, estradas com lampiões e hortas de abóbora
-const __mbVillageStart=performance.now();
    Carrega DEPOIS de js/storage/load-world.js e ANTES de js/main.js (a fogueira e os lampiões são ligados no main.js).
    O resultado fica em VILLAGE ({cx,cz,y0,R,doors,farms}); os nômades (js/entities/nomads.js) nascem a partir dele (1 por casa + 1 na fogueira). */
+const __mbVillageStart=performance.now();
 const VILLAGE=(function(){
   let R=30;                                     // raio do terreno nivelado (blocos): 30 = vila grande (12 casas); 18 = versão compacta (5 casas) quando o terreno é acidentado demais
   const VKEY='miniblocos_aldeia_'+SEED;         // guarda onde a aldeia foi feita (mundos salvos)
