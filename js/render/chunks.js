@@ -30,7 +30,8 @@ function buildChunk(cx,cz){
   const p=[],c=[],wp=[],wc=[],wu=[],tp=[],tc=[],tu=[],pf=[],wf=[],tf=[];
   for(let y=0;y<H;y++)for(let z=cz*CS;z<cz*CS+CS;z++)for(let x=cx*CS;x<cx*CS+CS;x++){
     if(__perf)__perf.cellsExamined++;
-    const t=B[idx(x,y,z)];if(!t)continue;
+    const row=y*WD+z*W;
+    const t=B[row+x];if(!t)continue;
     if(__perf)__perf.occupiedCells++;
     if(t>=26&&t<=33){if(__perf)__perf.specialCells++;shapeCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
     if(t>=52&&t<=59){if(__perf)__perf.specialCells++;hatchCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
@@ -93,7 +94,8 @@ function build(onProgress,onDone,onError){
         // evitando uma varredura síncrona de todo o mundo antes da montagem.
         const __entityStart=window.__mbPerfDebug?performance.now():0;
         for(let y=0;y<H;y++)for(let z=q.cz*CS;z<(q.cz+1)*CS;z++)for(let x=q.cx*CS;x<(q.cx+1)*CS;x++){
-          const t=B[idx(x,y,z)];
+          const row=y*WD+z*W;
+          const t=B[row+x];
           if(t===14)addFire(x,y,z);else if(t===15)addLamp(x,y,z);
         }
         if(window.__mbPerfDebug)window.__mbChunkMetrics.entityScanMs+=performance.now()-__entityStart;
