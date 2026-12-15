@@ -34,8 +34,8 @@ build((done,total)=>{
     panel.style.cssText='position:fixed;z-index:10050;top:8px;left:8px;right:8px;max-height:42vh;overflow:auto;padding:12px;border:1px solid #65d36e;border-radius:10px;background:#07130fee;color:#fff;font:12px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:auto';
     const labels={terrainMs:'Geração do terreno',villageMs:'Preparação da aldeia',floorRepairMs:'Correção do fundo',chunkBuildMs:'Montagem dos chunks',restoreMs:'Restauração do save',startupTotalMs:'Inicialização após scripts',totalMeasuredMs:'Total aproximado medido'};
     const cm=window.__mbChunkMetrics||{};
-    const detail=['Filtro de fogueiras/lampiões: '+(cm.fireFilterMs??'não medido').toFixed?.(1)+' ms','Varredura de células e faces: '+(cm.cellScanMs??'não medido').toFixed?.(1)+' ms','Criação das geometrias: '+(cm.meshCreateMs??'não medido').toFixed?.(1)+' ms','Busca/criação de fogueiras e lampiões: '+(cm.entityScanMs??'não medido').toFixed?.(1)+' ms','Chunks processados: '+(cm.chunks??'não medido'),'Vértices gerados: '+(cm.vertices??'não medido')];
-    panel.textContent='DIAGNÓSTICO DE DESEMPENHO\\n'+Object.keys(labels).map(k=>labels[k]+': '+(window.__mbStartupMetrics[k]??'não medido')+' ms').join('\\n')+'\\n\\nDETALHAMENTO DOS CHUNKS\\n'+detail.join('\\n')+'\\n\\nEnvie uma captura desta tela.';
+    const detail=['Filtro de fogueiras/lampiões: '+Number(cm.fireFilterMs||0).toFixed(1)+' ms','Varredura de células e faces: '+Number(cm.cellScanMs||0).toFixed(1)+' ms','Criação das geometrias: '+Number(cm.meshCreateMs||0).toFixed(1)+' ms','Busca/criação de fogueiras e lampiões: '+Number(cm.entityScanMs||0).toFixed(1)+' ms','Chunks processados: '+(cm.chunks??'não medido'),'Vértices gerados: '+(cm.vertices??'não medido')];
+    panel.textContent='DIAGNÓSTICO DE DESEMPENHO\n'+Object.keys(labels).map(k=>labels[k]+': '+(window.__mbStartupMetrics[k]??'não medido')+' ms').join('\n')+'\n\nDETALHAMENTO DOS CHUNKS\n'+detail.join('\n')+'\n\nEnvie uma captura desta tela.';
     document.body.appendChild(panel);
   }
   window.__worldBuildDone=true;
