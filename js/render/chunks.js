@@ -18,7 +18,12 @@ const CS=16,cmesh={};
 const matS=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
 const matW=new THREE.MeshBasicMaterial({map:waterTex,vertexColors:true,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false});
 function geo(p,c,u,f){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));if(u)g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));if(f)g.setAttribute('fb',new THREE.Float32BufferAttribute(f,1));return g;}
-function buildChunk(cx,cz){fireChunk(cx,cz);
+function buildChunk(cx,cz){
+  const __perf=window.__mbPerfDebug===true?window.__mbChunkMetrics:null;
+  let __t=__perf?performance.now():0;
+  fireChunk(cx,cz);
+  if(__perf)__perf.fireFilterMs+=performance.now()-__t;
+  const __cellStart=__perf?performance.now():0;
   const p=[],c=[],wp=[],wc=[],wu=[],tp=[],tc=[],tu=[],pf=[],wf=[],tf=[];
   for(let y=0;y<H;y++)for(let z=cz*CS;z<cz*CS+CS;z++)for(let x=cx*CS;x<cx*CS+CS;x++){
     const t=B[idx(x,y,z)];if(!t)continue;
@@ -48,6 +53,8 @@ function buildChunk(cx,cz){fireChunk(cx,cz);
       for(const i of TRI){const q=cs[i];pp.push(x+q[0],y+q[1]+(q[1]?dy:0),z+q[2]);cc.push(k.r*f,k.g*f,k.b*f);(t===8?wf:pf).push(fb);if(t===8)wu.push(n[1]?(x+q[0])*.25:(x+q[0]+z+q[2])*.25,n[1]?(z+q[2])*.25:(y+q[1])*.25);}
     }
   }
+  if(__perf)__perf.cellScanMs+=performance.now()-__cellStart;
+  const __meshStart=__perf?performance.now():0;
   const o=cmesh[cx+','+cz]||(cmesh[cx+','+cz]={});
   if(o.m){scene.remove(o.m);o.m.geometry.dispose();}
   if(o.w){scene.remove(o.w);o.w.geometry.dispose();}
@@ -55,8 +62,12 @@ function buildChunk(cx,cz){fireChunk(cx,cz);
   o.m=p.length?new THREE.Mesh(geo(p,c,null,pf),matS):null;if(o.m)scene.add(o.m);
   o.w=wp.length?new THREE.Mesh(geo(wp,wc,wu,wf),matW):null;if(o.w)scene.add(o.w);
   o.t=tp.length?new THREE.Mesh(geo(tp,tc,tu,tf),matT):null;if(o.t)scene.add(o.t);fireCand=null;
+  if(__perf){__perf.meshCreateMs+=performance.now()-__meshStart;__perf.chunks++;__perf.vertices+=(p.length+wp.length+tp.length)/3;}
 }
 function build(onProgress,onDone,onError){
+  // Instrumentação somente no modo debugPerf; não altera o caminho normal.
+  window.__mbPerfDebug=new URLSearchParams(location.search).get('debugPerf')==='1';
+  if(window.__mbPerfDebug)window.__mbChunkMetrics={fireFilterMs:0,cellScanMs:0,meshCreateMs:0,entityScanMs:0,chunks:0,vertices:0};
   // Monta primeiro os chunks próximos ao ponto inicial e distribui o trabalho entre frames.
   const sp=spawnSpot(),queue=[];
   for(let cx=0;cx<W/CS;cx++)for(let cz=0;cz<D/CS;cz++)
@@ -70,15 +81,17 @@ function build(onProgress,onDone,onError){
         const q=queue[i++];
         // Objetos de fogo e lampiões também são inicializados por região,
         // evitando uma varredura síncrona de todo o mundo antes da montagem.
+        const __entityStart=window.__mbPerfDebug?performance.now():0;
         for(let y=0;y<H;y++)for(let z=q.cz*CS;z<(q.cz+1)*CS;z++)for(let x=q.cx*CS;x<(q.cx+1)*CS;x++){
           const t=B[idx(x,y,z)];
           if(t===14)addFire(x,y,z);else if(t===15)addLamp(x,y,z);
         }
+        if(window.__mbPerfDebug)window.__mbChunkMetrics.entityScanMs+=performance.now()-__entityStart;
         buildChunk(q.cx,q.cz);
         if(onProgress)onProgress(i,queue.length);
       }while(i<queue.length&&performance.now()-start<8);
       if(i<queue.length)requestAnimationFrame(step);
-      else if(onDone)onDone();
+      else {if(window.__mbPerfDebug)console.info('[MiniBlocos] diagnóstico interno dos chunks:',JSON.stringify(window.__mbChunkMetrics));if(onDone)onDone();}
     }catch(error){
       if(onError)onError(error);
       else throw error;
