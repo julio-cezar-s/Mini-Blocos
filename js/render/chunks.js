@@ -8,7 +8,7 @@ const TRI=[0,1,2,0,2,3],WD=W*D,cellV=(x,y,z)=>.9+((x*73856093^y*19349663^z*83492
 const OPQ=(nb,t)=>nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb);
 // oclusão ambiente: escurece cantos e encontros de blocos
 const AOV=[.55,.72,.88,1],aoF=[1,1,1,1];
-const aoOcc=(x,y,z)=>{const b=get(x,y,z);return(b&&b!==8&&b!==17&&b!==20&&b!==21&&(b<60||b>67)&&(b<26||b>33)&&(b<52||b>59))?1:0;};
+const aoOcc=(x,y,z)=>{if(x<0||z<0||y<0||x>=W||z>=D||y>=H)return 0;const b=B[x+z*W+y*WD];return(b&&b!==8&&b!==17&&b!==20&&b!==21&&(b<60||b>67)&&(b<26||b>33)&&(b<52||b>59))?1:0;};
 function aoAt(x,y,z,n,q){if(window.__mbPerfDebug)window.__mbChunkMetrics.aoCalls++;const t1=n[0]?1:0,t2=n[2]?1:2,d1=q[t1]*2-1,d2=q[t2]*2-1,bx=x+n[0],by=y+n[1],bz=z+n[2],
   dx1=t1===0?d1:0,dy1=t1===1?d1:0,dy2=t2===1?d2:0,dz2=t2===2?d2:0,
   s1=aoOcc(bx+dx1,by+dy1,bz),s2=aoOcc(bx,by+dy2,bz+dz2),c=aoOcc(bx+dx1,by+dy1+dy2,bz+dz2);
