@@ -670,6 +670,7 @@ test('build encaminha erros que acontecem dentro do requestAnimationFrame ao cal
     W:32,D:16,H:1,CS:16,B:new Uint8Array(512),Math,
     idx:(x,y,z)=>x+32*(z+16*y),spawnSpot:()=>[8,8],
     performance:{now:()=>0},queueMicrotask,requestAnimationFrame:fn=>queueMicrotask(fn),
+    window:{},location:{search:''},URLSearchParams,
     addFire:()=>{},addLamp:()=>{},
     buildChunk:(cx)=>{chunkCalls++;if(cx===1)throw new Error('falha de chunk em frame');}
   };
