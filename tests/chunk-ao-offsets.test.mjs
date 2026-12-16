@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-test('AO pré-calculada preserva exatamente o resultado do cálculo original',()=>{
+test('AO pré-calculada preserva exatamente o resultado do cálculo original em todo o volume de teste',()=>{
   const source=fs.readFileSync('js/render/chunks.js','utf8');
   const faces=source.match(/const FACES=\[[\s\S]*?\];/);
   const samples=source.match(/const AO_SAMPLES=FACES\.map\([\s\S]*?\n\}\)\);/);
@@ -12,7 +12,6 @@ test('AO pré-calculada preserva exatamente o resultado do cálculo original',()
   assert.ok(samples,'tabela de deslocamentos AO encontrada');
   assert.ok(ao,'função AO otimizada encontrada');
   const W=7,D=6,H=5,WD=W*D,B=new Uint8Array(W*D*H);
-  for(let i=0;i<B.length;i++)B[i]=(i*37+i%11*13)%69;
   const OPAQUE=new Uint8Array(256);
   for(let b=1;b<256;b++)OPAQUE[b]=b!==8&&b!==15&&b!==17&&b!==20&&b!==21&&(b<26||b>33)&&(b<52||b>67)?1:0;
   const context={W,D,H,WD,B,OPAQUE,AOV:[.55,.72,.88,1],window:{__mbPerfDebug:false}};
@@ -29,11 +28,17 @@ test('AO pré-calculada preserva exatamente o resultado do cálculo original',()
       s1=OPAQUE[b1]?1:0,s2=OPAQUE[b2]?1:0,c=OPAQUE[b3]?1:0;
     return context.AOV[(s1&&s2)?0:3-(s1+s2+c)];
   };
-  const positions=[[0,0,0],[W-1,H-1,D-1],[0,H-1,D-1],[W-1,0,0],[3,2,4]];
-  for(const [x,y,z] of positions)for(let fi=0;fi<6;fi++)for(let corner=0;corner<4;corner++){
-    const n=context.testFaces[fi][0],q=context.testFaces[fi][1][corner];
-    assert.equal(context.runAO(x,y,z,fi,corner),oldAO(x,y,z,n,q),
-      'divergência em '+[x,y,z,fi,corner].join(','));
+  for(let pattern=0;pattern<4;pattern++){
+    for(let i=0;i<B.length;i++){
+      const v=(i*37+i%11*13+pattern*19)%69;
+      B[i]=pattern===0?v:pattern===1?(v<35?0:v):pattern===2?(v%3===0?15:v):((v+pattern)%5===0?8:v);
+    }
+    for(let y=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<W;x++)
+      for(let fi=0;fi<6;fi++)for(let corner=0;corner<4;corner++){
+        const n=context.testFaces[fi][0],q=context.testFaces[fi][1][corner];
+        assert.equal(context.runAO(x,y,z,fi,corner),oldAO(x,y,z,n,q),
+          'divergência em '+[pattern,x,y,z,fi,corner].join(','));
+      }
   }
 });
 
