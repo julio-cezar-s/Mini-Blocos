@@ -16,7 +16,7 @@ test('máscara de faces preserva exatamente as regras antigas de blocos e água'
   vm.runInContext(opaque[0]+';'+opq[0]+';globalThis.OPAQUE=OPAQUE;globalThis.OPQ=OPQ;',context);
   const OPQ=context.OPQ;
   for(let b=0;b<256;b++){
-    const expected=Boolean(b&&b!==8&&b!==17&&b!==20&&b!==21&&(b<26||b>33)&&(b<52||b>67));
+    const expected=Boolean(b&&b!==8&&b!==15&&b!==17&&b!==20&&b!==21&&(b<26||b>33)&&(b<52||b>67));
     assert.equal(Boolean(context.OPAQUE[b]),expected,'tabela de oclusão para bloco '+b);
   }
   assert.equal(OPQ(15,6),false,'o lampião não pode ocultar a face superior do bloco de apoio');
