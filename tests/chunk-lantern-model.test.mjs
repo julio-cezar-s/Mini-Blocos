@@ -17,7 +17,8 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
   assert.ok(p.length>300,'modelo deve ter geometria suficiente para armação, vidro e alça');
   assert.equal(c.length,p.length,'cada vértice deve ter cor');
   assert.equal(pf.length,p.length/3,'atributo auxiliar deve acompanhar os vértices');
-  assert.ok(pf.length>0&&pf.every(v=>v>.8),'todos os componentes do lampião devem receber o brilho da própria fonte de luz');
+  assert.ok(Math.max(...pf)>=2.7,'vidro e detalhe frontal devem receber brilho emissivo reforçado');
+  assert.ok(Math.min(...pf)<=.03,'armação metálica deve permanecer escura e não parecer emitir luz');
   const xs=[],ys=[],zs=[];
   for(let i=0;i<p.length;i+=3){xs.push(p[i]);ys.push(p[i+1]);zs.push(p[i+2]);}
   assert.ok(Math.min(...xs)>=4&&Math.max(...xs)<=5,'modelo permanece dentro da largura do bloco');
@@ -31,4 +32,11 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
 test('a fonte de luz do lampião continua sendo registrada no pré-scan',()=>{
   const source=fs.readFileSync('js/render/chunks.js','utf8');
   assert.match(source,/else if\(t===15\)addLamp\(x,y,z\)/);
+});
+
+test('lampiões iluminam uma área maior sem aumentar a intensidade das fogueiras',()=>{
+  const source=fs.readFileSync('js/render/fire.js','utf8');
+  assert.match(source,/r=f\.lamp\?11:8/,'lampião deve ter alcance maior que fogueira');
+  assert.match(source,/Math\.pow\(w,1\.35\)\*2\.2/,'lampião deve ter curva e intensidade próprias');
+  assert.match(source,/return Math\.min\(b,1\)\+Math\.min\(lampGlow,2\.2\)/,'brilho das fogueiras deve continuar limitado separadamente');
 });
