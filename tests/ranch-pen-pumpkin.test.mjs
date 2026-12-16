@@ -27,7 +27,8 @@ test('curral antigo remove somente a abóbora do cocho e grava a migração',()=
   assert.equal(context.B[context.idx(4,2,5)],0);
   assert.equal(p.troughVersion,2);
   assert.equal(context.savedVersion,2);
-  assert.deepEqual(calls,[[[4,2,5]]]);
+  assert.equal(calls.length,1);
+  assert.deepEqual(Array.from(calls[0][0]),[4,2,5]);
   context.migrate(p);
   assert.equal(calls.length,1,'a migração não deve se repetir');
 });
@@ -41,7 +42,7 @@ test('curral novo não instala abóbora como cocho',()=>{
   const p={ring:[],gx:4,gy:2,gz:5,fx:4,fy:2,fz:8,skip:new Set()};
   context.B[context.idx(p.gx,p.gy,p.gz)]=62;
   const todo=context.todo(p);
-  assert.deepEqual(todo,[]);
+  assert.equal(todo.length,0);
   assert.equal(todo.some(b=>b.id===40),false);
 });
 
