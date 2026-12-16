@@ -334,13 +334,13 @@ function makePen(x0,z0,side){   // side -1: portão no lado de z menor; 1: no la
     if(x===gx&&z===gz)continue;                      // portão
     ring.push({x,z,y:gY(x,z)+1});}
   const fz=gz+din*5;
-  return{x0,z0,side,din,gx,gz,gy:gY(gx,gz)+1,ring,fx:gx,fz,fy:gY(gx,fz)+1,open:false,built:false,nextFeed:0,skip:new Set(),
+  return{x0,z0,side,din,gx,gz,gy:gY(gx,gz)+1,ring,fx:gx,fz,fy:gY(gx,fz)+1,troughVersion:2,open:false,built:false,nextFeed:0,skip:new Set(),
     O2:c(gx,gz-din*4),O1:c(gx,gz-din*2),G:c(gx,gz),I1:c(gx,gz+din),I2:c(gx,gz+din*3),FS:c(gx,gz+din*4),CT:c(x0+4,z0+3)};}
-function savePen(p){if(noSave)return;try{localStorage.setItem(PK,JSON.stringify({x0:p.x0,z0:p.z0,side:p.side}));}catch(e){}}
+function savePen(p){if(noSave)return;try{localStorage.setItem(PK,JSON.stringify({x0:p.x0,z0:p.z0,side:p.side,troughVersion:p.troughVersion||2}));}catch(e){}}
 function clearPen(){if(noSave)return;try{localStorage.removeItem(PK);}catch(e){}}
 function loadPen(){if(noSave)return null;
   try{const s=JSON.parse(localStorage.getItem(PK)||'null');
-    if(s&&Number.isInteger(s.x0)&&Number.isInteger(s.z0)&&(s.side===1||s.side===-1)&&inb(s.x0-3,s.z0-6)&&inb(s.x0+PW+3,s.z0+PD+6))return makePen(s.x0,s.z0,s.side);}catch(e){}
+    if(s&&Number.isInteger(s.x0)&&Number.isInteger(s.z0)&&(s.side===1||s.side===-1)&&inb(s.x0-3,s.z0-6)&&inb(s.x0+PW+3,s.z0+PD+6)){const p=makePen(s.x0,s.z0,s.side);p.troughVersion=Number.isInteger(s.troughVersion)?s.troughVersion:1;return p;}}catch(e){}
   return null;}
 // célula do terreno livre e quase plana (g0 = altura de referência)
 function pitOK(x,z,g0){
@@ -366,11 +366,15 @@ function findSite(){   // do mais perto da praça para o mais longe
     const ang=(k+rr*.31)*TAU2/28,cx=Math.floor(CX+Math.sin(ang)*rr),cz=Math.floor(CZ+Math.cos(ang)*rr),x0=cx-4,z0=cz-3,s=siteOK(x0,z0);
     if(s)return makePen(x0,z0,s);}
   return null;}
-// o que ainda falta construir/consertar: cerca, portão e cocho (uma abóbora no chão)
+// Migração única dos currais antigos: remove somente a abóbora que o próprio pastor instalava como cocho.
+// O ponto de alimentação continua existindo, mas fica no chão, sem bloco que sirva de degrau aos animais.
+function migratePenTrough(p){if(noSave||p.troughVersion>=2)return;
+  const i=idx(p.fx,p.fy,p.fz);if(B[i]===40){B[i]=0;commit([[p.fx,p.fy,p.fz]]);}
+  p.troughVersion=2;savePen(p);}
+// O curral não instala mais abóbora/cocho: os animais são alimentados no ponto livre dentro dele.
 function penTodo(p){const L=[];
   for(const c of p.ring){if(B[idx(c.x,c.y,c.z)]===60||p.skip.has(c.x+','+c.z))continue;L.push({x:c.x,y:c.y,z:c.z,id:60});}
   const gb=B[idx(p.gx,p.gy,p.gz)];if((gb<62||gb>67)&&!p.skip.has('g'))L.push({x:p.gx,y:p.gy,z:p.gz,id:62});
-  if(B[idx(p.fx,p.fy,p.fz)]!==40&&!p.skip.has('f'))L.push({x:p.fx,y:p.fy,z:p.fz,id:40});
   return L;}
 // abre/fecha o portão (a folha aberta fica para o lado de fora e não tem colisão)
 function gateOpen(p,open){const i=idx(p.gx,p.gy,p.gz),t=B[i];if(t<62||t>67)return;
@@ -431,6 +435,7 @@ function pastorPick(a){
   if(!RANCH.init){RANCH.init=true;const p0=loadPen();if(p0){RANCH.pen=p0;const t=B[idx(p0.gx,p0.gy,p0.gz)];if(t>=64&&t<=67)gateOpen(p0,false);}}
   let p=RANCH.pen;
   if(!p){if(now<RANCH.nextSite)return false;RANCH.nextSite=now+60;p=findSite();if(!p)return false;RANCH.pen=p;savePen(p);}
+  migratePenTrough(p);
   if(penTodo(p).length){startRanch(a,{ph:'bgo'});return true;}   // construir ou consertar a cerca
   p.built=true;
   const inside=penAnimals(p);
