@@ -5,16 +5,16 @@ const FACES=[[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],.8,1],[[-1,0,0],[[0,0,0]
 // constantes reaproveitadas na montagem das malhas (antes eram arrays novos a cada face)
 const TRI=[0,1,2,0,2,3],WD=W*D,cellV=(x,y,z)=>.9+((x*73856093^y*19349663^z*83492791)>>>0)%100/500;
 // a face entre uma célula de tipo t e o vizinho nb fica escondida?  (mesma regra de antes, em forma de função)
-const OPQ=(nb,t)=>nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb);
+const OPQ=(nb,t)=>nb&&nb!==8&&nb!==15&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb);
 // oclusão ambiente: escurece cantos e encontros de blocos
 const AOV=[.55,.72,.88,1],aoF=[1,1,1,1];
-const aoOcc=(x,y,z)=>{if(x<0||z<0||y<0||x>=W||z>=D||y>=H)return 0;const b=B[x+z*W+y*WD];return(b&&b!==8&&b!==17&&b!==20&&b!==21&&(b<60||b>67)&&(b<26||b>33)&&(b<52||b>59))?1:0;};
+const aoOcc=(x,y,z)=>{if(x<0||z<0||y<0||x>=W||z>=D||y>=H)return 0;const b=B[x+z*W+y*WD];return(b&&b!==8&&b!==15&&b!==17&&b!==20&&b!==21&&(b<60||b>67)&&(b<26||b>33)&&(b<52||b>59))?1:0;};
 function aoAt(x,y,z,n,q){if(window.__mbPerfDebug)window.__mbChunkMetrics.aoCalls++;const t1=n[0]?1:0,t2=n[2]?1:2,d1=q[t1]*2-1,d2=q[t2]*2-1,bx=x+n[0],by=y+n[1],bz=z+n[2],
   dx1=t1===0?d1:0,dy1=t1===1?d1:0,dy2=t2===1?d2:0,dz2=t2===2?d2:0,
   x1=bx+dx1,y1=by+dy1,z1=bz,x2=bx,y2=by+dy2,z2=bz+dz2,x3=bx+dx1,y3=by+dy1+dy2,z3=bz+dz2,
   i1=x1+z1*W+y1*WD,i2=x2+z2*W+y2*WD,i3=x3+z3*W+y3*WD,
   b1=x1<0||x1>=W||y1<0||y1>=H||z1<0||z1>=D?0:B[i1],b2=x2<0||x2>=W||y2<0||y2>=H||z2<0||z2>=D?0:B[i2],b3=x3<0||x3>=W||y3<0||y3>=H||z3<0||z3>=D?0:B[i3],
-  s1=(b1&&b1!==8&&b1!==17&&b1!==20&&b1!==21&&(b1<60||b1>67)&&(b1<26||b1>33)&&(b1<52||b1>59))?1:0,s2=(b2&&b2!==8&&b2!==17&&b2!==20&&b2!==21&&(b2<60||b2>67)&&(b2<26||b2>33)&&(b2<52||b2>59))?1:0,c=(b3&&b3!==8&&b3!==17&&b3!==20&&b3!==21&&(b3<60||b3>67)&&(b3<26||b3>33)&&(b3<52||b3>59))?1:0;
+  s1=(b1&&b1!==8&&b1!==15&&b1!==17&&b1!==20&&b1!==21&&(b1<60||b1>67)&&(b1<26||b1>33)&&(b1<52||b1>59))?1:0,s2=(b2&&b2!==8&&b2!==15&&b2!==17&&b2!==20&&b2!==21&&(b2<60||b2>67)&&(b2<26||b2>33)&&(b2<52||b2>59))?1:0,c=(b3&&b3!==8&&b3!==15&&b3!==17&&b3!==20&&b3!==21&&(b3<60||b3>67)&&(b3<26||b3>33)&&(b3<52||b3>59))?1:0;
   return AOV[(s1&&s2)?0:3-(s1+s2+c)];}
 function buildNear(x,z){for(let cx=Math.max(0,(x-8)>>4);cx<=Math.min(W/CS-1,(x+8)>>4);cx++)for(let cz=Math.max(0,(z-8)>>4);cz<=Math.min(D/CS-1,(z+8)>>4);cz++)buildChunk(cx,cz);}
 const CS=16,cmesh={};
