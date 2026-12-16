@@ -21,6 +21,36 @@ const CS=16,cmesh={};
 const matS=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
 const matW=new THREE.MeshBasicMaterial({map:waterTex,vertexColors:true,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false});
 function geo(p,c,u,f){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));if(u)g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));if(f)g.setAttribute('fb',new THREE.Float32BufferAttribute(f,1));return g;}
+function lampBox(x,y,z,sx,sy,sz,hex,p,c,pf){
+  const x0=x+.5-sx/2,x1=x+.5+sx/2,y0=y-sy/2,y1=y+sy/2,z0=z+.5-sz/2,z1=z+.5+sz/2;
+  const quads=[
+    [[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],
+    [[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[x0,y0,z0]],
+    [[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0]],
+    [[x0,y0,z1],[x0,y0,z0],[x1,y0,z0],[x1,y0,z1]],
+    [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],
+    [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]]
+  ];
+  const r=((hex>>16)&255)/255,g=((hex>>8)&255)/255,b=(hex&255)/255,shade=[.78,.78,1,.48,.66,.66];
+  for(let f=0;f<6;f++)for(const k of TRI){const q=quads[f][k];p.push(q[0],q[1],q[2]);c.push(r*shade[f],g*shade[f],b*shade[f]);pf.push(0);}
+}
+function lampCell(x,y,z,p,c,pf){
+  const iron=0x30363d,edge=0x59616a;
+  // Vidro âmbar central, com armação escura nos quatro cantos.
+  lampBox(x,y+.49,z,.40,.48,.40,0xffb52e,p,c,pf);
+  for(const dx of[-1,1])for(const dz of[-1,1])
+    lampBox(x+dx*.205,y+.49,z+dz*.205,.055,.66,.055,iron,p,c,pf);
+  // Base e tampa metálicas, com uma pequena faixa de reforço.
+  lampBox(x,y+.20,z,.51,.08,.51,iron,p,c,pf);
+  lampBox(x,y+.78,z,.51,.08,.51,iron,p,c,pf);
+  lampBox(x,y+.31,z,.455,.035,.455,edge,p,c,pf);
+  // Brilho frontal do vidro.
+  lampBox(x,y+.50,z+.205,.035,.30,.012,0xffe58a,p,c,pf);
+  // Alça superior em formato de U, como a alça do lampião do Minecraft.
+  lampBox(x-.105,y+.88,z,.035,.13,.035,iron,p,c,pf);
+  lampBox(x+.105,y+.88,z,.035,.13,.035,iron,p,c,pf);
+  lampBox(x,y+.955,z,.245,.035,.035,iron,p,c,pf);
+}
 function buildChunk(cx,cz){
   const __perf=window.__mbPerfDebug===true?window.__mbChunkMetrics:null;
   let __t=__perf?performance.now():0;
@@ -33,6 +63,7 @@ function buildChunk(cx,cz){
     const row=y*WD+z*W;
     const t=B[row+x];if(!t)continue;
     if(__perf)__perf.occupiedCells++;
+    if(t===15){if(__perf)__perf.specialCells++;lampCell(x,y,z,p,c,pf);continue;}
     if(t>=26&&t<=33){if(__perf)__perf.specialCells++;shapeCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
     if(t>=52&&t<=59){if(__perf)__perf.specialCells++;hatchCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf);continue;}
     if((t===20||t===21)&&doorCell(t,x,y,z,cellV(x,y,z),tp,tc,tu,tf)){if(__perf)__perf.specialCells++;continue;}
