@@ -5,12 +5,10 @@ import fs from 'node:fs';
 const source=fs.readFileSync('js/entities/nomad-ai.js','utf8');
 
 test('curral novo não agenda instalação de abóbora como cocho',()=>{
-  const start=source.indexOf('function penTodo(p)');
-  const end=source.indexOf('\n}',start)+2;
-  assert.ok(start>=0&&end>start,'penTodo deve existir');
-  const fn=source.slice(start,end);
-  assert.doesNotMatch(fn,/id:40/);
-  assert.doesNotMatch(fn,/p\.fx/);
+  const match=source.match(/function penTodo\(p\)\{[\s\S]*?return L;\}/);
+  assert.ok(match,'penTodo deve existir');
+  assert.doesNotMatch(match[0],/id:40/);
+  assert.doesNotMatch(match[0],/p\.fx/);
 });
 
 test('curral antigo remove somente a abóbora do ponto de cocho conhecido',()=>{
@@ -23,6 +21,6 @@ test('migração do cocho antigo ocorre antes da verificação das tarefas do pa
 });
 
 test('versão da migração do cocho é persistida e mundos antigos são identificados',()=>{
-  assert.match(source,/troughVersion:Number\.isInteger\(s\.troughVersion\)\?s\.troughVersion:1/);
+  assert.match(source,/p\.troughVersion=Number\.isInteger\(s\.troughVersion\)\?s\.troughVersion:1/);
   assert.match(source,/troughVersion:p\.troughVersion\|\|2/);
 });
