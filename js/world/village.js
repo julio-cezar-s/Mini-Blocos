@@ -92,8 +92,12 @@ const VILLAGE=(function(){
   }
   function lampContext(s,hs,spacing=12,writeRoad=false){
     const ctx={road:new Set(),lamps:[],y0:s.y0,inBox:(x,z)=>hs.some(h=>Math.abs(x-h.x)<=3&&Math.abs(z-h.z)<=3)};
-    for(const h of hs)roadPlan(h,s.cx,s.cz,ctx,spacing,writeRoad);
-    for(const[dx,dz]of[[4,3],[-4,3],[4,-3],[-4,-3]])ctx.lamps.push([s.cx+dx,s.cz+dz]);
+    for(const h of hs){
+      roadPlan(h,s.cx,s.cz,ctx,spacing,writeRoad);
+      const p=loc(h,-2,4);ctx.lamps.push(p); // um poste ao lado da entrada, fora da faixa da estrada
+    }
+    // iluminação da praça no perímetro, sem ocupar o centro ou a passagem do poço.
+    for(const[dx,dz]of[[6,0],[-6,0],[0,6],[0,-6]])ctx.lamps.push([s.cx+dx,s.cz+dz]);
     return ctx;
   }
   function nearRoad(ctx,x,z){
