@@ -1,0 +1,14 @@
+/* MiniBlocos · Ferramentas, dureza dos blocos, ícones e setTool */
+// ferramentas: m = blocos minerados 4x mais rápido
+const TOOLS=[{n:'Mão',m:[]},{n:'Pá',m:[1,2,7,9,34,35],d:'cava terra, grama, areia e neve mais rápido'},{n:'Machado',m:[4,5,6,13,16,18,20,21,22,40,41],dm:2,d:'corta madeira rápido e machuca mais os animais'},{n:'Picareta',m:[3,10,11,12,14,19,23,36,37,38,39,43,44,45,46,47,48,49,50],d:'quebra pedra e minérios mais rápido'},{n:'Balde',m:[],d:'pega e solta água'},{n:'Espada',m:[],dm:3,bonus:1,d:'dano alto e mais carne dos animais'},{n:'Tesoura',m:[5,42],d:'corta folhas bem rápido, sem maçãs'},{n:'Pic. ferro',m:[3,10,11,12,14,19,23,36,37,38,39,43,44,45,46,47,48,49,50],sp:8,d:'quebra pedra e minérios o dobro mais rápido'},{n:'Lanterna',m:[],d:'ilumina a sua volta, ótima para cavernas e noites'},{n:'Arco',m:[],d:'segure para puxar e solte para atirar; pegue as flechas de volta'},
+{n:'Pá de ferro',m:[1,2,7,9,34,35],sp:8,d:'cava terra, grama, areia e neve o dobro mais rápido'},{n:'Machado ferro',m:[4,5,6,13,16,18,20,21,22,40,41],sp:8,dm:4,d:'corta madeira o dobro mais rápido e machuca bastante'},{n:'Espada ferro',m:[],dm:5,bonus:2,d:'dano muito alto e ainda mais carne dos animais'},
+{n:'Bússola',m:[],d:'mostra para onde você olha, suas coordenadas e a distância até o alfinete'},{n:'Luneta',m:[],d:'aproxima a visão para enxergar longe'},{n:'Vara',m:[],d:'mire na água e toque para lançar; toque de novo quando fisgar'}];
+const BE=pixFixedIcon('bucket',false);   // ícones em pixel art: ver js/ui/pixel-icons.js
+const BF=pixFixedIcon('bucket',true);let bFull=false;
+const HARD={1:.6,2:.5,3:2.2,4:1.2,5:.2,6:1,7:.5,9:.3,10:2.6,11:3,12:3.4,13:.5,14:1.2,15:.5,16:.6,17:.4,18:1.2,19:.7,20:1,21:1,22:1.2,23:1.5,26:.8,27:.8,28:.8,29:.8,30:.8,31:.8,32:.8,33:.8,34:.6,35:.6,36:2,37:2.2,38:2.2,39:1.6,40:.5,41:.4,42:.3,43:1.2,44:1.2,45:1.2,46:3.6,47:3,48:2.8,49:4,50:4};
+let tool=0,mining=false,mt=null,mp=0;
+const tb2=document.getElementById('tools'),pb=document.getElementById('pb');
+const ICONS=[pixFixedIcon('hand'),pixToolIcon(0,'madeira'),pixToolIcon(1,'madeira'),pixToolIcon(2,'madeira'),BE,pixToolIcon(3,'madeira'),pixFixedIcon('shears'),pixToolIcon(2,'ferro'),pixFixedIcon('lantern'),pixFixedIcon('bow'),
+ pixToolIcon(0,'ferro'),pixToolIcon(1,'ferro'),pixToolIcon(3,'ferro'),pixFixedIcon('compass'),pixFixedIcon('spyglass'),pixFixedIcon('rod')];   // índices = TOOLS (os de pedra/ouro/diamante são criados em durability.js)
+tb2.onclick=()=>cycleTool(1);
+function setTool(i){tool=(i+TOOLS.length)%TOOLS.length;if(typeof OWN!=='undefined'&&!OWN[tool])tool=0;tb2.innerHTML='<div class="tl on" style="display:flex;align-items:center;gap:6px"><span class="ic">'+ICONS[tool]+'</span>'+toolLabel(tool)+'</div>'+(TOOLS[tool].mx?'<div style="padding:0 4px">'+toolBarHTML(tool,4)+'</div>':'');if(invOpen)renderInv();}

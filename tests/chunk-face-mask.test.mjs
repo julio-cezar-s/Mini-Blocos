@@ -24,16 +24,13 @@ test('máscara de faces preserva exatamente as regras antigas de blocos e água'
         const actual=vm.runInNewContext(expression,{t,nb0,nb1,nb2,nb3,nb4,nb5,OPQ});
         for(let i=0;i<6;i++){
           const oldVisible=t===8?ns[i]===0:!OPQ(ns[i],t);
-          assert.equal(Boolean(actual&(1<<i)),oldVisible,
-            `tipo ${t}, vizinho ${i}, bloco adjacente ${ns[i]}`);
+          assert.equal(Boolean(actual&(1<<i)),oldVisible,'tipo '+t+', vizinho '+i+', bloco '+ns[i]);
         }
       }
     }
   }
-  assert.match(source,/if\\(!\\(visibleMask&\\(1<<fi\\)\\)\\)continue/,
-    'o loop de faces deve consumir a máscara calculada');
-  assert.match(source,/if\\(!visibleMask\\)continue/,
-    'células sem faces visíveis devem ser descartadas antes de criar geometria');
+  assert.match(source,/if\\(!\\(visibleMask&\\(1<<fi\\)\\)\\)continue/);
+  assert.match(source,/if\\(!visibleMask\\)continue/);
 });
 
 test('máscara usa os seis bits corretos, na ordem dos vizinhos',()=>{
