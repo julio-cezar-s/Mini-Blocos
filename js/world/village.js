@@ -75,7 +75,67 @@ const VILLAGE=(function(){
     return{x:s.cx+o[0],z:s.cz+o[1],fx:f[0],fz:f[1],kind:KINDS[n%KINDS.length]};});}
   // coordenadas locais da casa: i = lado, j = profundidade (j=+3 é a parede da porta, virada para a praça)
   const loc=(h,i,j)=>[h.x+h.fx*j-h.fz*i,h.z+h.fz*j+h.fx*i];
-  function buildHouse(h,y0,cx,cz,ctx){
+  // Planeja as estradas e os pontos de iluminação sem colocar obstáculos no caminho.
+  function roadPlan(h,cx,cz,ctx,spacing=12,writeRoad=false){
+    let x=h.x+h.fx*4,z=h.z+h.fz*4;
+    for(let n=0;n<90&&Math.hypot(x-cx,z-cz)>5;n++){
+      for(const[px,pz]of[[x,z],[x-h.fz,z+h.fx]])if(!ctx.inBox(px,pz)){
+        if(writeRoad)set(px,ctx.y0,pz,34);
+        ctx.road.add(px+','+pz);
+      }
+      if(n%spacing===Math.floor(spacing/2)){
+        const lx=x+h.fz*2,lz=z-h.fx*2;
+        if(inW(lx,lz)&&!ctx.inBox(lx,lz))ctx.lamps.push([lx,lz]);
+      }
+      if(Math.abs(cx-x)>Math.abs(cz-z))x+=Math.sign(cx-x);else z+=Math.sign(cz-z);
+    }
+  }
+  function lampContext(s,hs,spacing=12,writeRoad=false){
+    const ctx={road:new Set(),lamps:[],y0:s.y0,inBox:(x,z)=>hs.some(h=>Math.abs(x-h.x)<=3&&Math.abs(z-h.z)<=3)};
+    for(const h of hs)roadPlan(h,s.cx,s.cz,ctx,spacing,writeRoad);
+    for(const[dx,dz]of[[4,3],[-4,3],[4,-3],[-4,-3]])ctx.lamps.push([s.cx+dx,s.cz+dz]);
+    return ctx;
+  }
+  function nearRoad(ctx,x,z){
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(ctx.road.has((x+dx)+','+(z+dz)))return true;
+    return false;
+  }
+  function placeLampPost(x,z,y0,ctx){
+    if(!inW(x,z)||ctx.road.has(x+','+z)||nearRoad(ctx,x,z)||ctx.inBox(x,z)||!solid(x,y0,z))return false;
+    if(B[idx(x,y0+1,z)]!==0||B[idx(x,y0+2,z)]!==0||B[idx(x,y0+3,z)]!==0)return false;
+    // Dois blocos de madeira sustentam o lampião acima da altura de colisão dos nômades.
+    set(x,y0+1,z,6);set(x,y0+2,z,6);set(x,y0+3,z,15);
+    return true;
+  }
+  function placeLampPosts(ctx,y0,limit=Infinity){
+    const seen=new Set();let placed=0;
+    for(const[x,z]of ctx.lamps){
+      const key=x+','+z;if(seen.has(key))continue;seen.add(key);
+      if(placed>=limit)break;
+      if(placeLampPost(x,z,y0,ctx))placed++;
+    }
+    return placed;
+  }
+  function oldLampCoords(s,hs){
+    const coords=new Set(),add=(x,z)=>coords.add(x+','+z);
+    for(const h of hs){for(const p of[loc(h,2,-2),loc(h,-2,4),loc(h,2,4)])add(p[0],p[1]);}
+    for(const[dx,dz]of[[4,3],[-4,3],[4,-3],[-4,-3]])add(s.cx+dx,s.cz+dz);
+    const old=lampContext(s,hs,7,false);
+    for(const p of old.lamps)add(p[0],p[1]);
+    return coords;
+  }
+  function migrateLampLayout(s,hs,saved){
+    if(!saved||saved.lampLayoutVersion>=2)return false;
+    let removed=0;
+    for(const key of oldLampCoords(s,hs)){
+      const[x,z]=key.split(',').map(Number),i=idx(x,s.y0+1,z);
+      if(B[i]===15){B[i]=0;removed++;}
+    }
+    const ctx=lampContext(s,hs,12,false);
+    placeLampPosts(ctx,s.y0,removed);
+    return true;
+  }
+  function buildHouse(h,y0){
     const k=h.kind;
     for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
       const a=Math.max(Math.abs(i),Math.abs(j)),p=loc(h,i,j);
@@ -87,15 +147,8 @@ const VILLAGE=(function(){
           set(p[0],y0+y,p[1],id);}}}
     for(let l=0;l<4;l++)for(let i=-(4-l);i<=4-l;i++)for(let j=-(4-l);j<=4-l;j++){   // telhado em degraus, com beiral
       const p=loc(h,i,j);set(p[0],y0+5+l,p[1],(k.band&&l%2===1)?k.band:k.roof);}
-    let p=loc(h,-2,-2);set(p[0],y0+1,p[1],16);                                  // cama no canto do fundo
-    p=loc(h,2,-2);set(p[0],y0+1,p[1],15);                                       // lampião
-    for(const s of[-2,2]){p=loc(h,s,4);set(p[0],y0+1,p[1],15);}                 // lampiões ao lado da porta
-    // caminho de cascalho da porta até a praça (não passa por dentro de outras casas); guarda pontos para lampiões
-    let x=h.x+h.fx*4,z=h.z+h.fz*4;
-    for(let n=0;n<90&&Math.hypot(x-cx,z-cz)>5;n++){
-      for(const[px,pz]of[[x,z],[x-h.fz,z+h.fx]])if(!ctx.inBox(px,pz)){set(px,y0,pz,34);ctx.road.add(px+','+pz);}
-      if(n%7===3){const lx=x+h.fz*2,lz=z-h.fx*2;if(inW(lx,lz)&&!ctx.inBox(lx,lz))ctx.lamps.push([lx,lz]);}
-      if(Math.abs(cx-x)>Math.abs(cz-z))x+=Math.sign(cx-x);else z+=Math.sign(cz-z);}}
+    const p=loc(h,-2,-2);set(p[0],y0+1,p[1],16);                                  // cama no canto do fundo
+  }
   // hortas: cerca com abertura de 3 blocos virada para a praça e abóboras que os nômades colhem e replantam
   function farms(s,ctx,hs){
     const out=[],y0=s.y0,cx=s.cx,cz=s.cz,cand=[];
@@ -121,16 +174,14 @@ const VILLAGE=(function(){
     return out;}
   function build(s){
     flatten(s);skirt(s);
-    const hs=houses(s),cx=s.cx,cz=s.cz,y0=s.y0;
-    const ctx={road:new Set(),lamps:[],inBox:(x,z)=>hs.some(h=>Math.abs(x-h.x)<=3&&Math.abs(z-h.z)<=3)};
+    const hs=houses(s),cx=s.cx,cz=s.cz,y0=s.y0,ctx=lampContext(s,hs,12,true);
     for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)if(dx*dx+dz*dz<=30)set(cx+dx,y0,cz+dz,34);   // praça de cascalho (raio ~5,5)
     set(cx,y0+1,cz,14);                                                         // fogueira no meio
     for(const[dx,dz]of[[2,2],[-2,2],[2,-2],[-2,-2]])set(cx+dx,y0+1,cz+dz,41);   // fardos de feno para sentar
-    for(const[dx,dz]of[[4,3],[-4,3],[4,-3],[-4,-3]])set(cx+dx,y0+1,cz+dz,15);   // lampiões da praça
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){if(i||j)set(cx+i,y0+1,cz+4+j,37);}   // poço: anel de pedra lapidada...
-    set(cx,y0,cz+4,8);                                                          // ...com água no meio (contida pelo cascalho)
-    hs.forEach(h=>buildHouse(h,y0,cx,cz,ctx));
-    ctx.lamps.forEach(l=>{if(!ctx.road.has(l[0]+','+l[1])&&!ctx.inBox(l[0],l[1])&&B[idx(l[0],y0+1,l[1])]===0)set(l[0],y0+1,l[1],15);});   // lampiões ao longo das estradas
+    set(cx, y0, cz+4,8);                                                        // ...com água no meio (contida pelo cascalho)
+    hs.forEach(h=>buildHouse(h,y0));
+    placeLampPosts(ctx,y0);
     return R>=30?farms(s,ctx,hs):[];}
   // a aldeia ainda existe? (fogueira + camas)
   function exists(s){let n=B[idx(s.cx,s.y0+1,s.cz)]===14?1:0;
@@ -149,7 +200,13 @@ const VILLAGE=(function(){
     if(!site){R=18;site=findSite(18);}              // ...se o terreno for acidentado demais, a versão compacta
   }
   if(!site)return null;
-  if(need){farmCells=build(site);if(!noSave){try{localStorage.setItem(VKEY,JSON.stringify({cx:site.cx,cz:site.cz,y0:site.y0,R:R,t:Date.now(),farms:farmCells}));}catch(e){}}}
+  if(need){
+    farmCells=build(site);
+    if(!noSave){try{localStorage.setItem(VKEY,JSON.stringify({cx:site.cx,cz:site.cz,y0:site.y0,R:R,t:Date.now(),farms:farmCells,lampLayoutVersion:2}));}catch(e){}}
+  }else if(saved&&migrateLampLayout(site,houses(site),saved)){
+    // Migra somente lampiões ainda presentes nas coordenadas exatas do layout antigo.
+    if(!noSave){try{localStorage.setItem(VKEY,JSON.stringify({...saved,lampLayoutVersion:2}));}catch(e){}}
+  }
   // só conta as casas que existem de verdade (mundo salvo com a aldeia antiga tem só as 5 primeiras)
   const alive=houses(site).filter(h=>{const p=loc(h,-2,-2);return get(p[0],site.y0+1,p[1])===16;});
   window.__mbStartupMetrics=window.__mbStartupMetrics||{};
