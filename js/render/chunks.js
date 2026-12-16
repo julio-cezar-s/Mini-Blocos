@@ -16,7 +16,7 @@ const AO_SAMPLES=FACES.map(([n,cs])=>cs.map(q=>{
   return [[n[0]+dx1,n[1]+dy1,n[2]],[n[0],n[1]+dy2,n[2]+dz2],[n[0]+dx1,n[1]+dy1+dy2,n[2]+dz2]];
 }));
 const aoAt=(x,y,z,fi,corner)=>{
-  if(window.__mbPerfDebug)window.__mbChunkMetrics.aoCalls++;
+
   const samples=AO_SAMPLES[fi][corner],base=x+z*W+y*WD;
   const a=samples[0],b=samples[1],c=samples[2],
     x1=x+a[0],y1=y+a[1],z1=z+a[2],x2=x+b[0],y2=y+b[1],z2=z+b[2],x3=x+c[0],y3=y+c[1],z3=z+c[2],
@@ -97,6 +97,7 @@ function buildChunk(cx,cz){
       const k=col[t][ci],f=sh*v,pp=t===8?wp:p,cc=t===8?wc:c,dy=t===8?-.12:0;const fb=fireB(x,y,z,n);
       if(t!==8){const tile=TILE(t,ci),side=n[1]===0;
         for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,fi,k);
+        if(__perf)__perf.aoCalls+=4;
         for(const i of TRI){const q=cs[i],ao=aoF[i];tp.push(x+q[0],y+q[1],z+q[2]);tc.push(f*ao,f*ao,f*ao);tf.push(fb);
           const u=side?(n[0]!==0?q[2]:q[0]):q[0],w=side?q[1]:q[2];tu.push(((tile%6)+.03+u*.94)/6,1-(Math.floor(tile/6)+1)/ATR+(.03+w*.94)/ATR);}
         continue;}
