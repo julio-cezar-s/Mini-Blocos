@@ -43,11 +43,15 @@ function buildChunk(cx,cz){
       nb0=x<W-1?B[i0+1]:0,nb1=x>0?B[i0-1]:0,
       nb2=y<H-1?B[i0+WD]:0,nb3=y>0?B[i0-WD]:0,
       nb4=z<D-1?B[i0+W]:0,nb5=z>0?B[i0-W]:0;
-    // célula totalmente cercada por blocos opacos: nenhuma face visível (a maioria das células do subsolo)
-    if(t!==8&&OPQ(nb0,t)&&OPQ(nb1,t)&&OPQ(nb2,t)&&OPQ(nb3,t)&&OPQ(nb4,t)&&OPQ(nb5,t))continue;
+    // Calcula uma única máscara de faces visíveis; evita repetir o predicado dos vizinhos no loop.
+    // Água mantém a regra própria: só expõe faces diante de células vazias.
+    const visibleMask=t===8
+      ? ((nb0===0?1:0)|(nb1===0?2:0)|(nb2===0?4:0)|(nb3===0?8:0)|(nb4===0?16:0)|(nb5===0?32:0))
+      : ((!OPQ(nb0,t)?1:0)|(!OPQ(nb1,t)?2:0)|(!OPQ(nb2,t)?4:0)|(!OPQ(nb3,t)?8:0)|(!OPQ(nb4,t)?16:0)|(!OPQ(nb5,t)?32:0));
+    if(!visibleMask)continue;
     const v=cellV(x,y,z);   // variação de brilho por bloco (só calculada para células com alguma face visível)
     for(let fi=0;fi<6;fi++){if(__perf)__perf.facesChecked++;const FC=FACES[fi],n=FC[0],cs=FC[1],sh=FC[2],ci=FC[3];
-      const nb=fi===0?nb0:fi===1?nb1:fi===2?nb2:fi===3?nb3:fi===4?nb4:nb5;if(t===8?nb!==0:(nb&&nb!==8&&((nb!==17&&nb!==20&&nb!==21&&(nb<60||nb>67)&&(nb<26||nb>33)&&(nb<52||nb>59))||t===nb)))continue;if(y===0&&n[1]<0)continue;if(__perf)__perf.facesVisible++;
+      if(!(visibleMask&(1<<fi)))continue;if(y===0&&n[1]<0)continue;if(__perf)__perf.facesVisible++;
       const k=col[t][ci],f=sh*v,pp=t===8?wp:p,cc=t===8?wc:c,dy=t===8?-.12:0;const fb=fireB(x,y,z,n);
       if(t!==8){const tile=TILE(t,ci),side=n[1]===0;
         for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,n,cs[k]);
