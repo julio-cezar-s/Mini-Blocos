@@ -55,6 +55,8 @@ test('vila nova reduz os lampiões e mundos antigos recebem migração limitada'
   assert.match(village,/const p=loc\(h,-2,4\);ctx\.lamps\.push\(p\)/);
   assert.match(village,/\[\[6,0\],\[-6,0\],\[0,6\],\[0,-6\]\]/);
   assert.match(village,/function migrateLampLayout\(s,hs,saved\)/);
+  assert.match(village,/const old=\{road:new Set\(\),lamps:\[\],y0:s\.y0/);
+  assert.doesNotMatch(village,/const old=lampContext\(s,hs,7,false\)/);
   assert.match(village,/if\(B\[i\]===15\)\{B\[i\]=0;removed\+\+;\}/);
   assert.match(village,/lampLayoutVersion:2/);
 });
