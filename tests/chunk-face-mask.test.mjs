@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 test('máscara de faces preserva exatamente as regras antigas de blocos e água',()=>{
   const source=fs.readFileSync('js/render/chunks.js','utf8');
-  const opq=source.match(/const OPQ=(nb,t)=>[^;]+;/);
+  const opq=source.match(/const OPQ=\(nb,t\)=>[^;]+;/);
   const mask=source.match(/const visibleMask=t===8([\s\S]*?);/);
   assert.ok(opq,'predicado OPQ encontrado');
   assert.ok(mask,'expressão real da máscara encontrada');
