@@ -52,6 +52,8 @@ test('poste respeita casas, terreno e espaço vertical livre',()=>{
 test('vila nova reduz os lampiões e mundos antigos recebem migração limitada',()=>{
   assert.doesNotMatch(village,/set\(p\[0\],y0\+1,p\[1\],15\)/);
   assert.match(village,/n%spacing===Math\.floor\(spacing\/2\)/);
+  assert.match(village,/const p=loc\(h,-2,4\);ctx\.lamps\.push\(p\)/);
+  assert.match(village,/\[\[6,0\],\[-6,0\],\[0,6\],\[0,-6\]\]/);
   assert.match(village,/function migrateLampLayout\(s,hs,saved\)/);
   assert.match(village,/if\(B\[i\]===15\)\{B\[i\]=0;removed\+\+;\}/);
   assert.match(village,/lampLayoutVersion:2/);
