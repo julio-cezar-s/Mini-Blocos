@@ -78,33 +78,41 @@ function build(onProgress,onDone,onError){
   // Instrumentação somente no modo debugPerf; não altera o caminho normal.
   window.__mbPerfDebug=new URLSearchParams(location.search).get('debugPerf')==='1';
   if(window.__mbPerfDebug)window.__mbChunkMetrics={fireFilterMs:0,cellScanMs:0,meshCreateMs:0,entityScanMs:0,chunks:0,vertices:0,cellsExamined:0,occupiedCells:0,facesChecked:0,facesVisible:0,aoCalls:0,specialCells:0,stepWorkMs:0,frameWaitMs:0,frames:0,maxStepMs:0};
-  // Monta primeiro os chunks próximos ao ponto inicial e distribui o trabalho entre frames.
+  // Primeiro registra TODAS as fontes de luz; só depois constrói qualquer malha.
+  // Assim fireChunk() sempre enxerga fogueiras/lampiões dos chunks vizinhos,
+  // independentemente da ordem de proximidade usada na montagem visual.
   const sp=spawnSpot(),queue=[];
   for(let cx=0;cx<W/CS;cx++)for(let cz=0;cz<D/CS;cz++)
     queue.push({cx,cz,d:Math.hypot(cx*CS+CS/2-sp[0],cz*CS+CS/2-sp[1])});
   queue.sort((a,b)=>a.d-b.d);
-  let i=0,__lastStepEnd=0;
+  let phase='entities',i=0,__lastStepEnd=0;
   function step(){
     try{
       const start=performance.now();
       if(window.__mbPerfDebug){const m=window.__mbChunkMetrics;m.frames++;if(__lastStepEnd)m.frameWaitMs+=Math.max(0,start-__lastStepEnd);}
       do{
         const q=queue[i++];
-        // Objetos de fogo e lampiões também são inicializados por região,
-        // evitando uma varredura síncrona de todo o mundo antes da montagem.
-        const __entityStart=window.__mbPerfDebug?performance.now():0;
-        for(let y=0;y<H;y++)for(let z=q.cz*CS;z<(q.cz+1)*CS;z++)for(let x=q.cx*CS;x<(q.cx+1)*CS;x++){
-          const row=y*WD+z*W;
-          const t=B[row+x];
-          if(t===14)addFire(x,y,z);else if(t===15)addLamp(x,y,z);
+        if(phase==='entities'){
+          const __entityStart=window.__mbPerfDebug?performance.now():0;
+          for(let y=0;y<H;y++)for(let z=q.cz*CS;z<(q.cz+1)*CS;z++)for(let x=q.cx*CS;x<(q.cx+1)*CS;x++){
+            const row=y*WD+z*W,t=B[row+x];
+            if(t===14)addFire(x,y,z);else if(t===15)addLamp(x,y,z);
+          }
+          if(window.__mbPerfDebug)window.__mbChunkMetrics.entityScanMs+=performance.now()-__entityStart;
+        }else{
+          buildChunk(q.cx,q.cz);
+          if(onProgress)onProgress(i,queue.length);
         }
-        if(window.__mbPerfDebug)window.__mbChunkMetrics.entityScanMs+=performance.now()-__entityStart;
-        buildChunk(q.cx,q.cz);
-        if(onProgress)onProgress(i,queue.length);
       }while(i<queue.length&&performance.now()-start<8);
       if(window.__mbPerfDebug){const m=window.__mbChunkMetrics,work=performance.now()-start;m.stepWorkMs+=work;m.maxStepMs=Math.max(m.maxStepMs,work);__lastStepEnd=performance.now();}
       if(i<queue.length)requestAnimationFrame(step);
-      else {if(window.__mbPerfDebug)console.info('[MiniBlocos] diagnóstico interno dos chunks:',JSON.stringify(window.__mbChunkMetrics));if(onDone)onDone();}
+      else if(phase==='entities'){
+        // A segunda fase começa em outro frame, depois do pré-scan global completo.
+        phase='build';i=0;requestAnimationFrame(step);
+      }else{
+        if(window.__mbPerfDebug)console.info('[MiniBlocos] diagnóstico interno dos chunks:',JSON.stringify(window.__mbChunkMetrics));
+        if(onDone)onDone();
+      }
     }catch(error){
       if(onError)onError(error);
       else throw error;
