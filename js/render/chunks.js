@@ -9,14 +9,23 @@ const OPAQUE=new Uint8Array(256);for(let b=1;b<256;b++)OPAQUE[b]=b!==8&&b!==15&&
 const OPQ=(nb,t)=>nb&&nb!==8&&nb!==15&&(OPAQUE[nb]||t===nb);
 // oclusão ambiente: escurece cantos e encontros de blocos
 const AOV=[.55,.72,.88,1],aoF=[1,1,1,1];
-const aoOcc=(x,y,z)=>{if(x<0||z<0||y<0||x>=W||z>=D||y>=H)return 0;const b=B[x+z*W+y*WD];return OPAQUE[b]||0;};
-function aoAt(x,y,z,n,q){if(window.__mbPerfDebug)window.__mbChunkMetrics.aoCalls++;const t1=n[0]?1:0,t2=n[2]?1:2,d1=q[t1]*2-1,d2=q[t2]*2-1,bx=x+n[0],by=y+n[1],bz=z+n[2],
-  dx1=t1===0?d1:0,dy1=t1===1?d1:0,dy2=t2===1?d2:0,dz2=t2===2?d2:0,
-  x1=bx+dx1,y1=by+dy1,z1=bz,x2=bx,y2=by+dy2,z2=bz+dz2,x3=bx+dx1,y3=by+dy1+dy2,z3=bz+dz2,
-  i1=x1+z1*W+y1*WD,i2=x2+z2*W+y2*WD,i3=x3+z3*W+y3*WD,
-  b1=x1<0||x1>=W||y1<0||y1>=H||z1<0||z1>=D?0:B[i1],b2=x2<0||x2>=W||y2<0||y2>=H||z2<0||z2>=D?0:B[i2],b3=x3<0||x3>=W||y3<0||y3>=H||z3<0||z3>=D?0:B[i3],
-  s1=OPAQUE[b1]?1:0,s2=OPAQUE[b2]?1:0,c=OPAQUE[b3]?1:0;
-  return AOV[(s1&&s2)?0:3-(s1+s2+c)];}
+// Deslocamentos AO pré-calculados por face e canto; evita refazer a geometria dos três samples em cada chamada.
+const AO_SAMPLES=FACES.map(([n,cs])=>cs.map(q=>{
+  const t1=n[0]?1:0,t2=n[2]?1:2,d1=q[t1]*2-1,d2=q[t2]*2-1,
+    dx1=t1===0?d1:0,dy1=t1===1?d1:0,dy2=t2===1?d2:0,dz2=t2===2?d2:0;
+  return [[n[0]+dx1,n[1]+dy1,n[2]],[n[0],n[1]+dy2,n[2]+dz2],[n[0]+dx1,n[1]+dy1+dy2,n[2]+dz2]];
+}));
+const aoAt=(x,y,z,fi,corner)=>{
+  if(window.__mbPerfDebug)window.__mbChunkMetrics.aoCalls++;
+  const samples=AO_SAMPLES[fi][corner],base=x+z*W+y*WD;
+  const a=samples[0],b=samples[1],c=samples[2],
+    x1=x+a[0],y1=y+a[1],z1=z+a[2],x2=x+b[0],y2=y+b[1],z2=z+b[2],x3=x+c[0],y3=y+c[1],z3=z+c[2],
+    b1=x1<0||x1>=W||y1<0||y1>=H||z1<0||z1>=D?0:B[base+a[0]+a[2]*W+a[1]*WD],
+    b2=x2<0||x2>=W||y2<0||y2>=H||z2<0||z2>=D?0:B[base+b[0]+b[2]*W+b[1]*WD],
+    b3=x3<0||x3>=W||y3<0||y3>=H||z3<0||z3>=D?0:B[base+c[0]+c[2]*W+c[1]*WD],
+    s1=OPAQUE[b1]?1:0,s2=OPAQUE[b2]?1:0,s3=OPAQUE[b3]?1:0;
+  return AOV[(s1&&s2)?0:3-(s1+s2+s3)];
+};
 function buildNear(x,z){for(let cx=Math.max(0,(x-8)>>4);cx<=Math.min(W/CS-1,(x+8)>>4);cx++)for(let cz=Math.max(0,(z-8)>>4);cz<=Math.min(D/CS-1,(z+8)>>4);cz++)buildChunk(cx,cz);}
 const CS=16,cmesh={};
 const matS=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -87,7 +96,7 @@ function buildChunk(cx,cz){
       if(!(visibleMask&(1<<fi)))continue;if(y===0&&n[1]<0)continue;if(__perf)__perf.facesVisible++;
       const k=col[t][ci],f=sh*v,pp=t===8?wp:p,cc=t===8?wc:c,dy=t===8?-.12:0;const fb=fireB(x,y,z,n);
       if(t!==8){const tile=TILE(t,ci),side=n[1]===0;
-        for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,n,cs[k]);
+        for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,fi,k);
         for(const i of TRI){const q=cs[i],ao=aoF[i];tp.push(x+q[0],y+q[1],z+q[2]);tc.push(f*ao,f*ao,f*ao);tf.push(fb);
           const u=side?(n[0]!==0?q[2]:q[0]):q[0],w=side?q[1]:q[2];tu.push(((tile%6)+.03+u*.94)/6,1-(Math.floor(tile/6)+1)/ATR+(.03+w*.94)/ATR);}
         continue;}
