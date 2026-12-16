@@ -9,7 +9,7 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
   assert.ok(helper,'funções do modelo 3D do lampião encontradas');
   assert.match(source,/if\(t===15\)\{if\(__perf\)__perf\.specialCells\+\+;lampCell\(x,y,z,p,c,pf\);continue;\}/,
     'o bloco 15 deve usar o modelo especial em vez do cubo padrão');
-  const context={TRI:[0,1,2,0,2,3]};
+  const context={TRI:[0,1,2,0,2,3],fireB:()=>.85};
   vm.createContext(context);
   vm.runInContext(helper[0]+';globalThis.renderLamp=lampCell;',context);
   const p=[],c=[],pf=[];
@@ -17,6 +17,7 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
   assert.ok(p.length>300,'modelo deve ter geometria suficiente para armação, vidro e alça');
   assert.equal(c.length,p.length,'cada vértice deve ter cor');
   assert.equal(pf.length,p.length/3,'atributo auxiliar deve acompanhar os vértices');
+  assert.ok(pf.length>0&&pf.every(v=>v>.8),'todos os componentes do lampião devem receber o brilho da própria fonte de luz');
   const xs=[],ys=[],zs=[];
   for(let i=0;i<p.length;i+=3){xs.push(p[i]);ys.push(p[i+1]);zs.push(p[i+2]);}
   assert.ok(Math.min(...xs)>=4&&Math.max(...xs)<=5,'modelo permanece dentro da largura do bloco');
