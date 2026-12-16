@@ -17,7 +17,7 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
   assert.ok(p.length>300,'modelo deve ter geometria suficiente para armação, vidro e alça');
   assert.equal(c.length,p.length,'cada vértice deve ter cor');
   assert.equal(pf.length,p.length/3,'atributo auxiliar deve acompanhar os vértices');
-  assert.ok(Math.max(...pf)>=2.7,'vidro e detalhe frontal devem receber brilho emissivo reforçado');
+  assert.ok(Math.max(...pf)>=1.3&&Math.max(...pf)<=1.5,'vidro recebe brilho controlado, sem saturar a cena');
   assert.ok(Math.min(...pf)<=.03,'armação metálica deve permanecer escura e não parecer emitir luz');
   const xs=[],ys=[],zs=[];
   for(let i=0;i<p.length;i+=3){xs.push(p[i]);ys.push(p[i+1]);zs.push(p[i+2]);}
@@ -36,7 +36,7 @@ test('a fonte de luz do lampião continua sendo registrada no pré-scan',()=>{
 
 test('lampiões iluminam uma área maior sem aumentar a intensidade das fogueiras',()=>{
   const source=fs.readFileSync('js/render/fire.js','utf8');
-  assert.match(source,/r=f\.lamp\?11:8/,'lampião deve ter alcance maior que fogueira');
-  assert.match(source,/Math\.pow\(w,1\.35\)\*2\.2/,'lampião deve ter curva e intensidade próprias');
-  assert.match(source,/return Math\.min\(b,1\)\+Math\.min\(lampGlow,2\.2\)/,'brilho das fogueiras deve continuar limitado separadamente');
+  assert.match(source,/r=f\.lamp\?9:8/,'lampião deve ter alcance controlado, próximo ao da fogueira');
+  assert.match(source,/lampGlow=Math\.max\(lampGlow,Math\.pow\(w,1\.5\)\*\.75\)/,'deve prevalecer apenas a contribuição do lampião mais forte, sem somar fontes próximas');
+  assert.match(source,/return Math\.min\(b,1\)\+Math\.min\(lampGlow,\.75\)/,'brilho das fogueiras e dos lampiões deve ser limitado separadamente');
 });

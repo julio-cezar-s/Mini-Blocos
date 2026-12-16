@@ -15,9 +15,9 @@ let fireCand=null;
 function fireChunk(cx,cz){if(!fires.length){fireCand=null;return;}const x0=cx*16-9,x1=cx*16+25,z0=cz*16-9,z1=cz*16+25;
   fireCand=fires.filter(f=>f.x+.5>=x0&&f.x+.5<=x1&&f.z+.5>=z0&&f.z+.5<=z1);}
 function fireB(x,y,z,n){const L=fireCand||fires;if(!L.length)return 0;let b=0,lampGlow=0;const cx=x+.5+n[0]*.5,cy=y+.5+n[1]*.5,cz=z+.5+n[2]*.5;
-  for(const f of L){const dx=cx-f.x-.5,dy=cy-f.y-(f.lamp?.5:1),dz=cz-f.z-.5,r=f.lamp?11:8;if(dx*dx+dy*dy+dz*dz>r*r+.001)continue;
-    const d=Math.hypot(dx,dy,dz);if(d<r){const w=1-d/r;if(f.lamp)lampGlow+=Math.pow(w,1.35)*2.2;else b+=w*w;}}
-  return Math.min(b,1)+Math.min(lampGlow,2.2);}
+  for(const f of L){const dx=cx-f.x-.5,dy=cy-f.y-(f.lamp?.5:1),dz=cz-f.z-.5,r=f.lamp?9:8;if(dx*dx+dy*dy+dz*dz>r*r+.001)continue;
+    const d=Math.hypot(dx,dy,dz);if(d<r){const w=1-d/r;if(f.lamp)lampGlow=Math.max(lampGlow,Math.pow(w,1.5)*.75);else b+=w*w;}}
+  return Math.min(b,1)+Math.min(lampGlow,.75);}
 function addFire(x,y,z){const g=new THREE.Group();g.position.set(x+.5,y+1,z+.5);const fl=[];
   [[.46,.34,0xff4d12],[.32,.5,0xff8a1a],[.17,.62,0xffd23a]].forEach(([w,h,c])=>{const geo=new THREE.BoxGeometry(w,h,w);geo.translate(0,h/2,0);
     const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c}));g.add(m);fl.push(m);});

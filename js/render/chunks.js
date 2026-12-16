@@ -31,7 +31,7 @@ function lampBox(x,y,z,sx,sy,sz,hex,p,c,pf){
     [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],
     [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]]
   ];
-  const r=((hex>>16)&255)/255,g=((hex>>8)&255)/255,b=(hex&255)/255,shade=[.78,.78,1,.48,.66,.66],glow=fireB(x,y,z,[0,0,0])*(hex===0xffb52e?2.2:hex===0xffe58a?2.8:.025);
+  const r=((hex>>16)&255)/255,g=((hex>>8)&255)/255,b=(hex&255)/255,shade=[.78,.78,1,.48,.66,.66],glow=fireB(x,y,z,[0,0,0])*(hex===0xffb52e?1.15:hex===0xffe58a?1.4:.01);
   for(let f=0;f<6;f++)for(const k of TRI){const q=quads[f][k];p.push(q[0],q[1],q[2]);c.push(r*shade[f],g*shade[f],b*shade[f]);pf.push(glow);}
 }
 function lampCell(x,y,z,p,c,pf){
