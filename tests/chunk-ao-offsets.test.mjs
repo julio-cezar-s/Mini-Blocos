@@ -17,7 +17,7 @@ test('AO pré-calculada preserva exatamente o resultado do cálculo original',()
   for(let b=1;b<256;b++)OPAQUE[b]=b!==8&&b!==15&&b!==17&&b!==20&&b!==21&&(b<26||b>33)&&(b<52||b>67)?1:0;
   const context={W,D,H,WD,B,OPAQUE,AOV:[.55,.72,.88,1],window:{__mbPerfDebug:false}};
   vm.createContext(context);
-  vm.runInContext(faces[0]+';'+samples[0]+';'+ao[0]+';globalThis.runAO=aoAt;',context);
+  vm.runInContext(faces[0]+';'+samples[0]+';'+ao[0]+';globalThis.runAO=aoAt;globalThis.testFaces=FACES;',context);
   const oldAO=(x,y,z,n,q)=>{
     const t1=n[0]?1:0,t2=n[2]?1:2,d1=q[t1]*2-1,d2=q[t2]*2-1,bx=x+n[0],by=y+n[1],bz=z+n[2],
       dx1=t1===0?d1:0,dy1=t1===1?d1:0,dy2=t2===1?d2:0,dz2=t2===2?d2:0,
@@ -31,7 +31,7 @@ test('AO pré-calculada preserva exatamente o resultado do cálculo original',()
   };
   const positions=[[0,0,0],[W-1,H-1,D-1],[0,H-1,D-1],[W-1,0,0],[3,2,4]];
   for(const [x,y,z] of positions)for(let fi=0;fi<6;fi++)for(let corner=0;corner<4;corner++){
-    const n=context.FACES[fi][0],q=context.FACES[fi][1][corner];
+    const n=context.testFaces[fi][0],q=context.testFaces[fi][1][corner];
     assert.equal(context.runAO(x,y,z,fi,corner),oldAO(x,y,z,n,q),
       'divergência em '+[x,y,z,fi,corner].join(','));
   }
