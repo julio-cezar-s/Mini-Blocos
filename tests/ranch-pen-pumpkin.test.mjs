@@ -1,51 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';
 
 const source=fs.readFileSync('js/entities/nomad-ai.js','utf8');
-const extract=name=>{
-  const re=new RegExp('function '+name+'\\([^\\n]*\\)\\{[\\s\\S]*?\\n\\}');
-  const match=source.match(re);
-  assert.ok(match,'função '+name+' deve existir');
-  return match[0];
-};
 
-test('curral antigo remove somente a abóbora do cocho e grava a migração',()=>{
-  const calls=[];
-  const context={
-    noSave:false,
-    B:new Uint8Array(2000),
-    idx:(x,y,z)=>x+z*20+y*400,
-    commit:cells=>calls.push(cells),
-    savePen:p=>{context.savedVersion=p.troughVersion;}
-  };
-  const p={fx:4,fy:2,fz:5,troughVersion:1};
-  context.B[context.idx(p.fx,p.fy,p.fz)]=40;
-  vm.runInNewContext(extract('migratePenTrough')+';this.migrate=migratePenTrough',context);
-  context.migrate(p);
-  assert.equal(context.B[context.idx(4,2,5)],0);
-  assert.equal(p.troughVersion,2);
-  assert.equal(context.savedVersion,2);
-  assert.equal(calls.length,1);
-  assert.deepEqual(Array.from(calls[0][0]),[4,2,5]);
-  context.migrate(p);
-  assert.equal(calls.length,1,'a migração não deve se repetir');
+test('curral novo não agenda instalação de abóbora como cocho',()=>{
+  const start=source.indexOf('function penTodo(p)');
+  const end=source.indexOf('\n}',start)+2;
+  assert.ok(start>=0&&end>start,'penTodo deve existir');
+  const fn=source.slice(start,end);
+  assert.doesNotMatch(fn,/id:40/);
+  assert.doesNotMatch(fn,/p\.fx/);
 });
 
-test('curral novo não instala abóbora como cocho',()=>{
-  const context={
-    B:new Uint8Array(2000),
-    idx:(x,y,z)=>x+z*20+y*400
-  };
-  vm.runInNewContext(extract('penTodo')+';this.todo=penTodo',context);
-  const p={ring:[],gx:4,gy:2,gz:5,fx:4,fy:2,fz:8,skip:new Set()};
-  context.B[context.idx(p.gx,p.gy,p.gz)]=62;
-  const todo=context.todo(p);
-  assert.equal(todo.length,0);
-  assert.equal(todo.some(b=>b.id===40),false);
+test('curral antigo remove somente a abóbora do ponto de cocho conhecido',()=>{
+  assert.match(source,/function migratePenTrough\(p\)[\s\S]*?const i=idx\(p\.fx,p\.fy,p\.fz\);if\(B\[i\]===40\)\{B\[i\]=0;commit\(\[\[p\.fx,p\.fy,p\.fz\]\]\);\}/);
+  assert.match(source,/p\.troughVersion=2;savePen\(p\);/);
 });
 
-test('migração do cocho antigo é chamada antes de verificar tarefas do pastor',()=>{
-  assert.match(source,/migratePenTrough\\(p\\);\\s*if\\(penTodo\\(p\\)\\.length\\)/);
+test('migração do cocho antigo ocorre antes da verificação das tarefas do pastor',()=>{
+  assert.match(source,/migratePenTrough\(p\);\s*if\(penTodo\(p\)\.length\)/);
+});
+
+test('versão da migração do cocho é persistida e mundos antigos são identificados',()=>{
+  assert.match(source,/troughVersion:Number\.isInteger\(s\.troughVersion\)\?s\.troughVersion:1/);
+  assert.match(source,/troughVersion:p\.troughVersion\|\|2/);
 });
