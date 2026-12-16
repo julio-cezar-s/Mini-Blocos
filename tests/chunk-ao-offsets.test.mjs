@@ -52,7 +52,7 @@ test('tabela AO contém três amostras para cada canto das seis faces',()=>{
 test('contagem de AO fica fora da função chamada por cada canto',()=>{
   const source=fs.readFileSync('js/render/chunks.js','utf8');
   const start=source.indexOf('const aoAt=');
-  const end=source.indexOf('\\n};',start);
+  const end=source.indexOf('\n};',start);
   assert.ok(start>=0&&end>start,'função AO encontrada');
   const aoSource=source.slice(start,end);
   assert.doesNotMatch(aoSource,/__mbPerfDebug|aoCalls/);
