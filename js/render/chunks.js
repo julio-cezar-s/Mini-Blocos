@@ -5,7 +5,7 @@ const FACES=[[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],.8,1],[[-1,0,0],[[0,0,0]
 // constantes reaproveitadas na montagem das malhas (antes eram arrays novos a cada face)
 const TRI=[0,1,2,0,2,3],WD=W*D,cellV=(x,y,z)=>.9+((x*73856093^y*19349663^z*83492791)>>>0)%100/500;
 // a face entre uma célula de tipo t e o vizinho nb fica escondida?  (mesma regra de antes, em forma de função)
-const OPAQUE=new Uint8Array(256);for(let b=1;b<256;b++)OPAQUE[b]=b!==8&&b!==17&&b!==20&&b!==21&&(b<26||b>33)&&(b<52||b>67)?1:0;
+const OPAQUE=new Uint8Array(256);for(let b=1;b<256;b++)OPAQUE[b]=b!==8&&b!==15&&b!==17&&b!==20&&b!==21&&(b<26||b>33)&&(b<52||b>67)?1:0;
 const OPQ=(nb,t)=>nb&&nb!==8&&nb!==15&&(OPAQUE[nb]||t===nb);
 // oclusão ambiente: escurece cantos e encontros de blocos
 const AOV=[.55,.72,.88,1],aoF=[1,1,1,1];
