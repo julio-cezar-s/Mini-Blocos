@@ -23,6 +23,9 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
   for(let i=0;i<p.length;i+=3){xs.push(p[i]);ys.push(p[i+1]);zs.push(p[i+2]);}
   assert.ok(Math.min(...xs)>=4&&Math.max(...xs)<=5,'modelo permanece dentro da largura do bloco');
   assert.equal(Math.min(...ys),10,'base metálica encosta no limite inferior do bloco, eliminando a fresta sobre o poste');
+  const lampModel=source.match(/function lampCell[\\s\\S]*?(?=function buildChunk)/)?.[0]||'';
+  assert.match(lampModel,/y\\+dx\\*\\.205,y\\+\\.45,z\\+dz\\*\\.205,\\.055,\\.74/,'as quatro barras devem descer até tocar a base e continuar conectadas à tampa');
+  assert.match(lampModel,/y\\+\\.25,z,\\.46,\\.08,\\.46/,'o aro inferior deve sobrepor a borda inferior do vidro, sem deixar fresta');
   assert.ok(Math.max(...ys)<=11,'modelo permanece dentro da altura do bloco');
   assert.ok(Math.min(...zs)>=6&&Math.max(...zs)<=7,'modelo permanece dentro da profundidade do bloco');
   const colors=new Set();
