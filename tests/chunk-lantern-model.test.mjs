@@ -9,7 +9,7 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
   assert.ok(helper,'funções do modelo 3D do lampião encontradas');
   assert.match(source,/if\(t===15\)\{if\(__perf\)__perf\.specialCells\+\+;lampCell\(x,y,z,p,c,pf\);continue;\}/,
     'o bloco 15 deve usar o modelo especial em vez do cubo padrão');
-  const context={TRI:[0,1,2,0,2,3],fireB:()=>.85};
+  const context={TRI:[0,1,2,0,2,3],fireB:()=>1};
   vm.createContext(context);
   vm.runInContext(helper[0]+';globalThis.renderLamp=lampCell;',context);
   const p=[],c=[],pf=[];
