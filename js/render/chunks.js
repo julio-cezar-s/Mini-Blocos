@@ -39,10 +39,11 @@ function lampCell(x,y,z,p,c,pf){
   // Vidro âmbar central, com armação escura nos quatro cantos.
   lampBox(x,y+.49,z,.40,.48,.40,0xffb52e,p,c,pf);
   for(const dx of[-1,1])for(const dz of[-1,1])
-    lampBox(x+dx*.205,y+.49,z+dz*.205,.055,.66,.055,iron,p,c,pf);
+    lampBox(x+dx*.205,y+.45,z+dz*.205,.055,.74,.055,iron,p,c,pf);
   // Base e tampa metálicas, com uma pequena faixa de reforço.
   lampBox(x,y+.04,z,.51,.08,.51,iron,p,c,pf); // base encosta no bloco de madeira abaixo, sem deixar fresta
   lampBox(x,y+.78,z,.51,.08,.51,iron,p,c,pf);
+  lampBox(x,y+.25,z,.46,.08,.46,edge,p,c,pf); // aro inferior sobreposto ao vidro, fecha a junção com a base
   lampBox(x,y+.31,z,.455,.035,.455,edge,p,c,pf);
   // Brilho frontal do vidro.
   lampBox(x,y+.50,z+.205,.035,.30,.012,0xffe58a,p,c,pf);
