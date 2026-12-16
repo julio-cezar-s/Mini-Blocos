@@ -124,7 +124,8 @@ const VILLAGE=(function(){
     const coords=new Set(),add=(x,z)=>coords.add(x+','+z);
     for(const h of hs){for(const p of[loc(h,2,-2),loc(h,-2,4),loc(h,2,4)])add(p[0],p[1]);}
     for(const[dx,dz]of[[4,3],[-4,3],[4,-3],[-4,-3]])add(s.cx+dx,s.cz+dz);
-    const old=lampContext(s,hs,7,false);
+    const old={road:new Set(),lamps:[],y0:s.y0,inBox:(x,z)=>hs.some(h=>Math.abs(x-h.x)<=3&&Math.abs(z-h.z)<=3)};
+    for(const h of hs)roadPlan(h,s.cx,s.cz,old,7,false);
     for(const p of old.lamps)add(p[0],p[1]);
     return coords;
   }
