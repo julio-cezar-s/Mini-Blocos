@@ -41,7 +41,7 @@ function lampCell(x,y,z,p,c,pf){
   for(const dx of[-1,1])for(const dz of[-1,1])
     lampBox(x+dx*.205,y+.49,z+dz*.205,.055,.66,.055,iron,p,c,pf);
   // Base e tampa metálicas, com uma pequena faixa de reforço.
-  lampBox(x,y+.20,z,.51,.08,.51,iron,p,c,pf);
+  lampBox(x,y+.04,z,.51,.08,.51,iron,p,c,pf); // base encosta no bloco de madeira abaixo, sem deixar fresta
   lampBox(x,y+.78,z,.51,.08,.51,iron,p,c,pf);
   lampBox(x,y+.31,z,.455,.035,.455,edge,p,c,pf);
   // Brilho frontal do vidro.

@@ -22,7 +22,8 @@ test('lampião usa modelo 3D com vidro âmbar, armação e alça',()=>{
   const xs=[],ys=[],zs=[];
   for(let i=0;i<p.length;i+=3){xs.push(p[i]);ys.push(p[i+1]);zs.push(p[i+2]);}
   assert.ok(Math.min(...xs)>=4&&Math.max(...xs)<=5,'modelo permanece dentro da largura do bloco');
-  assert.ok(Math.min(...ys)>=10&&Math.max(...ys)<=11,'modelo permanece dentro da altura do bloco');
+  assert.equal(Math.min(...ys),10,'base metálica encosta no limite inferior do bloco, eliminando a fresta sobre o poste');
+  assert.ok(Math.max(...ys)<=11,'modelo permanece dentro da altura do bloco');
   assert.ok(Math.min(...zs)>=6&&Math.max(...zs)<=7,'modelo permanece dentro da profundidade do bloco');
   const colors=new Set();
   for(let i=0;i<c.length;i+=3)colors.add(c.slice(i,i+3).join(','));
