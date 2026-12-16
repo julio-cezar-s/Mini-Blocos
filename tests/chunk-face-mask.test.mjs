@@ -29,8 +29,8 @@ test('máscara de faces preserva exatamente as regras antigas de blocos e água'
       }
     }
   }
-  assert.match(source,/if(!\(visibleMask&\(1<<fi\)\))continue/);
-  assert.match(source,/if\(!visibleMask\)continue/);
+  assert.ok(source.includes('if(!(visibleMask&(1<<fi)))continue;'));
+  assert.ok(source.includes('if(!visibleMask)continue;'));
 });
 
 test('máscara usa os seis bits corretos, na ordem dos vizinhos',()=>{
