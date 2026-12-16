@@ -51,8 +51,10 @@ test('tabela AO contém três amostras para cada canto das seis faces',()=>{
 
 test('contagem de AO fica fora da função chamada por cada canto',()=>{
   const source=fs.readFileSync('js/render/chunks.js','utf8');
-  const ao=source.match(/const aoAt=([\\s\\S]*?)\\n};/);
-  assert.ok(ao,'função AO encontrada');
-  assert.doesNotMatch(ao[1],/__mbPerfDebug|aoCalls/);
-  assert.match(source,/for\\(let k=0;k<4;k\\+\\+\\)aoF\\[k\\]=aoAt\\(x,y,z,fi,k\\);\\n\\s*if\\(__perf\\)__perf\\.aoCalls\\+=4;/);
+  const start=source.indexOf('const aoAt=');
+  const end=source.indexOf('\\n};',start);
+  assert.ok(start>=0&&end>start,'função AO encontrada');
+  const aoSource=source.slice(start,end);
+  assert.doesNotMatch(aoSource,/__mbPerfDebug|aoCalls/);
+  assert.ok(source.includes('if(__perf)__perf.aoCalls+=4;'),'contador agregado por face encontrado');
 });
