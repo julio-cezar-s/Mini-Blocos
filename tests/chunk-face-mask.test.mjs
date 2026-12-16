@@ -5,14 +5,14 @@ import vm from 'node:vm';
 
 test('máscara de faces preserva exatamente as regras antigas de blocos e água',()=>{
   const source=fs.readFileSync('js/render/chunks.js','utf8');
-  const opq=source.match(/const OPQ=\(nb,t\)=>[^;]+;/);
+  const opaque=source.match(/const OPAQUE=new Uint8Array\(256\);for\(let b=1;b<256;b\+\+\)OPAQUE\[b\]=[^;]+;/);\n  const opq=source.match(/const OPQ=\(nb,t\)=>[^;]+;/);
   const mask=source.match(/const visibleMask=t===8([\s\S]*?);/);
-  assert.ok(opq,'predicado OPQ encontrado');
+  assert.ok(opaque,'tabela de oclusão pré-calculada encontrada');\n  assert.ok(opq,'predicado OPQ encontrado');
   assert.ok(mask,'expressão real da máscara encontrada');
   const context={};
   vm.createContext(context);
-  vm.runInContext(opq[0]+';globalThis.OPQ=OPQ;',context);
-  const OPQ=context.OPQ;
+  vm.runInContext(opaque[0]+';'+opq[0]+';globalThis.OPAQUE=OPAQUE;globalThis.OPQ=OPQ;',context);
+  const OPQ=context.OPQ;\n  for(let b=0;b<256;b++){\n    const expected=Boolean(b&&b!==8&&b!==17&&b!==20&&b!==21&&(b<26||b>33)&&(b<52||b>67));\n    assert.equal(Boolean(context.OPAQUE[b]),expected,'tabela de oclusão para bloco '+b);\n  }
   assert.equal(OPQ(15,6),false,'o lampião não pode ocultar a face superior do bloco de apoio');
   const expression='t===8'+mask[1];
   const types=[1,2,8,14,15,17,20,21,26,33,52,59,60,61,67,68];
