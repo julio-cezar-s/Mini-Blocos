@@ -71,7 +71,7 @@ test('permite subir um bloco sob cobertura com três blocos de altura livre',()=
   const solid=(x,y,z)=>(x===1&&y===0&&z===0)||(x===1&&y===4&&z===0);
   const context={P,dt:.1,stepOff:0,PRAD:.35,PH:1.79/.6,PLAYER_STEP_UP:1.001,solid,rampWall:()=>false};
   vm.runInNewContext(hitSource,context);
-  assert.match(loop,/const PLAYER_STEP_UP=1\\.001;/,'a subida deve usar um bloco exato com margem mínima');
+  assert.match(loop,/const PLAYER_STEP_UP=1\.001;/,'a subida deve usar um bloco exato com margem mínima');
   const horizontalStart=loop.indexOf('let stepped=false;');
   const horizontalEnd=loop.indexOf('const gnd0=P.ground,prevY=P.y;',horizontalStart);
   assert.ok(horizontalStart>=0&&horizontalEnd>horizontalStart,'a resolução horizontal real deve existir');
