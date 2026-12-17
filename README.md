@@ -253,3 +253,69 @@ Adicionadas no fim da lista `TOOLS` (índices 10 a 15), então saves antigos con
 - Todos os ícones de ferramentas (barra, inventário e bancada) foram refeitos em **pixel art 16x16 no estilo Minecraft**, gerados por código: contorno escuro, sombreado em 4 tons por material e cabo de madeira. Cada material tem a sua paleta (`TIERPAL`: madeira, pedra, ferro, ouro, diamante); as 28 ferramentas de `TOOLS` têm ícone próprio. O balde vazio/cheio, a mão, a tesoura, a lanterna, o arco, a bússola, a luneta e a vara também foram redesenhados (`PIXFIXED`)
 - `pixToolIcon(j,material)` / `pixFixedIcon(nome,arg)` devolvem o SVG; `tools.js` monta `ICONS` com eles e `durability.js` gera os de pedra/ouro/diamante. Para mudar a cor de um material basta editar `TIERPAL`
 - Na mão do boneco dos outros jogadores a ferramenta é o próprio ícone **extrudado em 3D** (`pixExtrude`: cada pixel vira um cubinho, só com as faces visíveis), segurada pelo cabo, com tamanho ajustado para itens redondos. Funciona para todas as ferramentas (índices até `TOOLS.length`)
+
+
+---
+
+# CONTEXTO DE CONTINUIDADE DO PROJETO (LEIA ANTES DE ALTERAR)
+
+> **Esta seção é a referência mais recente para manutenção.** O README foi crescendo ao longo do desenvolvimento e algumas seções históricas acima podem conter informações antigas. Quando houver conflito, siga esta seção e confira o código atual na branch `main` antes de agir.
+
+## Identidade, publicação e fluxo de trabalho
+- Repositório oficial: `julio-cezar-s/Mini-Blocos`.
+- Branch de trabalho/publicação: `main`. Não criar branches sem autorização.
+- Site publicado: https://julio-cezar-s.github.io/Mini-Blocos/
+- Publicação pelo GitHub Actions: `.github/workflows/pages-deploy.yml`. Todo push em `main` executa `npm test`, gera `dist`, publica no GitHub Pages e roda o smoke test contra o site publicado.
+- CI adicional: `.github/workflows/ci.yml`, também executa `npm test` em push e pull request.
+- Comando oficial de validação: `npm test` (testes `node --test tests/*.test.mjs` e build `node build.mjs`). Não considerar uma alteração concluída apenas porque o commit foi criado: conferir CI e publicação.
+- O usuário prefere trabalhar pelo GitHub no navegador/conectores, sem depender de Git/CLI local. Evitar ferramentas pagas e não gastar créditos desnecessariamente.
+- Limite operacional do repositório: manter menos de 99 arquivos por pasta.
+
+## Regras obrigatórias para qualquer manutenção
+1. **Investigar a causa raiz antes de editar.** Ler os arquivos envolvidos e entender o fluxo real; não adivinhar nem fazer tentativas aleatórias.
+2. Planejar uma alteração pequena por vez, explicar o motivo e limitar o escopo.
+3. Preservar funcionalidades, saves, compatibilidade e dados existentes. Não reescrever partes não relacionadas.
+4. Criar ou atualizar testes de regressão que reproduzam o defeito e protejam o comportamento esperado.
+5. Executar os testes/build; só então publicar. Conferir o resultado do GitHub Actions e, quando aplicável, o smoke test pós-publicação.
+6. Não afirmar que foi corrigido/publicado sem evidência do teste e do deploy.
+7. Antes de alterar, buscar no histórico/README se a área já foi corrigida. Não reabrir correções confirmadas sem motivo.
+8. Não apagar saves, limpar armazenamento/cache do usuário, resetar mundos ou mudar o formato de save como atalho para resolver bugs.
+9. Não criar arquivos ou pastas vazios. Manter a organização modular e a ordem dos scripts em `index.html`.
+10. Quando faltar informação que muda a solução, fazer uma pergunta objetiva em vez de escolher uma hipótese.
+
+## Arquitetura e dados importantes
+- Jogo 3D em JavaScript clássico (scripts globais, não ES modules) com Three.js r128. A ordem de carregamento em `index.html` é dependência funcional: não reordenar sem analisar todas as dependências.
+- Dimensões atuais definidas em `js/world/constants.js`: `W=320`, `D=320`, `H=36`. **Isso substitui a informação histórica de 160x160 registrada em seção antiga deste README.**
+- Blocos do mundo ficam no array `B`; `idx/get/solid` em `js/world/constants.js` são fundamentais para colisão e renderização.
+- O mundo/saves são locais ao navegador. A chave histórica principal é `miniblocos_v1`; há cópia de segurança `miniblocos_v1_backup`. Não presumir que os dados locais do aparelho estejam disponíveis no repositório.
+- Mudanças de versão do jogo e formato do save são conceitos separados. Não aumentar `saveFormatVersion` nem invalidar saves sem plano de migração e testes de compatibilidade.
+- A atualização do site foi projetada para preservar mundos: manifesto de versão, aviso de atualização, cache busting de assets, validação de save e bloqueio de reload enquanto o mundo está em inicialização, multiplayer ou recuperação. Antes de mexer nisso, ler os arquivos `js/ui/update-check.js`, `scripts/smoke-test-published-site.mjs`, `build.mjs` e os testes `tests/update-*.test.mjs`; conferir o manifesto/artefatos atuais no repositório, sem presumir nomes ou IDs antigos.
+- O multiplayer usa Supabase Realtime. Projeto Supabase ID: `utcogiwrbszmwxlslahk`. A configuração pública fica em `js/net/config.js`; nunca inserir ou expor `service_role`, chave secreta ou credenciais privadas. Consultar `PUBLICAR-E-JOGAR-ONLINE.md` e o código atual antes de mudar protocolo.
+- O multiplayer tem limites conhecidos: água, animais, peixes, baús e fornos não são sincronizados nesta versão (confirmar no código antes de documentar qualquer mudança).
+- Não declarar failover/eleição automática de anfitrião como segura sem recuperação por snapshot, restauração e sincronização verificadas. Não habilitar ressincronização P2P sem autenticação criptográfica completa do remetente e da transferência.
+
+## Testes e documentação
+- Testes existentes ficam em `tests/*.test.mjs`. Antes de criar teste, listar os testes existentes e reaproveitar padrões/fixtures.
+- Os testes cobrem, entre outros temas, preservação e compatibilidade de saves, segurança de snapshots, atualização segura, integridade da publicação, geometria/oclusão de chunks, iluminação, lampiões, curral e vila.
+- Não remover testes para fazer CI passar. Corrigir a causa do teste ou do código, preservando a intenção original.
+- `PUBLICAR-E-JOGAR-ONLINE.md` é o guia específico de publicação e multiplayer; este README é o ponto central de contexto e continuidade.
+
+## Decisões visuais e correções confirmadas — não reabrir sem solicitação
+- O usuário confirmou que a iluminação de fogueiras e lampiões está perfeita. Não alterar alcance, intensidade ou curva de iluminação sem pedido explícito.
+- O modelo de lampião, a junção com o poste e a face de madeira sob o lampião já foram corrigidos e validados. Não mexer sem evidência de regressão.
+- A vila dos nômades teve o posicionamento dos lampiões corrigido.
+- O curral teve a abóbora usada como cocho removida por migração pontual e segura; não remover outras abóboras/plantações.
+- As otimizações de chunks incluem acesso direto aos dados de bloco, vizinhos reutilizados, máscara de faces visíveis, pré-cálculo de oclusão ambiente e contagem de métricas fora do caminho crítico. Qualquer otimização futura deve provar equivalência visual/funcional por testes.
+- A instrumentação de desempenho pode ser ativada com `?debugPerf=1`. Métricas detalhadas incluem terreno, aldeia, montagem de chunks, varredura, geometrias, espera entre frames e restauração. As medições anteriores foram feitas em Galaxy A37; são referências históricas, não garantias de desempenho atual.
+
+## Trabalho pendente conhecido no momento desta atualização
+- **Colisão do jogador/câmera com blocos de feno:** o usuário relatou que, ao cavar por baixo de uma casa e subir sobre um bloco, a cabeça/câmera entra no bloco de feno e, às vezes, o personagem também fica preso.
+- Investigação inicial em `js/player/player.js` e `js/core/loop.js`: `PH=1.79/S`, `EY=1.6/S`; portanto, a câmera fica abaixo do topo da área física de colisão. A subida automática horizontal testa o destino em `P.y+1.02`, mas não verifica toda a trajetória intermediária.
+- **Status: ainda NÃO corrigido, nenhum commit feito para esse defeito.** A relação entre esses fatores e o travamento precisa ser reproduzida/testada antes de decidir a solução.
+- Próximo passo: criar testes de regressão para a colisão da cabeça/câmera e para a subida automática, então corrigir separadamente o clipping visual e qualquer atravessamento físico confirmado. Não aumentar simplesmente a altura do corpo, pois isso pode quebrar passagens baixas/portas.
+
+## Como retomar em uma nova conversa
+1. Ler este README inteiro, especialmente esta seção de continuidade.
+2. Consultar a branch `main` e o conteúdo atual dos arquivos relevantes; o README registra contexto, mas o código é a fonte da verdade.
+3. Verificar os últimos commits e o estado dos workflows antes de afirmar qual foi a última publicação.
+4. Retomar o trabalho pendente sem repetir correções já concluídas e sem alterar escopo não solicitado.
