@@ -36,6 +36,7 @@ function frame(now){
   vitals(dt);
   animals.forEach(a=>updA(a,dt));respawnAnimals(dt);if(mounted)rideSync();
   waterTex.offset.set((now*4e-5)%1,(now*1.5e-5)%1);if(mapOpen)drawMap();updatePin();fires.forEach(f=>flick(f,now));updateFireLights(now);
+  stepOff=Math.max(-.75,Math.min(PH-EY-.1,stepOff)); // a câmera suaviza degraus, mas nunca sai do volume vertical do jogador
   camera.position.set(P.x,P.y+EY+stepOff,P.z);stepOff*=Math.exp(-dt*16);if(Math.abs(stepOff)<.002)stepOff=0;camera.rotation.y=P.yaw;camera.rotation.x=P.pitch;updateSky(dt);updateClouds(dt);updateWaterView();updateExtraTools(dt,now);updateWater(dt);
   {const lo=tool===8?1:0;uLO.value=lo;lLight.intensity=lo*(1.5+.1*Math.sin(now/130));uLP.value.copy(camera.position);lLight.position.copy(camera.position);}
   const r=playing?ray():null;sel.visible=!!r;if(r)sel.position.set(r.x+.5,r.y+.5,r.z+.5);
