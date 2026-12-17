@@ -139,7 +139,7 @@ const _ka=killAnimal;killAnimal=function(a){_ka(a);if(a&&a.k){cry(a.k,'die',a.x,
 const _fb=fireBow;fireBow=function(){const a0=arrows;_fb();if(arrows<a0)bowSnd();};
 
 // ---------- tick por quadro: passos, pulo, queda, água, ambiente ----------
-let lx,lz,lastG=true,lastVy=0,lastW=false,stepD=0,idleT=6,ambT=3,fireT=0,swimT=0,digT=0,lastNow=0;
+let lx,lz,lastG=true,lastVy=0,lastW=false,stepD=0,idleT=6,fireT=0,swimT=0,digT=0,lastNow=0;
 const isNight=()=>typeof dayT!=='undefined'&&Math.sin(Math.PI*2*(dayT-.25))<-.05;
 function tick(now){
   const dt=Math.min(.1,Math.max(.001,(now-lastNow)/1000));lastNow=now;
@@ -168,12 +168,7 @@ function tick(now){
     if(SOM_FOGUEIRA&&fireT<=0){fireT=.15+rnd()*.5;let best=null,bd=9;for(const f of fires){if(f.lamp)continue;const d=Math.hypot(f.x+.5-P.x,f.z+.5-P.z);if(d<bd){bd=d;best=f;}}
     if(best){const k=Math.pow(1-bd/9,1.5),pan=bd>.5?((best.x+.5-P.x)*Math.cos(P.yaw)-(best.z+.5-P.z)*Math.sin(P.yaw))/bd:0;
       noise({d:.03+rnd()*.05,v:.25*k,type:'highpass',f:2500+rnd()*2000,pan});if(rnd()<.2)tone({f:900+rnd()*600,f2:300,d:.04,v:.12*k,pan});}}
-  // ambiente: passarinhos de dia, grilos à noite (só ao ar livre, acima do nível da água)
-  ambT-=dt;
-  if(ambT<=0&&!under&&P.y>(typeof WL!=='undefined'?WL:8)-3){
-    if(isNight()){ambT=1.2+rnd()*1.6;for(let i=0;i<4;i++)tone({f:4300,d:.03,v:.035,delay:i*.05,pan:rnd()*2-1});}
-    else{ambT=4+rnd()*8;const pan=rnd()*2-1,f=2600+rnd()*1600,n=2+Math.floor(rnd()*3);for(let i=0;i<n;i++)tone({f:f*(1+i*.08),f2:f*(1.15+i*.08),d:.07,v:.07,pan,delay:i*.1});}}
-  else if(ambT<=0)ambT=2;}
+}
 const _frame=frame;frame=function(now){_frame(now);try{tick(now);}catch(e){}};
 
 // ---------- botão 🔊 / tecla N ----------
