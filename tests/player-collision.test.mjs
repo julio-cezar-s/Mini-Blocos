@@ -11,7 +11,7 @@ const horizontalMovement=loop.slice(start,end);
 
 function runMovement({hit}) {
   const P={x:0,y:0,z:0,vx:1,vy:0,vz:1,ground:true};
-  const context={P,dt:1,hit,rampWall:()=>false,stepOff:0};
+  const context={P,dt:1,hit,rampWall:()=>false,stepOff:0,PLAYER_STEP_UP:1.001};
   vm.runInNewContext(horizontalMovement,context);
   return {P,stepOff:context.stepOff};
 }
@@ -20,8 +20,8 @@ test('uma movimentação diagonal não pode aplicar dois degraus automáticos no
   // Reproduz uma quina: X exige um degrau e, após o primeiro ajuste,
   // Z também parece exigir outro. O trecho real do loop é executado.
   const result=runMovement({hit:(x,y,z)=>{
-    if(x>0&&z===0)return y<1.02;
-    if(x>0&&z>0)return y<2.04;
+    if(x>0&&z===0)return y<1.001;
+    if(x>0&&z>0)return y<2.002;
     return false;
   }});
   assert.ok(result.P.y<=1.020001,'a elevação horizontal deve ser limitada a um degrau por quadro');
@@ -69,8 +69,9 @@ test('permite subir um bloco sob cobertura com três blocos de altura livre',()=
   const hitSource=player.slice(hitStart,hitEnd);
   const P={x:.5,y:0,z:.5,vx:2,vy:0,vz:0,ground:true};
   const solid=(x,y,z)=>(x===1&&y===0&&z===0)||(x===1&&y===4&&z===0);
-  const context={P,dt:.1,stepOff:0,PRAD:.35,PH:1.79/.6,solid,rampWall:()=>false};
+  const context={P,dt:.1,stepOff:0,PRAD:.35,PH:1.79/.6,PLAYER_STEP_UP:1.001,solid,rampWall:()=>false};
   vm.runInNewContext(hitSource,context);
+  assert.match(loop,/const PLAYER_STEP_UP=1\\.001;/,'a subida deve usar um bloco exato com margem mínima');
   const horizontalStart=loop.indexOf('let stepped=false;');
   const horizontalEnd=loop.indexOf('const gnd0=P.ground,prevY=P.y;',horizontalStart);
   assert.ok(horizontalStart>=0&&horizontalEnd>horizontalStart,'a resolução horizontal real deve existir');
