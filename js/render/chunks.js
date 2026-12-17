@@ -106,12 +106,6 @@ function buildChunk(cx,cz){
     for(let fi=0;fi<6;fi++){if(__perf)__perf.facesChecked++;const FC=FACES[fi],n=FC[0],cs=FC[1],sh=FC[2],ci=FC[3];
       if(!(visibleMask&(1<<fi)))continue;if(y===0&&n[1]<0)continue;if(__perf)__perf.facesVisible++;
       const k=col[t][ci],f=sh*v,pp=t===8?wp:p,cc=t===8?wc:c,dy=t===8?-.12:0;const fb=fireB(x,y,z,n);
-      if(t!==8){const tile=TILE(t,ci),side=n[1]===0;
-        for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,fi,k);
-        if(__perf)__perf.aoCalls+=4;
-        for(const i of TRI){const q=cs[i],ao=aoF[i];tp.push(x+q[0],y+q[1],z+q[2]);tc.push(f*ao,f*ao,f*ao);tf.push(fb);
-          const u=side?(n[0]!==0?q[2]:q[0]):q[0],w=side?q[1]:q[2];tu.push(((tile%6)+.03+u*.94)/6,1-(Math.floor(tile/6)+1)/ATR+(.03+w*.94)/ATR);}
-        continue;}
       if(t>=10&&t<=12){const base=col[3][ci],sp=ORE[t],c0=cs[0],c1=cs[1],c3=cs[3];
         for(let a=0;a<4;a++)for(let b=0;b<4;b++){const k2=rnd(x*7+a+ci*3,z*11+b+y*5,SEED+t+n[0]*2+n[1]*3+n[2]*5)<.4?sp:base;
           for(const m2 of TRI){
@@ -121,6 +115,12 @@ function buildChunk(cx,cz){
               z+c0[2]+u*(c1[2]-c0[2])+w*(c3[2]-c0[2]));
             c.push(k2.r*f,k2.g*f,k2.b*f);pf.push(fb);
           }}
+        continue;}
+      if(t!==8){const tile=TILE(t,ci),side=n[1]===0;
+        for(let k=0;k<4;k++)aoF[k]=aoAt(x,y,z,fi,k);
+        if(__perf)__perf.aoCalls+=4;
+        for(const i of TRI){const q=cs[i],ao=aoF[i];tp.push(x+q[0],y+q[1],z+q[2]);tc.push(f*ao,f*ao,f*ao);tf.push(fb);
+          const u=side?(n[0]!==0?q[2]:q[0]):q[0],w=side?q[1]:q[2];tu.push(((tile%6)+.03+u*.94)/6,1-(Math.floor(tile/6)+1)/ATR+(.03+w*.94)/ATR);}
         continue;}
       for(const i of TRI){const q=cs[i];pp.push(x+q[0],y+q[1]+(q[1]?dy:0),z+q[2]);cc.push(k.r*f,k.g*f,k.b*f);(t===8?wf:pf).push(fb);if(t===8)wu.push(n[1]?(x+q[0])*.25:(x+q[0]+z+q[2])*.25,n[1]?(z+q[2])*.25:(y+q[1])*.25);}
     }
