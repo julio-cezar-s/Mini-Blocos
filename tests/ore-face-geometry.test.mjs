@@ -52,3 +52,14 @@ test('montagem real do minério não cria closure Q nem array qq por subface',()
   assert.doesNotMatch(block,/const Q\s*=|const qq\s*=/);
   assert.match(block,/const u=\(a\+\(m2===1\|\|m2===2\?1:0\)\)\/4,w=\(b\+\(m2>=2\?1:0\)\)\/4/);
 });
+
+test('ramo especial dos minérios é avaliado antes do caminho genérico dos blocos',()=>{
+  const source=fs.readFileSync('js/render/chunks.js','utf8');
+  const ore=source.indexOf('if(t>=10&&t<=12)');
+  const generic=source.indexOf('if(t!==8){const tile=TILE(t,ci)');
+  assert.notEqual(ore,-1,'ramo especial dos minérios encontrado');
+  assert.notEqual(generic,-1,'ramo genérico dos blocos encontrado');
+  assert.ok(ore<generic,'minérios devem ser tratados antes do continue genérico');
+  const oreEnd=source.indexOf('continue;}',ore);
+  assert.ok(oreEnd>ore&&oreEnd<generic,'ramo especial termina antes do caminho genérico');
+});
