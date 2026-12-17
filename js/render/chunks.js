@@ -114,9 +114,13 @@ function buildChunk(cx,cz){
         continue;}
       if(t>=10&&t<=12){const base=col[3][ci],sp=ORE[t],c0=cs[0],c1=cs[1],c3=cs[3];
         for(let a=0;a<4;a++)for(let b=0;b<4;b++){const k2=rnd(x*7+a+ci*3,z*11+b+y*5,SEED+t+n[0]*2+n[1]*3+n[2]*5)<.4?sp:base;
-          const Q=(u,w)=>[x+c0[0]+u*(c1[0]-c0[0])+w*(c3[0]-c0[0]),y+c0[1]+u*(c1[1]-c0[1])+w*(c3[1]-c0[1]),z+c0[2]+u*(c1[2]-c0[2])+w*(c3[2]-c0[2])];
-          const qq=[Q(a/4,b/4),Q((a+1)/4,b/4),Q((a+1)/4,(b+1)/4),Q(a/4,(b+1)/4)];
-          for(const m2 of TRI){p.push(qq[m2][0],qq[m2][1],qq[m2][2]);c.push(k2.r*f,k2.g*f,k2.b*f);pf.push(fb);}}
+          for(const m2 of TRI){
+            const u=(a+(m2===1||m2===2?1:0))/4,w=(b+(m2>=2?1:0))/4;
+            p.push(x+c0[0]+u*(c1[0]-c0[0])+w*(c3[0]-c0[0]),
+              y+c0[1]+u*(c1[1]-c0[1])+w*(c3[1]-c0[1]),
+              z+c0[2]+u*(c1[2]-c0[2])+w*(c3[2]-c0[2]));
+            c.push(k2.r*f,k2.g*f,k2.b*f);pf.push(fb);
+          }}
         continue;}
       for(const i of TRI){const q=cs[i];pp.push(x+q[0],y+q[1]+(q[1]?dy:0),z+q[2]);cc.push(k.r*f,k.g*f,k.b*f);(t===8?wf:pf).push(fb);if(t===8)wu.push(n[1]?(x+q[0])*.25:(x+q[0]+z+q[2])*.25,n[1]?(z+q[2])*.25:(y+q[1])*.25);}
     }
