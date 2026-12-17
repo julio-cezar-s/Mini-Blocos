@@ -1,5 +1,6 @@
 /* MiniBlocos · Loop principal: frame() faz um quadro; loop() agenda o próximo e protege contra erros */
 // loop
+const PLAYER_STEP_UP=1.001; // um bloco exato + margem mínima para evitar erro de ponto flutuante
 let last=performance.now(),bedrockT=-1e9,stepOff=0;   // stepOff: suaviza a câmera em degraus (a física continua instantânea)
 function frame(now){
   const dt=Math.min((now-last)/1000,.05);last=now;
@@ -21,8 +22,8 @@ function frame(now){
     P.vx=(-sn*f+cs*s)*sp;P.vz=(-cs*f-sn*s)*sp;
     if(inW){P.vy-=6/S*dt;P.vy*=Math.max(0,1-3*dt);if(keys.Space)P.vy=Math.max(P.vy,get(fx,fy+1,fz)===8?5/S:8.5/S);}else P.vy-=24/S*dt;if(keys.Space&&P.ground&&!inW){P.vy=8/S;P.ground=false;}
     let stepped=false; // no máximo um degrau automático por quadro, mesmo em movimento diagonal
-    let nx=P.x+P.vx*dt;if(!hit(nx,P.y,P.z)&&(!rampWall(nx,P.y,P.z)||rampWall(P.x,P.y,P.z)))P.x=nx;else if(P.ground&&!hit(nx,P.y+1.02,P.z)&&!rampWall(nx,P.y+1.02,P.z)){P.x=nx;P.y+=1.02;stepOff-=1.02;stepped=true;}
-    let nz=P.z+P.vz*dt;if(!hit(P.x,P.y,nz)&&(!rampWall(P.x,P.y,nz)||rampWall(P.x,P.y,P.z)))P.z=nz;else if(!stepped&&P.ground&&!hit(P.x,P.y+1.02,nz)&&!rampWall(P.x,P.y+1.02,nz)){P.z=nz;P.y+=1.02;stepOff-=1.02;stepped=true;}
+    let nx=P.x+P.vx*dt;if(!hit(nx,P.y,P.z)&&(!rampWall(nx,P.y,P.z)||rampWall(P.x,P.y,P.z)))P.x=nx;else if(P.ground&&!hit(nx,P.y+PLAYER_STEP_UP,P.z)&&!rampWall(nx,P.y+PLAYER_STEP_UP,P.z)){P.x=nx;P.y+=PLAYER_STEP_UP;stepOff-=PLAYER_STEP_UP;stepped=true;}
+    let nz=P.z+P.vz*dt;if(!hit(P.x,P.y,nz)&&(!rampWall(P.x,P.y,nz)||rampWall(P.x,P.y,P.z)))P.z=nz;else if(!stepped&&P.ground&&!hit(P.x,P.y+PLAYER_STEP_UP,nz)&&!rampWall(P.x,P.y+PLAYER_STEP_UP,nz)){P.z=nz;P.y+=PLAYER_STEP_UP;stepOff-=PLAYER_STEP_UP;stepped=true;}
     const gnd0=P.ground,prevY=P.y;let ny=P.y+P.vy*dt;
     if(!hit(P.x,ny,P.z)&&!(P.vy>0&&rampWall(P.x,ny,P.z,RAMP_AIR)&&!rampWall(P.x,P.y,P.z,RAMP_AIR))){P.y=ny;P.ground=false;fallMax=inW?P.y:Math.max(fallMax,P.y);}else{if(P.vy<0){if(!P.ground&&!inW){const dist=(fallMax-P.y)*S;if(dist>3)damage(2*Math.floor(dist-3));}P.ground=true;}fallMax=P.y;P.vy=0;}
     {const rs=rampSurface(P.x,P.y,P.z);   // pouso/subida em rampa; o degrau máximo evita o "teletransporte" para cima
