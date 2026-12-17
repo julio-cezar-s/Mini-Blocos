@@ -60,3 +60,20 @@ test('a suavização normal da câmera continua funcionando sem exceder o limite
   vm.runInNewContext(cameraMovement,context);
   assert.ok(Math.abs((camera.position.y-P.y)-(context.EY-.4))<1e-9);
 });
+
+test('permite subir um bloco sob cobertura com três blocos de altura livre',()=>{
+  const player=fs.readFileSync('js/player/player.js','utf8');
+  const hitStart=player.indexOf('function hit(px,py,pz){');
+  const hitEnd=player.indexOf('\n',player.indexOf('return false;}',hitStart))+1;
+  assert.ok(hitStart>=0&&hitEnd>hitStart,'a função real de colisão deve existir');
+  const hitSource=player.slice(hitStart,hitEnd);
+  const P={x:.5,y:0,z:.5,vx:2,vy:0,vz:0,ground:true};
+  const solid=(x,y,z)=>(x===1&&y===0&&z===0)||(x===1&&y===4&&z===0);
+  const context={P,dt:.1,stepOff:0,PRAD:.35,PH:1.79/.6,solid,rampWall:()=>false};
+  vm.runInNewContext(hitSource,context);
+  const horizontalStart=loop.indexOf('let stepped=false;');
+  const horizontalEnd=loop.indexOf('const gnd0=P.ground,prevY=P.y;',horizontalStart);
+  assert.ok(horizontalStart>=0&&horizontalEnd>horizontalStart,'a resolução horizontal real deve existir');
+  vm.runInNewContext(loop.slice(horizontalStart,horizontalEnd),context);
+  assert.ok(P.y>=1&&P.y<1.01,'o jogador deve subir exatamente um bloco, com pequena margem numérica');
+});
