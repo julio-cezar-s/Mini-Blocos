@@ -37,7 +37,7 @@ test('movimentação livre nos dois eixos não altera a altura nem a compensaç�
 });
 
 test('a câmera permanece dentro do volume vertical do personagem após subidas repetidas',()=>{
-  const cameraStart=loop.indexOf('camera.position.set(P.x,P.y+EY+stepOff,P.z);');
+  const cameraStart=loop.indexOf('stepOff=Math.max(-.75,Math.min(PH-EY-.1,stepOff));');
   const cameraEnd=loop.indexOf('camera.rotation.y=',cameraStart);
   assert.ok(cameraStart>=0&&cameraEnd>cameraStart,'o posicionamento real da câmera deve existir');
   const cameraMovement=loop.slice(cameraStart,cameraEnd);
@@ -51,7 +51,7 @@ test('a câmera permanece dentro do volume vertical do personagem após subidas 
 });
 
 test('a suavização normal da câmera continua funcionando sem exceder o limite seguro',()=>{
-  const cameraStart=loop.indexOf('camera.position.set(P.x,P.y+EY+stepOff,P.z);');
+  const cameraStart=loop.indexOf('stepOff=Math.max(-.75,Math.min(PH-EY-.1,stepOff));');
   const cameraEnd=loop.indexOf('camera.rotation.y=',cameraStart);
   const cameraMovement=loop.slice(cameraStart,cameraEnd);
   const P={x:4,y:10,z:4};
