@@ -21,6 +21,7 @@ function frame(now){
     const fx=Math.floor(P.x),fy=Math.floor(P.y+.05),fz=Math.floor(P.z),inW=get(fx,fy,fz)===8;const sp=4.5/S*(inW?.55:1)*(tk.run&&f>0?1.45:1),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
     P.vx=(-sn*f+cs*s)*sp;P.vz=(-cs*f-sn*s)*sp;
     if(inW){P.vy-=6/S*dt;P.vy*=Math.max(0,1-3*dt);if(keys.Space)P.vy=Math.max(P.vy,get(fx,fy+1,fz)===8?5/S:8.5/S);}else P.vy-=24/S*dt;if(keys.Space&&P.ground&&!inW){P.vy=8/S;P.ground=false;}
+    const moveStartX=P.x,moveStartZ=P.z; // permite desfazer avanço horizontal se uma escada elevar o jogador contra o teto
     let stepped=false; // no máximo um degrau automático por quadro, mesmo em movimento diagonal
     let nx=P.x+P.vx*dt;if(!hit(nx,P.y,P.z)&&(!rampWall(nx,P.y,P.z)||rampWall(P.x,P.y,P.z)))P.x=nx;else if(P.ground&&!hit(nx,P.y+PLAYER_STEP_UP,P.z)&&!rampWall(nx,P.y+PLAYER_STEP_UP,P.z)){P.x=nx;P.y+=PLAYER_STEP_UP;stepOff-=PLAYER_STEP_UP;stepped=true;}
     let nz=P.z+P.vz*dt;if(!hit(P.x,P.y,nz)&&(!rampWall(P.x,P.y,nz)||rampWall(P.x,P.y,P.z)))P.z=nz;else if(!stepped&&P.ground&&!hit(P.x,P.y+PLAYER_STEP_UP,nz)&&!rampWall(P.x,P.y+PLAYER_STEP_UP,nz)){P.z=nz;P.y+=PLAYER_STEP_UP;stepOff-=PLAYER_STEP_UP;stepped=true;}
@@ -30,7 +31,10 @@ function frame(now){
      // se o jogador já está "dentro" de uma rampa (nasceu/foi colocado ali), ela o empurra para cima até a superfície
      const capNow=gnd0?(rampWall(P.x,P.y,P.z,RAMP_STEP)?1.02:RAMP_STEP):RAMP_AIR;
      if(rs!==null&&P.vy<=0&&P.y<=rs+(P.ground?.7:.08)&&(rs-P.y<=capNow||prevY>=rs-.05)){
-       if(gnd0&&Math.abs(rs-prevY)>.45)stepOff-=rs-prevY;P.y=rs;P.vy=0;P.ground=true;fallMax=P.y;}}
+       // A superfície da escada pode elevar os pés sem passar pelo teste vertical normal.
+       // Confere o volume inteiro do jogador no destino; se o teto bloquear, desfaz o avanço.
+       if(hit(P.x,rs,P.z)){P.x=moveStartX;P.z=moveStartZ;}
+       else{if(gnd0&&Math.abs(rs-prevY)>.45)stepOff-=rs-prevY;P.y=rs;P.vy=0;P.ground=true;fallMax=P.y;}}}
     if(P.y<-10){const sp=safeSpawn(P.x,P.z)||{x:SP0[0],y:H,z:SP0[1]};P.x=sp.x;P.y=sp.y;P.z=sp.z;P.vy=0;fallMax=P.y;stepOff=0;}   // caiu para fora do mundo: volta a um ponto seguro
   }
   if(typeof netTick==='function')netTick(dt,now);
