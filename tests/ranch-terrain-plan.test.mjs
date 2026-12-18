@@ -9,7 +9,7 @@ const end=source.indexOf('function siteOK(',start);
 assert.ok(start>=0&&end>start,'planejador do terreno deve existir');
 const helpers=source.slice(start,end);
 
-function setup({heights,stock={},natural=()=>true,failCommit=false,failSave=false}={}){
+function setup({heights,stock={},natural=()=>true,failCommit=false,failSave=false,failPen=false}={}){
   const W=40,D=40,H=16,PW=9,PD=7,x0=12,z0=14,side=-1,B=new Uint8Array(W*D*H),hm=new Int16Array(W*D);
   const idx=(x,y,z)=>x+z*W+y*W*D;
   const floor=[];
@@ -31,7 +31,7 @@ function setup({heights,stock={},natural=()=>true,failCommit=false,failSave=fals
     gY:(x,z)=>{for(let y=H-1;y>0;y--)if(B[idx(x,y,z)])return y;return 0;},
     solid:(x,y,z)=>B[idx(x,y,z)]>0,chestOK:()=>true,store:()=>stockBox,
     makePen:(x,z,s)=>({x0:x,z0:z,side:s,terrainVersion:0,terrainPlan:null,troughVersion:2}),
-    savePen:()=>{penSaves++;return true;},saveWorldEmergency:()=>{saves++;return !failSave;},
+    savePen:()=>{penSaves++;return !failPen;},saveWorldEmergency:()=>{saves++;return !failSave;},
     commit:cells=>{
       commits++;
       const cols=new Set(cells.map(c=>c[0]+','+c[2]));
@@ -117,6 +117,18 @@ test('se o salvamento verificado falhar, desfaz o nivelamento e não deixa o cur
   assert.deepEqual(Array.from(w.B),before);
   assert.deepEqual({...w.stock},stockBefore);
   assert.deepEqual(Array.from(w.hm),hmBefore);
+  assert.equal(w.context.localStorage.getItem('ranch-test'),null);
+  assert.equal(w.penSaves,0);
+  assert.equal(w.saves,1);
+});
+
+test('se o marcador do curral não puder ser salvo, não cria curral nem deixa metadado falso',()=>{
+  const w=setup({heights:i=>i<60?5:6,stock:{2:60},failPen:true});
+  const plan=w.context.planPenTerrain(w.x0,w.z0,w.side);
+  const pen={x0:w.x0,z0:w.z0,side:w.side,troughVersion:2,terrainVersion:0,terrainPlan:plan};
+  assert.equal(w.context.applyPenTerrain(pen),false);
+  for(const[x,z]of w.floor)assert.equal(w.context.gY(x,z),6,'o mundo salvo permanece nivelado');
+  assert.equal(w.stock[2],0,'o estoque consumido corresponde ao terreno salvo');
   assert.equal(w.context.localStorage.getItem('ranch-test'),null);
   assert.equal(w.penSaves,1);
   assert.equal(w.saves,1);
