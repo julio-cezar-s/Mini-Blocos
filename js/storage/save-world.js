@@ -1,7 +1,7 @@
 /* MiniBlocos · Salvar o mundo (automático e botões) */
 // A compressão RLE roda em Worker; o formato v1 continua compatível com saves antigos.
 function saveMeta(){return {v:1,w:W,d:D,h:H,seed:SEED,p:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch},
-  s:{hp,food,air,meat,apples,cooked,dayT,inv,names,cur,tool,bFull,arrows,chests,bedPos,doors,cooks:cooksToSave(),fuelLeft,furns:furnsToSave(),pin:pin,wd:waterToSave(),tw:twToSave()}};}
+  s:{hp,food,air,meat,apples,cooked,dayT,inv,names,cur,tool,bFull,arrows,chests,bedPos,doors,cooks:cooksToSave(),fuelLeft,furns:furnsToSave(),pin:pin,wd:waterToSave(),tw:twToSave(),origin:window.MBWorldOrigin?window.MBWorldOrigin.serialize():null}};}
 function encodeWorldSync(source){const rle=[];const n=source.length;let i=0;while(i<n){const v=source[i];let c=1;while(i+c<n&&source[i+c]===v&&c<255)c++;rle.push(v,c);i+=c;}
   const u=Uint8Array.from(rle);let str='';for(let k=0;k<u.length;k+=8192)str+=String.fromCharCode.apply(null,u.subarray(k,k+8192));return btoa(str);}
 function saveValidationOptions(){const ids=[0,...Object.keys(T).map(Number)];for(let id=26;id<=33;id++)ids.push(id);return {w:W,d:D,h:H,blockCount:B.length,validIds:ids};}
