@@ -74,3 +74,10 @@ test('mundo novo descarta coordenadas de curral do mundo anterior',()=>{
   assert.match(source,/if\(!SV&&!noSave\)clearPen\(\)/);
   assert.match(source,/p\.lampVersion=s\.lampVersion===1\?1:0/);
 });
+
+test('reserva a instalação dos lampiões para apenas um pastor por vez',()=>{
+  assert.match(source,/lampOwner:null/);
+  assert.match(source,/if\(RANCH\.lampOwner&&RANCH\.lampOwner!==a\)return false;RANCH\.lampOwner=a;startRanch\(a,\{ph:'blamp'\}\)/);
+  assert.match(source,/if\(RANCH\.lampOwner===a\)RANCH\.lampOwner=null;ai\.r=null;const p=RANCH\.pen/);
+  assert.match(source,/if\(RANCH\.lampOwner===a\)RANCH\.lampOwner=null;ai\.r=null;setIdle\(a\)/);
+});
