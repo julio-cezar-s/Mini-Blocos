@@ -319,7 +319,7 @@ function wander(a,R0,R1){let p=null;for(let i=0;i<10;i++){const ang=rnd()*TAU2,r
 // ============================================================================================
 const PW=9,PD=7,RCAP=5,RKINDS=['pig','cow','sheep','goat','chicken'];   // até 5 animais por curral
 const PK='miniblocos_curral_'+SEED;
-const RANCH={pen:null,init:false,nextSite:0,nextFetch:0,fails:0,bad:[]};
+const RANCH={pen:null,init:false,nextSite:0,nextFetch:0,fails:0,bad:[],lampOwner:null};
 const gY=(x,z)=>{let y=H-1;while(y>0){const t=B[idx(x,y,z)];if(t&&t!==60&&(t<62||t>67))break;y--;}return y;};   // chão (ignora cerca e portão)
 const redraw=(x,y,z)=>{try{buildAt(x,y,z);}catch(e){try{rebuildCells([[x,y,z]]);}catch(_){}}};
 function putBlock(x,y,z,id){B[idx(x,y,z)]=id;redraw(x,y,z);}
@@ -587,7 +587,7 @@ function pastorPick(a){
   if(p.terrainVersion!==1&&p.terrainPlan){startRanch(a,{ph:'bgo'});return true;}
   migratePenTrough(p);
   if(penTodo(p).length){startRanch(a,{ph:'bgo'});return true;}   // construir ou consertar a cerca
-  if(p.lampVersion!==1){startRanch(a,{ph:'blamp'});return true;}
+  if(p.lampVersion!==1){if(RANCH.lampOwner&&RANCH.lampOwner!==a)return false;RANCH.lampOwner=a;startRanch(a,{ph:'blamp'});return true;}
   p.built=true;
   const inside=penAnimals(p);
   if(inside.length&&now>=p.nextFeed){startRanch(a,{ph:'f0'});return true;}   // hora de alimentar e cuidar
@@ -596,7 +596,7 @@ function pastorPick(a){
     RANCH.nextFetch=now+40;}
   return false;}
 // cancelou no meio (noite, perigo, pancada...): larga o animal, tira o pastor de dentro do curral e fecha o portão
-function ranchAbort(a){const ai=a.ai,r=ai&&ai.r;if(!r)return;ai.r=null;const p=RANCH.pen;
+function ranchAbort(a){const ai=a.ai,r=ai&&ai.r;if(!r)return;if(RANCH.lampOwner===a)RANCH.lampOwner=null;ai.r=null;const p=RANCH.pen;
   if(r.an&&r.an.rn)freeAnimal(r.an,p&&inPen(p,r.an.x,r.an.z,0)?p:null);
   if(p){
     if(inPen(p,a.x,a.z,.3)){a.x=p.O1.x;a.z=p.O1.z;a.y=p.gy+.01;a.vy=0;}   // estava dentro do curral: leva para fora do portão
@@ -631,7 +631,7 @@ function ranchStep(a,dt){
       r.ph='bput';r.todo=penTodo(p);}
     break;}
   case'blamp':{a.mv=false;a.gz=false;a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);r.act=true;r.tm+=dt;
-    if(r.tm>=.4){r.tm=0;if(!applyPenLamps(p)){ranchFail(a);break;}ai.r=null;setIdle(a);}
+    if(r.tm>=.4){r.tm=0;if(!applyPenLamps(p)){ranchFail(a);break;}if(RANCH.lampOwner===a)RANCH.lampOwner=null;ai.r=null;setIdle(a);}
     break;}
   case'bput':{a.mv=false;a.gz=false;a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);r.act=true;r.tm+=dt;
     if(r.tm>=.3){r.tm=0;if(!applyPenFence(p)){if(!p.built){RANCH.bad.push({x0:p.x0,z0:p.z0});RANCH.pen=null;RANCH.fails=0;RANCH.nextSite=0;clearPen();}ranchFail(a);break;}
