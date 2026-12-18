@@ -727,6 +727,17 @@ function obraList(o){const L=[],y0=o.y,lc=(i,j)=>[o.x+o.fx*j-o.fz*i,o.z+o.fz*j+o
   return L;}
 function obraCost(o){const c={};obraList(o).forEach(e=>{c[e[3]]=(c[e[3]]||0)+1;});return c;}
 // o terreno 7x7 (e a chegada em frente à porta) está livre e plano? devolve a direção da porta [fx,fz] ou null
+// Valida o piso e o espaço livre para as construções do nômade construtor.
+// Mantém a tolerância de um bloco apenas no acesso; a área da obra exige nível exato.
+function pitOK(x,z,g0){
+  if(!inb(x,z))return false;
+  const px=x+.5,pz=z+.5;
+  if(wet(px,pz)||inHouse(px,pz)||farmAt(px,pz))return false;
+  const g=gY(x,z),id=B[idx(x,g,z)];
+  if(Math.abs(g-g0)>1||[0,8,4,5,13,40].includes(id)||!solid(x,g,z))return false;
+  for(let y=g+1;y<=g+3;y++)if(B[idx(x,y,z)]!==0)return false;
+  return true;
+}
 function obraFits(cx,cz){
   if(!inb(cx-7,cz-7)||!inb(cx+7,cz+7))return null;
   for(const b of OBAD)if(Math.abs(b.x-cx)<6&&Math.abs(b.z-cz)<6)return null;
