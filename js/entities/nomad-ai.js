@@ -423,11 +423,10 @@ function applyPenTerrain(p){
       if(gY(c.x,c.z)!==plan.target||!PEN_FULL.has(B[idx(c.x,plan.target,c.z)])||!solid(c.x,plan.target,c.z))throw new Error('nivelamento não ficou uniforme');
       for(let y=plan.target+1;y<=plan.target+3;y++)if(B[idx(c.x,y,c.z)]!==0)throw new Error('espaço superior obstruído');
     }
-    const troughVersion=p.troughVersion;
-    const fresh=makePen(p.x0,p.z0,p.side);Object.assign(p,fresh);
-    p.troughVersion=troughVersion;p.terrainVersion=1;p.terrainPlan=null;
-    if(savePen(p)!==true)throw new Error('não foi possível confirmar o estado do curral');
+    const troughVersion=p.troughVersion,fresh=makePen(p.x0,p.z0,p.side);
     if(typeof saveWorldEmergency!=='function'||saveWorldEmergency()!==true)throw new Error('não foi possível confirmar o salvamento do terreno nivelado');
+    Object.assign(p,fresh);p.troughVersion=troughVersion;p.terrainVersion=1;p.terrainPlan=null;
+    if(savePen(p)!==true){try{if(oldPenRaw===null)localStorage.removeItem(PK);else localStorage.setItem(PK,oldPenRaw);}catch(_){}return false;}
     return true;
   }catch(e){
     for(const[i,v]of blockBefore)B[i]=v;
