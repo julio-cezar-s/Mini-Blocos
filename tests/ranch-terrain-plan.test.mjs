@@ -40,7 +40,7 @@ function setup({heights,stock={},natural=()=>true,failCommit=false}={}){
     console
   };
   vm.createContext(context);
-  vm.runInContext(helpers+';globalThis.planPenTerrain=planPenTerrain;globalThis.applyPenTerrain=applyPenTerrain;',context);
+  vm.runInContext(helpers+';globalThis.PEN_FULL=PEN_FULL;globalThis.planPenTerrain=planPenTerrain;globalThis.applyPenTerrain=applyPenTerrain;',context);
   return{context,B,hm,idx,floor,stock:stockBox,get commits(){return commits;},get saves(){return saves;},get penSaves(){return penSaves;},x0,z0,side};
 }
 
