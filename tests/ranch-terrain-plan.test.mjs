@@ -59,7 +59,9 @@ test('planeja preenchimento com cubos inteiros e calcula a maioria das alturas',
 
 test('rejeita local sem referência natural, sem estoque suficiente ou com bloco inseguro',()=>{
   const changed=setup({stock:{2:100},natural:(x,z)=>!(x===12&&z===14)});
-  assert.equal(changed.context.planPenTerrain(changed.x0,changed.z0,changed.side),null);
+  const diag={reasons:{}};
+  assert.equal(changed.context.planPenTerrain(changed.x0,changed.z0,changed.side,diag),null);
+  assert.equal(diag.reasons['terreno alterado ou sem referência natural'],1,'o diagnóstico identifica a primeira condição que reprova o local');
   const short=setup({heights:i=>i<60?5:6,stock:{2:59}});
   assert.equal(short.context.planPenTerrain(short.x0,short.z0,short.side),null);
   const unsafe=setup({stock:{2:100}});
