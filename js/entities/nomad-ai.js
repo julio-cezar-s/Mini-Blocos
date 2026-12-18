@@ -340,7 +340,7 @@ function savePen(p){if(noSave)return false;try{const raw=JSON.stringify({x0:p.x0
 function clearPen(){if(noSave)return;try{localStorage.removeItem(PK);}catch(e){}}
 function loadPen(){if(noSave)return null;
   try{const s=JSON.parse(localStorage.getItem(PK)||'null');
-    if(s&&Number.isInteger(s.x0)&&Number.isInteger(s.z0)&&(s.side===1||s.side===-1)&&inb(s.x0-3,s.z0-6)&&inb(s.x0+PW+3,s.z0+PD+6)){const p=makePen(s.x0,s.z0,s.side);p.troughVersion=Number.isInteger(s.troughVersion)?s.troughVersion:1;p.terrainVersion=1;p.lampVersion=Number.isInteger(s.lampVersion)?s.lampVersion:1;return p;}}catch(e){}
+    if(s&&s.terrainVersion===1&&Number.isInteger(s.x0)&&Number.isInteger(s.z0)&&(s.side===1||s.side===-1)&&inb(s.x0-3,s.z0-6)&&inb(s.x0+PW+3,s.z0+PD+6)){const p=makePen(s.x0,s.z0,s.side);p.troughVersion=Number.isInteger(s.troughVersion)?s.troughVersion:1;p.terrainVersion=1;p.lampVersion=s.lampVersion===1?1:0;return p;}}catch(e){}
   return null;}
 // Somente cubos inteiros podem ser usados como piso. Rampas, escadas, lajes,
 // folhas, cercas, portas, água e blocos funcionais ficam fora da lista.
