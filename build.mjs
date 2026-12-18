@@ -21,13 +21,13 @@ const NOMAD_ENTRY='js/entities/nomad-ai.js';
 const NOMAD_PARTS=JSON.parse(read('js/entities/nomad-ai/parts.json'));
 if(!Array.isArray(NOMAD_PARTS)||!NOMAD_PARTS.length)fail('Manifesto da IA dos nômades vazio ou inválido.');
 const nomadFiles=NOMAD_PARTS.map(f=>'js/entities/nomad-ai/'+f);
-if(nomadFiles.some(f=>!/^js\\/entities\\/nomad-ai\\/[0-9]{2}-[a-z0-9-]+\\.js$/.test(f)))fail('Nome inválido no manifesto da IA dos nômades.');
+if(nomadFiles.some(f=>!/^js\/entities\/nomad-ai\/[0-9]{2}-[a-z0-9-]+\.js$/.test(f)))fail('Nome inválido no manifesto da IA dos nômades.');
 
 // 2) confere se algum arquivo .js/.css da pasta ficou fora da lista (esquecer de registrar é o erro mais comum)
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name).split(path.sep).join('/')]);
 const onDisk=[...walk('js'),...walk('css')].filter(f=>/\.(js|css)$/.test(f));
 const listed=new Set([...CSS,...JS,...nomadFiles]);
-const dup=[...listed].length!==CSS.length+JS.length;if(dup)fail('Há um arquivo repetido nas listas do index.html.');
+const dup=new Set([...CSS,...JS]).size!==CSS.length+JS.length;if(dup)fail('Há um arquivo repetido nas listas do index.html.');
 // Workers são carregados em tempo de execução, não entram no bundle principal.
 const workerRefs=new Set();
 for(const f of JS){const src=read(f);for(const m of src.matchAll(/new\s+Worker\s*\(\s*(['"])([^'"]+)\1/g))workerRefs.add(m[2]);}
@@ -39,8 +39,8 @@ if(missing.length)fail('Estes arquivos existem mas NÃO estão nas listas do ind
 const css=CSS.map(f=>'/* ===== '+f+' ===== */\n'+read(f)).join('\n');
 const js=JS.map(f=>{
   const files=f===NOMAD_ENTRY?nomadFiles:[f];
-  return files.map(part=>'/* ===== '+part+' ===== */\\n'+read(part)+'\\n;\\n').join('\\n');
-}).join('\\n');
+  return files.map(part=>'/* ===== '+part+' ===== */\\n'+read(part)+'\\n;\\n').join('\n');
+}).join('\n');
 
 // 4) confere se o JS junto é válido (erro de sintaxe ou nome repetido aparece aqui, antes de publicar)
 try{new vm.Script(js,{filename:'game.js'});}
