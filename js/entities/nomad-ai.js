@@ -366,7 +366,9 @@ function planPenTerrain(x0,z0,side){
   }
   heights.sort((a,b)=>a-b);
   if(!heights.length||heights[heights.length-1]-heights[0]>6)return null;
-  const target=heights[(heights.length-1)>>1];
+  const mean=heights.reduce((sum,h)=>sum+h,0)/heights.length;
+  const highCount=heights.filter(h=>h>mean).length,lowCount=heights.filter(h=>h<mean).length;
+  const target=lowCount>highCount?heights[heights.length-1]:heights[0];
   if(target<2||target>H-5)return null;
   let fillCount=0,cutCount=0;
   for(const c of cells){
