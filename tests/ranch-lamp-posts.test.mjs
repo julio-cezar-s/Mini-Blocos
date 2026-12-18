@@ -69,3 +69,8 @@ test('reconhece postes já completos sem duplicar fontes de luz',()=>{
   assert.equal(w.penSaves,1);
   assert.equal(w.p.lampVersion,1);
 });
+
+test('mundo novo descarta coordenadas de curral do mundo anterior',()=>{
+  assert.match(source,/if\(!SV&&!noSave\)clearPen\(\)/);
+  assert.match(source,/lampVersion:Number\.isInteger\(s\.lampVersion\)\?s\.lampVersion:1/);
+});
