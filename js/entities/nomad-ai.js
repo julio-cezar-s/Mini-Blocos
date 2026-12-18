@@ -459,9 +459,40 @@ function migratePenTrough(p){if(noSave||p.troughVersion>=2)return;
   p.troughVersion=2;savePen(p);}
 // O curral não instala mais abóbora/cocho: os animais são alimentados no ponto livre dentro dele.
 function penTodo(p){const L=[];
-  for(const c of p.ring){if(B[idx(c.x,c.y,c.z)]===60||p.skip.has(c.x+','+c.z))continue;L.push({x:c.x,y:c.y,z:c.z,id:60});}
-  const gb=B[idx(p.gx,p.gy,p.gz)];if((gb<62||gb>67)&&!p.skip.has('g'))L.push({x:p.gx,y:p.gy,z:p.gz,id:62});
+  for(const c of p.ring)if(B[idx(c.x,c.y,c.z)]!==60)L.push({x:c.x,y:c.y,z:c.z,id:60});
+  const gb=B[idx(p.gx,p.gy,p.gz)];if(gb<62||gb>67)L.push({x:p.gx,y:p.gy,z:p.gz,id:62});
   return L;}
+// Pré-valida toda a cerca e o portão antes de colocar qualquer bloco.
+// A construção é atômica: não pula posições nem deixa trechos incompletos.
+function applyPenFence(p){
+  const changes=[];
+  for(const c of p.ring){
+    const cur=B[idx(c.x,c.y,c.z)];
+    if(cur===60)continue;
+    if(cur!==0||!solid(c.x,c.y-1,c.z))return false;
+    changes.push([c.x,c.y,c.z,60]);
+  }
+  const gate=B[idx(p.gx,p.gy,p.gz)];
+  if(gate<62||gate>67){
+    if(gate!==0||!solid(p.gx,p.gy-1,p.gz))return false;
+    changes.push([p.gx,p.gy,p.gz,62]);
+  }
+  if(!changes.length){p.built=true;return true;}
+  const before=changes.map(([x,y,z])=>[idx(x,y,z),B[idx(x,y,z)]]);
+  const cells=changes.map(([x,y,z])=>[x,y,z]);
+  try{
+    for(const[x,y,z,id]of changes)B[idx(x,y,z)]=id;
+    commit(cells);
+    for(const c of p.ring)if(B[idx(c.x,c.y,c.z)]!==60)throw new Error('cerca incompleta');
+    const g=B[idx(p.gx,p.gy,p.gz)];if(g<62||g>67)throw new Error('portão ausente');
+    if(typeof saveWorldEmergency!=='function'||saveWorldEmergency()!==true)throw new Error('salvamento da cerca não confirmado');
+    p.built=true;return true;
+  }catch(e){
+    for(const[i,v]of before)B[i]=v;
+    try{commit(cells);}catch(_){}
+    return false;
+  }
+}
 // abre/fecha o portão (a folha aberta fica para o lado de fora e não tem colisão)
 function gateOpen(p,open){const i=idx(p.gx,p.gy,p.gz),t=B[i];if(t<62||t>67)return;
   let to=62;if(open){to=(B[idx(p.gx,p.gy,p.gz-p.din)]===0)?(p.din>0?65:64):(p.din>0?64:65);}
@@ -567,11 +598,8 @@ function ranchStep(a,dt){
       r.ph='bput';r.todo=penTodo(p);}
     break;}
   case'bput':{a.mv=false;a.gz=false;a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);r.act=true;r.tm+=dt;
-    if(r.tm>=.3){r.tm=0;const c=r.todo.shift();
-      if(!c){p.built=true;RANCH.fails=0;p.nextFeed=Math.max(p.nextFeed,tnow()+20);ai.r=null;setIdle(a);break;}
-      const cur=B[idx(c.x,c.y,c.z)];
-      if(cur===0&&solid(c.x,c.y-1,c.z)){putBlock(c.x,c.y,c.z,c.id);sfx(a,'wood','place');}
-      else if(cur!==c.id&&!(c.id===62&&cur>=62&&cur<=67))p.skip.add(c.id===62?'g':c.id===40?'f':c.x+','+c.z);}
+    if(r.tm>=.3){r.tm=0;if(!applyPenFence(p)){if(!p.built){RANCH.bad.push({x0:p.x0,z0:p.z0});RANCH.pen=null;RANCH.fails=0;RANCH.nextSite=0;clearPen();}ranchFail(a);break;}
+      RANCH.fails=0;p.nextFeed=Math.max(p.nextFeed,tnow()+20);ai.r=null;setIdle(a);}
     break;}
   // ----- buscar um animal e amarrar -----
   case'fgo':{const an=r.an;if(!okAnimal(an,a)){ranchFail(a);break;}
