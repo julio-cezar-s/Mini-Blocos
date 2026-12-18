@@ -45,13 +45,13 @@ function setup({heights,stock={},natural=()=>true,failCommit=false}={}){
 }
 
 test('planeja preenchimento com cubos inteiros e calcula a maioria das alturas',()=>{
-  const w=setup({heights:i=>i<20?4:(i<25?6:5),stock:{2:20}});
+  const w=setup({heights:i=>i<60?5:6,stock:{2:60}});
   const plan=w.context.planPenTerrain(w.x0,w.z0,w.side);
   assert.ok(plan);
-  assert.equal(plan.target,5);
-  assert.equal(plan.fillCount,20);
-  assert.equal(plan.cutCount,5);
-  assert.equal(plan.fillBlocks.length,20);
+  assert.equal(plan.target,6);
+  assert.equal(plan.fillCount,60);
+  assert.equal(plan.cutCount,0);
+  assert.equal(plan.fillBlocks.length,60);
   assert.ok(plan.fillBlocks.every(id=>w.context.PEN_FULL.has(id)));
   assert.ok(plan.fillBlocks.every(id=>![5,8,13,24,25,26,27,28,29,30,31,32,33,40,60,61].includes(id)));
 });
@@ -59,7 +59,7 @@ test('planeja preenchimento com cubos inteiros e calcula a maioria das alturas',
 test('rejeita local sem referência natural, sem estoque suficiente ou com bloco inseguro',()=>{
   const changed=setup({stock:{2:100},natural:(x,z)=>!(x===12&&z===14)});
   assert.equal(changed.context.planPenTerrain(changed.x0,changed.z0,changed.side),null);
-  const short=setup({heights:i=>i<20?4:(i<25?6:5),stock:{2:19}});
+  const short=setup({heights:i=>i<60?5:6,stock:{2:59}});
   assert.equal(short.context.planPenTerrain(short.x0,short.z0,short.side),null);
   const unsafe=setup({stock:{2:100}});
   unsafe.B[unsafe.idx(12,5,14)]=5;
@@ -67,12 +67,12 @@ test('rejeita local sem referência natural, sem estoque suficiente ou com bloco
 });
 
 test('aplica o nivelamento inteiro, consome o baú e devolve os blocos cortados',()=>{
-  const w=setup({heights:i=>i<20?4:(i<25?6:5),stock:{2:20}});
+  const w=setup({heights:i=>i<60?5:6,stock:{2:60}});
   const plan=w.context.planPenTerrain(w.x0,w.z0,w.side);
   const pen={x0:w.x0,z0:w.z0,side:w.side,troughVersion:2,terrainVersion:0,terrainPlan:plan};
   assert.equal(w.context.applyPenTerrain(pen),true);
-  for(const[x,z]of w.floor)assert.equal(w.context.gY(x,z),5);
-  assert.equal(w.stock[2],5,'20 blocos foram usados e 5 blocos foram devolvidos');
+  for(const[x,z]of w.floor)assert.equal(w.context.gY(x,z),6);
+  assert.equal(w.stock[2],0,'os 60 blocos de aterro foram consumidos do baú');
   assert.equal(pen.terrainVersion,1);
   assert.equal(pen.terrainPlan,null);
   assert.equal(w.penSaves,1);
@@ -81,7 +81,7 @@ test('aplica o nivelamento inteiro, consome o baú e devolve os blocos cortados'
 });
 
 test('se a atualização do terreno falhar, restaura blocos, estoque e altura',()=>{
-  const w=setup({heights:i=>i<20?4:(i<25?6:5),stock:{2:20},failCommit:true});
+  const w=setup({heights:i=>i<60?5:6,stock:{2:60},failCommit:true});
   const before=Bcopy(w.B),stockBefore={...w.stock},hmBefore=Array.from(w.hm);
   const plan=w.context.planPenTerrain(w.x0,w.z0,w.side);
   const pen={x0:w.x0,z0:w.z0,side:w.side,troughVersion:2,terrainVersion:0,terrainPlan:plan};
@@ -93,11 +93,16 @@ test('se a atualização do terreno falhar, restaura blocos, estoque e altura',(
   function Bcopy(b){return Array.from(b);}
 });
 
-test('quando há somente terreno alto, corta e devolve sem exigir estoque de aterro',()=>{
+test('quando há mais terreno alto, corta para o nível inferior e devolve os blocos ao baú',()=>{
   const w=setup({heights:i=>i<42?5:6,stock:{}});
   const plan=w.context.planPenTerrain(w.x0,w.z0,w.side);
   assert.ok(plan);
+  assert.equal(plan.target,5);
   assert.equal(plan.fillCount,0);
   assert.equal(plan.fillBlocks.length,0);
-  assert.ok(plan.cutCount>0);
+  assert.equal(plan.cutCount,60);
+  const pen={x0:w.x0,z0:w.z0,side:w.side,troughVersion:2,terrainVersion:0,terrainPlan:plan};
+  assert.equal(w.context.applyPenTerrain(pen),true);
+  for(const[x,z]of w.floor)assert.equal(w.context.gY(x,z),5);
+  assert.equal(w.stock[2],60,'os blocos retirados retornam ao baú');
 });
