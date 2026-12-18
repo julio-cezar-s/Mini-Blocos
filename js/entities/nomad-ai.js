@@ -581,7 +581,7 @@ const okAnimal=(an,a)=>!!an&&animals.includes(an)&&!an.pen&&!an.leash&&!an.rider
 function startRanch(a,r){const ai=a.ai;r.t=0;r.wait=0;ai.st='ranch';ai.r=r;ai.pp=null;ai.lg=null;ai.sk=0;ai.pd=1e9;ai.pi=undefined;}
 function pastorPick(a){
   const now=tnow();if(hour()>16.3)return false;
-  if(!RANCH.init){RANCH.init=true;const p0=loadPen();if(p0){RANCH.pen=p0;const t=B[idx(p0.gx,p0.gy,p0.gz)];if(t>=64&&t<=67)gateOpen(p0,false);}}
+  if(!RANCH.init){RANCH.init=true;if(!SV&&!noSave)clearPen();const p0=loadPen();if(p0){RANCH.pen=p0;const t=B[idx(p0.gx,p0.gy,p0.gz)];if(t>=64&&t<=67)gateOpen(p0,false);}}
   let p=RANCH.pen;
   if(!p){if(now<RANCH.nextSite)return false;RANCH.nextSite=now+60;p=findSite();if(!p)return false;RANCH.pen=p;}
   if(p.terrainVersion!==1&&p.terrainPlan){startRanch(a,{ph:'bgo'});return true;}
