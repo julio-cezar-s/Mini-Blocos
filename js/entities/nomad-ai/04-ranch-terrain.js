@@ -144,7 +144,7 @@ function findSite(diag){
 function ranchDiagToast(diag){
   const origin=typeof window!=='undefined'&&window.MBWorldOrigin,originOK=!!origin&&typeof origin.isNatural==='function';
   const stock=store(),available=PEN_FILL_IDS.reduce((n,id)=>n+Math.max(0,Math.floor(Number(stock[id])||0)),0);
-  const reasons=Object.entries(diag.reasons).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name,count])=>name+' ('+count+')').join('; ')||'nenhuma condição registrada';
+  const reasons=Object.entries(diag.reasons).sort((a,b)=>b[1]-a[1]).map(([name,count])=>name+' ('+count+')').join('; ')||'nenhuma condição registrada';
   const msg='🐑 Curral: '+diag.tested+' locais avaliados. Origem: '+(originOK?'ativa':'inativa')+'; baú '+(chestOK()?'OK':'não reconhecido')+' em '+CHEST.x+','+CHEST.y+','+CHEST.z+'; blocos de aterro: '+available+'. Motivos: '+reasons;
   RANCH.lastDiag={tested:diag.tested,reasons:{...diag.reasons},originOK,chestOK:chestOK(),chestPosition:{...CHEST},availableFillBlocks:available};
   if(typeof toast==='function')toast(msg,8000);
