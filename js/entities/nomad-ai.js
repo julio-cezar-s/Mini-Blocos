@@ -307,7 +307,7 @@ function pose(a,dt){const ai=a.ai;if(!ai)return;
   updRope(a);}
 
 function danger(a){for(const b of animals){const s=SPEC[b.k];if(!s||!s.pred)continue;if(Math.abs(b.y-a.y)<8&&Math.hypot(b.x-a.x,b.z-a.z)<13)return true;}return false;}
-function setIdle(a){const ai=a.ai;release(a);ai.st='idle';ai.cool=.3+rnd()*.7;ai.pi=undefined;ai.pd=1e9;ai.sk=0;ai.wt=0;ai.vi=0;ai.pp=null;ai.lg=null;}
+function setIdle(a){const ai=a.ai;if(RANCH.lampOwner===a)RANCH.lampOwner=null;release(a);ai.st='idle';ai.cool=.3+rnd()*.7;ai.pi=undefined;ai.pd=1e9;ai.sk=0;ai.wt=0;ai.vi=0;ai.pp=null;ai.lg=null;}
 // ponto de passeio válido: chão livre (sem árvore, pedra, parede ou água) — tenta várias vezes
 function spotOK(x,z){const xi=Math.floor(x),zi=Math.floor(z);if(!inb(xi,zi)||wet(x,z))return false;const y=topY(xi,zi)+1;return standOK(xi,y,zi)&&standOK(Math.floor(x+.5),y,zi)&&standOK(Math.floor(x-.5),y,zi)&&standOK(xi,y,Math.floor(z+.5))&&standOK(xi,y,Math.floor(z-.5));}
 function wander(a,R0,R1){let p=null;for(let i=0;i<10;i++){const ang=rnd()*TAU2,r=R0+rnd()*(R1-R0);p={x:CX+Math.sin(ang)*r,z:CZ+Math.cos(ang)*r};if(spotOK(p.x,p.z))return p;}return{x:CX+(rnd()-.5)*4,z:CZ+3+rnd()*2};}
@@ -495,13 +495,21 @@ function applyPenFence(p){
 }
 // Dois lampiões no mesmo lado externo, um em cada extremidade; os postes usam duas tábuas.
 function applyPenLamps(p){
+  const fail=reason=>{
+    p.lampError=reason;
+    console.warn('[MiniBlocos][curral] instalação dos lampiões:',reason);
+    const now=tnow();
+    if(!RANCH.lampNoticeAt||now-RANCH.lampNoticeAt>20){RANCH.lampNoticeAt=now;try{toast('⚠️ Lampiões do curral: '+reason,5000);}catch(_){}}
+    return false;
+  };
   const z=p.side<0?p.z0+PD:p.z0-1,xs=[p.x0+1,p.x0+PW-2],posts=[];
   for(const x of xs){
-    const g=p.gy-1;if(!solid(x,g,z))return false;
+    const g=p.gy-1;
+    if(!solid(x,g,z))return fail('sem piso de apoio em '+x+','+g+','+z);
     const values=[B[idx(x,g+1,z)],B[idx(x,g+2,z)],B[idx(x,g+3,z)]];
     const complete=values[0]===6&&values[1]===6&&values[2]===15;
     const empty=values.every(v=>v===0);
-    if(!complete&&!empty)return false;
+    if(!complete&&!empty)return fail('espaço ocupado em '+x+','+z+' (blocos '+values.join('/')+')');
     posts.push({x,z,g,complete});
   }
   const changes=[];
@@ -511,18 +519,19 @@ function applyPenLamps(p){
     try{
       for(const[x,y,z,id]of changes)B[idx(x,y,z)]=id;
       commit(cells);
-      for(const q of posts)if(!q.complete){if(typeof addLamp!=='function')throw new Error('fonte de luz indisponível');addLamp(q.x,q.g+3,q.z);lamps.push([q.x,q.g+3,q.z]);}
-      for(const q of posts)if(B[idx(q.x,q.g+1,q.z)]!==6||B[idx(q.x,q.g+2,q.z)]!==6||B[idx(q.x,q.g+3,q.z)]!==15)throw new Error('poste de lampião incompleto');
-      if(typeof saveWorldEmergency!=='function'||saveWorldEmergency()!==true)throw new Error('salvamento dos lampiões não confirmado');
+      for(const q of posts)if(!q.complete){if(typeof addLamp!=='function')throw new Error('função addLamp indisponível');addLamp(q.x,q.g+3,q.z);lamps.push([q.x,q.g+3,q.z]);}
+      for(const q of posts)if(B[idx(q.x,q.g+1,q.z)]!==6||B[idx(q.x,q.g+2,q.z)]!==6||B[idx(q.x,q.g+3,q.z)]!==15)throw new Error('blocos dos postes não foram confirmados');
+      if(typeof saveWorldEmergency!=='function'||saveWorldEmergency()!==true)throw new Error('salvamento do mundo não confirmado');
     }catch(e){
       for(const[i,v]of before)B[i]=v;
       for(const[x,y,z0]of lamps)try{removeFire(x,y,z0);}catch(_){}
       try{commit(cells);}catch(_){}
-      return false;
+      return fail(e&&e.message||'erro desconhecido ao instalar');
     }
   }
   p.lampVersion=1;
-  if(savePen(p)!==true){p.lampVersion=0;return false;}
+  if(savePen(p)!==true){p.lampVersion=0;return fail('não foi possível salvar o estado do curral');}
+  p.lampError=null;
   return true;
 }
 // abre/fecha o portão (a folha aberta fica para o lado de fora e não tem colisão)
