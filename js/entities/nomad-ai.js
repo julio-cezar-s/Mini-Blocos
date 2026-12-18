@@ -334,13 +334,13 @@ function makePen(x0,z0,side){   // side -1: portão no lado de z menor; 1: no la
     if(x===gx&&z===gz)continue;                      // portão
     ring.push({x,z,y:gY(x,z)+1});}
   const fz=gz+din*5;
-  return{x0,z0,side,din,gx,gz,gy:gY(gx,gz)+1,ring,fx:gx,fz,fy:gY(gx,fz)+1,troughVersion:2,terrainVersion:0,terrainPlan:null,open:false,built:false,nextFeed:0,skip:new Set(),
+  return{x0,z0,side,din,gx,gz,gy:gY(gx,gz)+1,ring,fx:gx,fz,fy:gY(gx,fz)+1,troughVersion:2,terrainVersion:0,terrainPlan:null,lampVersion:0,open:false,built:false,nextFeed:0,skip:new Set(),
     O2:c(gx,gz-din*4),O1:c(gx,gz-din*2),G:c(gx,gz),I1:c(gx,gz+din),I2:c(gx,gz+din*3),FS:c(gx,gz+din*4),CT:c(x0+4,z0+3)};}
-function savePen(p){if(noSave)return false;try{const raw=JSON.stringify({x0:p.x0,z0:p.z0,side:p.side,troughVersion:p.troughVersion||2,terrainVersion:p.terrainVersion===1?1:0});localStorage.setItem(PK,raw);return localStorage.getItem(PK)===raw;}catch(e){return false;}}
+function savePen(p){if(noSave)return false;try{const raw=JSON.stringify({x0:p.x0,z0:p.z0,side:p.side,troughVersion:p.troughVersion||2,terrainVersion:p.terrainVersion===1?1:0,lampVersion:p.lampVersion===1?1:0});localStorage.setItem(PK,raw);return localStorage.getItem(PK)===raw;}catch(e){return false;}}
 function clearPen(){if(noSave)return;try{localStorage.removeItem(PK);}catch(e){}}
 function loadPen(){if(noSave)return null;
   try{const s=JSON.parse(localStorage.getItem(PK)||'null');
-    if(s&&Number.isInteger(s.x0)&&Number.isInteger(s.z0)&&(s.side===1||s.side===-1)&&inb(s.x0-3,s.z0-6)&&inb(s.x0+PW+3,s.z0+PD+6)){const p=makePen(s.x0,s.z0,s.side);p.troughVersion=Number.isInteger(s.troughVersion)?s.troughVersion:1;p.terrainVersion=1;return p;}}catch(e){}
+    if(s&&Number.isInteger(s.x0)&&Number.isInteger(s.z0)&&(s.side===1||s.side===-1)&&inb(s.x0-3,s.z0-6)&&inb(s.x0+PW+3,s.z0+PD+6)){const p=makePen(s.x0,s.z0,s.side);p.troughVersion=Number.isInteger(s.troughVersion)?s.troughVersion:1;p.terrainVersion=1;p.lampVersion=Number.isInteger(s.lampVersion)?s.lampVersion:1;return p;}}catch(e){}
   return null;}
 // Somente cubos inteiros podem ser usados como piso. Rampas, escadas, lajes,
 // folhas, cercas, portas, água e blocos funcionais ficam fora da lista.
@@ -493,6 +493,38 @@ function applyPenFence(p){
     return false;
   }
 }
+// Dois lampiões no mesmo lado externo, um em cada extremidade; os postes usam duas tábuas.
+function applyPenLamps(p){
+  const z=p.side<0?p.z0+PD:p.z0-1,xs=[p.x0+1,p.x0+PW-2],posts=[];
+  for(const x of xs){
+    const g=gY(x,z);if(g!==p.gy-1||!solid(x,g,z))return false;
+    const values=[B[idx(x,g+1,z)],B[idx(x,g+2,z)],B[idx(x,g+3,z)]];
+    const complete=values[0]===6&&values[1]===6&&values[2]===15;
+    const empty=values.every(v=>v===0);
+    if(!complete&&!empty)return false;
+    posts.push({x,z,g,complete});
+  }
+  const changes=[];
+  for(const q of posts)if(!q.complete)changes.push([q.x,q.g+1,q.z,6],[q.x,q.g+2,q.z,6],[q.x,q.g+3,q.z,15]);
+  if(changes.length){
+    const before=changes.map(([x,y,z])=>[idx(x,y,z),B[idx(x,y,z)]]),cells=changes.map(([x,y,z])=>[x,y,z]),lamps=[];
+    try{
+      for(const[x,y,z,id]of changes)B[idx(x,y,z)]=id;
+      commit(cells);
+      for(const q of posts)if(!q.complete){if(typeof addLamp!=='function')throw new Error('fonte de luz indisponível');addLamp(q.x,q.g+3,q.z);lamps.push([q.x,q.g+3,q.z]);}
+      for(const q of posts)if(B[idx(q.x,q.g+1,q.z)]!==6||B[idx(q.x,q.g+2,q.z)]!==6||B[idx(q.x,q.g+3,q.z)]!==15)throw new Error('poste de lampião incompleto');
+      if(typeof saveWorldEmergency!=='function'||saveWorldEmergency()!==true)throw new Error('salvamento dos lampiões não confirmado');
+    }catch(e){
+      for(const[i,v]of before)B[i]=v;
+      for(const[x,y,z0]of lamps)try{removeFire(x,y,z0);}catch(_){}
+      try{commit(cells);}catch(_){}
+      return false;
+    }
+  }
+  p.lampVersion=1;
+  if(savePen(p)!==true){p.lampVersion=0;return false;}
+  return true;
+}
 // abre/fecha o portão (a folha aberta fica para o lado de fora e não tem colisão)
 function gateOpen(p,open){const i=idx(p.gx,p.gy,p.gz),t=B[i];if(t<62||t>67)return;
   let to=62;if(open){to=(B[idx(p.gx,p.gy,p.gz-p.din)]===0)?(p.din>0?65:64):(p.din>0?64:65);}
@@ -555,6 +587,7 @@ function pastorPick(a){
   if(p.terrainVersion!==1&&p.terrainPlan){startRanch(a,{ph:'bgo'});return true;}
   migratePenTrough(p);
   if(penTodo(p).length){startRanch(a,{ph:'bgo'});return true;}   // construir ou consertar a cerca
+  if(p.lampVersion!==1){startRanch(a,{ph:'blamp'});return true;}
   p.built=true;
   const inside=penAnimals(p);
   if(inside.length&&now>=p.nextFeed){startRanch(a,{ph:'f0'});return true;}   // hora de alimentar e cuidar
@@ -596,6 +629,9 @@ function ranchStep(a,dt){
   case'bflat':{a.mv=false;a.gz=false;a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);r.act=true;r.tm+=dt;
     if(r.tm>=.3){r.tm=0;if(!applyPenTerrain(p)){RANCH.bad.push({x0:p.x0,z0:p.z0});RANCH.pen=null;RANCH.fails=0;RANCH.nextSite=0;clearPen();ranchFail(a);break;}
       r.ph='bput';r.todo=penTodo(p);}
+    break;}
+  case'blamp':{a.mv=false;a.gz=false;a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);r.act=true;r.tm+=dt;
+    if(r.tm>=.4){r.tm=0;if(!applyPenLamps(p)){ranchFail(a);break;}ai.r=null;setIdle(a);}
     break;}
   case'bput':{a.mv=false;a.gz=false;a.th=Math.atan2(p.CT.x-a.x,p.CT.z-a.z);r.act=true;r.tm+=dt;
     if(r.tm>=.3){r.tm=0;if(!applyPenFence(p)){if(!p.built){RANCH.bad.push({x0:p.x0,z0:p.z0});RANCH.pen=null;RANCH.fails=0;RANCH.nextSite=0;clearPen();}ranchFail(a);break;}
