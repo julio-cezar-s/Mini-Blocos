@@ -8,7 +8,8 @@ const SAVE_KEY='miniblocos_v1';let SV=null,noSave=!!NETQ.get('sala'),loadWarn=''
     // só aceita se todos os ids de bloco forem conhecidos (um id inválido quebraria a geração das malhas)
     const okId=new Uint8Array(256);okId[0]=1;for(const k in T)okId[+k]=1;for(let q=26;q<=33;q++)okId[q]=1;
     let valid=pos===B.length;for(let i=0;valid&&i<tmp.length;i++)if(!okId[tmp[i]])valid=false;
-    if(valid){B.set(tmp);SV=o;if(Number.isFinite(o.seed))SEED=o.seed;}}}}
+    if(valid){B.set(tmp);SV=o;if(Number.isFinite(o.seed))SEED=o.seed;
+      if(window.MBWorldOrigin){if(o.s&&o.s.origin)window.MBWorldOrigin.restore(o.s.origin);else window.MBWorldOrigin.disable();}}}}}
   catch(e){SV=null;}
   // save que existe mas não pôde ser lido: guarda uma cópia antes de ele ser sobrescrito pelo mundo novo
   if(raw&&!SV){try{localStorage.setItem(SAVE_KEY+'_backup',raw);}catch(e){}
