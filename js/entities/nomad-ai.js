@@ -352,6 +352,7 @@ function planPenTerrain(x0,z0,side){
   const origin=typeof window!=='undefined'&&window.MBWorldOrigin;
   if(!origin||typeof origin.isNatural!=='function'||!chestOK())return null;
   const gx=x0+4,gz=side<0?z0:z0+PD-1,coords=new Map();
+  let prevPathY=null;for(let k=0;k<=4;k++){const py=gY(gx,gz+side*k);if(prevPathY!==null&&Math.abs(py-prevPathY)>1)return null;prevPathY=py;}
   for(let x=x0-3;x<=x0+PW+2;x++)for(let z=z0-3;z<=z0+PD+2;z++)if(!inb(x,z)||!origin.isNatural(x,z))return null;
   for(let x=x0-1;x<=x0+PW;x++)for(let z=z0-1;z<=z0+PD;z++)coords.set(x+','+z,[x,z]);
   for(let k=2;k<=4;k++){const z=gz+side*k;coords.set(gx+','+z,[gx,z]);}
