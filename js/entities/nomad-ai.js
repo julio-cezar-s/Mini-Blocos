@@ -497,7 +497,7 @@ function applyPenFence(p){
 function applyPenLamps(p){
   const z=p.side<0?p.z0+PD:p.z0-1,xs=[p.x0+1,p.x0+PW-2],posts=[];
   for(const x of xs){
-    const g=gY(x,z);if(g!==p.gy-1||!solid(x,g,z))return false;
+    const g=p.gy-1;if(!solid(x,g,z))return false;
     const values=[B[idx(x,g+1,z)],B[idx(x,g+2,z)],B[idx(x,g+3,z)]];
     const complete=values[0]===6&&values[1]===6&&values[2]===15;
     const empty=values.every(v=>v===0);
