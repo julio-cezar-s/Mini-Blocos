@@ -352,13 +352,14 @@ function planPenTerrain(x0,z0,side){
   const origin=typeof window!=='undefined'&&window.MBWorldOrigin;
   if(!origin||typeof origin.isNatural!=='function'||!chestOK())return null;
   const gx=x0+4,gz=side<0?z0:z0+PD-1,coords=new Map();
+  for(let x=x0-3;x<=x0+PW+2;x++)for(let z=z0-3;z<=z0+PD+2;z++)if(!inb(x,z)||!origin.isNatural(x,z))return null;
   for(let x=x0-1;x<=x0+PW;x++)for(let z=z0-1;z<=z0+PD;z++)coords.set(x+','+z,[x,z]);
   for(let k=2;k<=4;k++){const z=gz+side*k;coords.set(gx+','+z,[gx,z]);}
   const cells=[],heights=[];
   for(const[x,z]of coords.values()){
     if(!inb(x,z)||!origin.isNatural(x,z)||wet(x+.5,z+.5)||inHouse(x+.5,z+.5)||farmAt(x+.5,z+.5))return null;
     const g=gY(x,z),top=B[idx(x,g,z)];
-    if(g<=1||g>=H-5||!PEN_FULL.has(top)||top===4||!solid(x,g,z)||nearMan(x,g+1,z,1))return null;
+    if(g<=1||g>=H-5||!PEN_FULL.has(top)||top===4||!solid(x,g,z)||nearMan(x,g+1,z,2))return null;
     for(let y=g+1;y<=g+3;y++)if(B[idx(x,y,z)]!==0)return null;
     heights.push(g);cells.push({x,z,g,top,delta:0});
   }
@@ -414,16 +415,20 @@ function applyPenTerrain(p){
       hmBefore.push([c.x,c.z,hm[c.x*D+c.z]]);
     }
     commit(changed);
+    for(const c of plan.cells){
+      if(gY(c.x,c.z)!==plan.target||!PEN_FULL.has(B[idx(c.x,plan.target,c.z)])||!solid(c.x,plan.target,c.z))throw new Error('nivelamento não ficou uniforme');
+      for(let y=plan.target+1;y<=plan.target+3;y++)if(B[idx(c.x,y,c.z)]!==0)throw new Error('espaço superior obstruído');
+    }
     const troughVersion=p.troughVersion;
     const fresh=makePen(p.x0,p.z0,p.side);Object.assign(p,fresh);
     p.troughVersion=troughVersion;p.terrainVersion=1;p.terrainPlan=null;
-    savePen(p);if(typeof saveWorld==='function')saveWorld(false);
+    savePen(p);try{if(typeof saveWorld==='function')saveWorld(false);}catch(_){}
     return true;
   }catch(e){
     for(const[i,v]of blockBefore)B[i]=v;
-    for(const[k in st])delete st[k];Object.assign(st,stockBefore);
-    for(const[x,z,v]of hmBefore)hm[x*D+z]=v;
+    for(const k in st)delete st[k];Object.assign(st,stockBefore);
     try{commit(changed);}catch(_){}
+    for(const[x,z,v]of hmBefore)hm[x*D+z]=v;
     return false;
   }
 }
