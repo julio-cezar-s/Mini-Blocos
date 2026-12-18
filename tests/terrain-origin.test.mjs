@@ -50,5 +50,5 @@ test('a referência é persistida no save e restaurada depois de carregar os blo
   const save=fs.readFileSync('js/storage/save-world.js','utf8');
   assert.match(load,/MBWorldOrigin\.restore\(o\.s\.origin\)/);
   assert.match(load,/MBWorldOrigin\.disable\(\)/);
-  assert.match(save,/origin:window\.MBWorldOrigin\?window\.MBWorldOrigin\.serialize\(\):null/);
+  assert.match(save,/origin:\(typeof window!=='undefined'&&window\.MBWorldOrigin\)\?window\.MBWorldOrigin\.serialize\(\):null/);
 });
