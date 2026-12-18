@@ -207,6 +207,20 @@ function get(url,max,cb,fail,n){n=n||0;
   fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
    .then(cb,function(e){if(n<max)setTimeout(function(){get(url,max,cb,fail,n+1)},200*(n+1));else fail(e);});}
 function run(code,url){var s=document.createElement('script');s.text=code+'\n//# sourceURL='+url;document.head.appendChild(s);}
+function loadNomadAI(cb,fail){
+  get('js/entities/nomad-ai/parts.json',6,function(raw){
+    var names;try{names=JSON.parse(raw);if(!Array.isArray(names)||!names.length)throw new Error('manifesto vazio');}
+    catch(e){fail(e);return;}
+    var code=[],n=0;
+    function part(){
+      if(n>=names.length){run(code.join('\\n'),'js/entities/nomad-ai.js');cb();return;}
+      var name=names[n++];
+      if(typeof name!=='string'||!/^[0-9]{2}-[a-z0-9-]+\\.js$/.test(name)){fail(new Error('nome de fragmento inválido'));return;}
+      get('js/entities/nomad-ai/'+name,6,function(t){code.push(t);part();},fail);
+    }
+    part();
+  },fail);
+}
 function loadThree(cb){   // usa lib/three.min.js; se não existir, tenta o CDN
   get('lib/three.min.js',1,function(t){run(t,'lib/three.min.js');cb();},function(){
     var s=document.createElement('script');s.src=THREE_CDN;s.onload=cb;s.onerror=function(){cb();};document.head.appendChild(s);});}
@@ -215,8 +229,9 @@ function done(){__ldr.finish();}
 function next(){
   if(i>=all.length){done();return;}
   var it=all[i++];__ldr.set(i/all.length*.92,'Carregando arquivos '+i+'/'+all.length+'…');
-  get(it[1],6,function(t){if(it[0]==='css'){var st=document.createElement('style');st.textContent=t;document.head.appendChild(st);}else run(t,it[1]);next();},
-    function(e){__report('NÃO CARREGOU (após 6 tentativas): '+it[1]+' - '+e.message);__ldr.fail('Falha ao carregar '+it[1]+'. Verifique a internet e recarregue.',false);});}
+  var failed=function(e){__report('NÃO CARREGOU (após 6 tentativas): '+it[1]+' - '+e.message);__ldr.fail('Falha ao carregar '+it[1]+'. Verifique a internet e recarregue.',false);};
+  if(it[0]==='js'&&it[1]==='js/entities/nomad-ai.js'){loadNomadAI(next,failed);return;}
+  get(it[1],6,function(t){if(it[0]==='css'){var st=document.createElement('style');st.textContent=t;document.head.appendChild(st);}else run(t,it[1]);next();},failed);}
 loadThree(next);
 })();
 </script>

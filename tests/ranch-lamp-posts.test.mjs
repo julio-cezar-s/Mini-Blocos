@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source=fs.readFileSync('js/entities/nomad-ai.js','utf8');
+import {source} from './helpers/nomad-ai-source.mjs';
 const match=source.match(/function applyPenLamps\(p\)\{[\s\S]*?\n\}/);
 assert.ok(match,'instalador dos dois lampiões deve existir');
 

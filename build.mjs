@@ -17,11 +17,16 @@ const m=html.match(/var CSS=\[([\s\S]*?)\],JS=\[([\s\S]*?)\];/);
 if(!m)fail('Não achei as listas "var CSS=[...],JS=[...]" no index.html. Elas não podem ser apagadas.');
 const list=s=>(s.match(/'([^']+)'/g)||[]).map(x=>x.slice(1,-1));
 const CSS=list(m[1]),JS=list(m[2]);
+const NOMAD_ENTRY='js/entities/nomad-ai.js';
+const NOMAD_PARTS=JSON.parse(read('js/entities/nomad-ai/parts.json'));
+if(!Array.isArray(NOMAD_PARTS)||!NOMAD_PARTS.length)fail('Manifesto da IA dos nômades vazio ou inválido.');
+const nomadFiles=NOMAD_PARTS.map(f=>'js/entities/nomad-ai/'+f);
+if(nomadFiles.some(f=>!/^js\\/entities\\/nomad-ai\\/[0-9]{2}-[a-z0-9-]+\\.js$/.test(f)))fail('Nome inválido no manifesto da IA dos nômades.');
 
 // 2) confere se algum arquivo .js/.css da pasta ficou fora da lista (esquecer de registrar é o erro mais comum)
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name).split(path.sep).join('/')]);
 const onDisk=[...walk('js'),...walk('css')].filter(f=>/\.(js|css)$/.test(f));
-const listed=new Set([...CSS,...JS]);
+const listed=new Set([...CSS,...JS,...nomadFiles]);
 const dup=[...listed].length!==CSS.length+JS.length;if(dup)fail('Há um arquivo repetido nas listas do index.html.');
 // Workers são carregados em tempo de execução, não entram no bundle principal.
 const workerRefs=new Set();
@@ -32,7 +37,10 @@ if(missing.length)fail('Estes arquivos existem mas NÃO estão nas listas do ind
 
 // 3) junta CSS e JS
 const css=CSS.map(f=>'/* ===== '+f+' ===== */\n'+read(f)).join('\n');
-const js=JS.map(f=>'/* ===== '+f+' ===== */\n'+read(f)+'\n;\n').join('\n');
+const js=JS.map(f=>{
+  const files=f===NOMAD_ENTRY?nomadFiles:[f];
+  return files.map(part=>'/* ===== '+part+' ===== */\\n'+read(part)+'\\n;\\n').join('\\n');
+}).join('\\n');
 
 // 4) confere se o JS junto é válido (erro de sintaxe ou nome repetido aparece aqui, antes de publicar)
 try{new vm.Script(js,{filename:'game.js'});}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source=fs.readFileSync('js/entities/nomad-ai.js','utf8');
+import {source} from './helpers/nomad-ai-source.mjs';
 const start=source.indexOf('const PEN_FULL=');
 const end=source.indexOf('function siteOK(',start);
 assert.ok(start>=0&&end>start,'planejador do terreno deve existir');
