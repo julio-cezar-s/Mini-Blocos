@@ -34,47 +34,46 @@ const PEN_FULL=new Set([1,2,3,4,6,7,9,10,11,12,17,19,34,35,36,37,38,39,41,42,43,
 const PEN_FILL_IDS=[2,1,3,6,4,7,9,34,35,36,37,38,39,41,42,43,44,45,47,48,49,50,10,11,12,46,17,19];
 // Planeja a área inteira (curral + margem + saída) sem tocar no mundo.
 // A impressão digital precisa confirmar que cada coluna continua natural e intacta.
-function planPenTerrain(x0,z0,side){
+function planPenTerrain(x0,z0,side,diag){
+  const reject=reason=>{if(diag)diag.reasons[reason]=(diag.reasons[reason]||0)+1;return null;};
   const origin=typeof window!=='undefined'&&window.MBWorldOrigin;
-  if(noSave||!origin||typeof origin.isNatural!=='function'||!chestOK())return null;
+  if(noSave)return reject('modo sem salvamento');
+  if(!origin||typeof origin.isNatural!=='function')return reject('referência natural inativa');
+  if(!chestOK())return reject('baú fora da posição esperada');
   const gx=x0+4,gz=side<0?z0:z0+PD-1,coords=new Map();
-  let prevPathY=null;for(let k=0;k<=4;k++){const py=gY(gx,gz+side*k);if(prevPathY!==null&&Math.abs(py-prevPathY)>1)return null;prevPathY=py;}
-  for(let x=x0-3;x<=x0+PW+2;x++)for(let z=z0-3;z<=z0+PD+2;z++)if(!inb(x,z)||!origin.isNatural(x,z))return null;
+  let prevPathY=null;for(let k=0;k<=4;k++){const py=gY(gx,gz+side*k);if(prevPathY!==null&&Math.abs(py-prevPathY)>1)return reject('saída com desnível');prevPathY=py;}
+  for(let x=x0-3;x<=x0+PW+2;x++)for(let z=z0-3;z<=z0+PD+2;z++){if(!inb(x,z))return reject('área fora dos limites');if(!origin.isNatural(x,z))return reject('terreno alterado ou sem referência natural');}
   for(let x=x0-1;x<=x0+PW;x++)for(let z=z0-1;z<=z0+PD;z++)coords.set(x+','+z,[x,z]);
   for(let k=2;k<=4;k++){const z=gz+side*k;coords.set(gx+','+z,[gx,z]);}
   const cells=[],heights=[];
   for(const[x,z]of coords.values()){
-    if(!inb(x,z)||!origin.isNatural(x,z)||wet(x+.5,z+.5)||inHouse(x+.5,z+.5)||farmAt(x+.5,z+.5))return null;
+    if(!inb(x,z))return reject('célula fora dos limites');
+    if(!origin.isNatural(x,z))return reject('célula alterada ou sem referência natural');
+    if(wet(x+.5,z+.5))return reject('água na área');
+    if(inHouse(x+.5,z+.5))return reject('casa na área');
+    if(farmAt(x+.5,z+.5))return reject('plantação na área');
     const g=gY(x,z),top=B[idx(x,g,z)];
-    if(g<=1||g>=H-5||!PEN_FULL.has(top)||top===4||!solid(x,g,z)||nearMan(x,g+1,z,2))return null;
-    for(let y=g+1;y<=g+3;y++)if(B[idx(x,y,z)]!==0)return null;
+    if(g<=1||g>=H-5)return reject('altura do terreno fora do limite');
+    if(!PEN_FULL.has(top)||top===4)return reject('bloco de piso não permitido');
+    if(!solid(x,g,z))return reject('piso sem colisão sólida');
+    if(nearMan(x,g+1,z,2))return reject('estrutura ou bloco funcional próximo');
+    for(let y=g+1;y<=g+3;y++)if(B[idx(x,y,z)]!==0)return reject('espaço superior obstruído');
     heights.push(g);cells.push({x,z,g,top,delta:0});
   }
   heights.sort((a,b)=>a-b);
-  if(!heights.length||heights[heights.length-1]-heights[0]>6)return null;
+  if(!heights.length)return reject('área sem células válidas');
+  if(heights[heights.length-1]-heights[0]>6)return reject('desnível acima de 6 blocos');
   const mean=heights.reduce((sum,h)=>sum+h,0)/heights.length;
   const highCount=heights.filter(h=>h>mean).length,lowCount=heights.filter(h=>h<mean).length;
   const target=lowCount>highCount?heights[heights.length-1]:heights[0];
-  if(target<2||target>H-5)return null;
+  if(target<2||target>H-5)return reject('nível final fora do limite');
   let fillCount=0,cutCount=0;
-  for(const c of cells){
-    c.delta=target-c.g;
-    if(c.delta>0)fillCount+=c.delta;
-    else if(c.delta<0){
-      cutCount-=c.delta;
-      for(let y=target;y<c.g;y++)if(!ALL.includes(B[idx(c.x,y,c.z)]))return null;
-    }
-  }
+  for(const c of cells){c.delta=target-c.g;if(c.delta>0)fillCount+=c.delta;else if(c.delta<0){cutCount-=c.delta;for(let y=target;y<c.g;y++)if(!ALL.includes(B[idx(c.x,y,c.z)]))return reject('bloco do corte não pode ser devolvido');}}
   const st=store(),fillBlocks=[];
-  for(const id of PEN_FILL_IDS){
-    const available=Math.max(0,Math.floor(Number(st[id])||0));
-    for(let n=0;n<available&&fillBlocks.length<fillCount;n++)fillBlocks.push(id);
-    if(fillBlocks.length===fillCount)break;
-  }
-  if(fillBlocks.length<fillCount)return null;
+  for(const id of PEN_FILL_IDS){const available=Math.max(0,Math.floor(Number(st[id])||0));for(let n=0;n<available&&fillBlocks.length<fillCount;n++)fillBlocks.push(id);if(fillBlocks.length===fillCount)break;}
+  if(fillBlocks.length<fillCount)return reject('materiais de aterro insuficientes');
   return{target,cells,fillBlocks,fillCount,cutCount};
-}
-// Aplica o plano como uma transação: ou nivela toda a área, ou restaura blocos e estoque.
+}// Aplica o plano como uma transação: ou nivela toda a área, ou restaura blocos e estoque.
 function applyPenTerrain(p){
   const plan=p&&p.terrainPlan,origin=typeof window!=='undefined'&&window.MBWorldOrigin;
   if(!plan||!origin||!chestOK())return false;
@@ -123,20 +122,32 @@ function applyPenTerrain(p){
     return false;
   }
 }
-function siteOK(x0,z0){   // devolve {side,plan} ou 0 se o local não serve
-  if(!inb(x0-3,z0-6)||!inb(x0+PW+3,z0+PD+6))return 0;
-  for(const b of RANCH.bad)if(Math.abs(b.x0-x0)<PW&&Math.abs(b.z0-z0)<PD)return 0;
+function siteOK(x0,z0,diag){
+  const reject=reason=>{if(diag)diag.reasons[reason]=(diag.reasons[reason]||0)+1;return 0;};
+  if(!inb(x0-3,z0-6)||!inb(x0+PW+3,z0+PD+6))return reject('limite do mapa');
+  for(const b of RANCH.bad)if(Math.abs(b.x0-x0)<PW&&Math.abs(b.z0-z0)<PD)return reject('local previamente reprovado');
   const cx=x0+PW/2,cz=z0+PD/2;
-  if(Math.hypot(cx-CX,cz-CZ)<9)return 0;
-  for(const h of HOMES){if(Math.abs(h.c.x-cx)<PW/2+6&&Math.abs(h.c.z-cz)<PD/2+6)return 0;
-    for(const q of h.path)if(Math.abs(q.x-cx)<PW/2+3&&Math.abs(q.z-cz)<PD/2+3)return 0;}
-  const side=CZ<cz?-1:1,plan=planPenTerrain(x0,z0,side);
+  if(Math.hypot(cx-CX,cz-CZ)<9)return reject('perto demais da praça');
+  for(const h of HOMES){if(Math.abs(h.c.x-cx)<PW/2+6&&Math.abs(h.c.z-cz)<PD/2+6)return reject('perto de uma casa');for(const q of h.path)if(Math.abs(q.x-cx)<PW/2+3&&Math.abs(q.z-cz)<PD/2+3)return reject('bloqueia caminho de uma casa');}
+  const side=CZ<cz?-1:1,plan=planPenTerrain(x0,z0,side,diag);
   return plan?{side,plan}:0;
 }
-function findSite(){   // do mais perto da praça para o mais longe
+function findSite(diag){
+  if(diag){diag.reasons={};diag.tested=0;}
   for(let rr=10;rr<=VR+18;rr+=2)for(let k=0;k<28;k++){
-    const ang=(k+rr*.31)*TAU2/28,cx=Math.floor(CX+Math.sin(ang)*rr),cz=Math.floor(CZ+Math.cos(ang)*rr),x0=cx-4,z0=cz-3,s=siteOK(x0,z0);
+    const ang=(k+rr*.31)*TAU2/28,cx=Math.floor(CX+Math.sin(ang)*rr),cz=Math.floor(CZ+Math.cos(ang)*rr),x0=cx-4,z0=cz-3;
+    if(diag)diag.tested++;
+    const s=siteOK(x0,z0,diag);
     if(s){const p=makePen(x0,z0,s.side);p.terrainPlan=s.plan;return p;}}
-  return null;}
+  return null;
+}
+function ranchDiagToast(diag){
+  const origin=typeof window!=='undefined'&&window.MBWorldOrigin,originOK=!!origin&&typeof origin.isNatural==='function';
+  const stock=store(),available=PEN_FILL_IDS.reduce((n,id)=>n+Math.max(0,Math.floor(Number(stock[id])||0)),0);
+  const reasons=Object.entries(diag.reasons).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name,count])=>name+' ('+count+')').join('; ')||'nenhuma condição registrada';
+  const msg='🐑 Curral: '+diag.tested+' locais avaliados. Origem: '+(originOK?'ativa':'inativa')+'; baú '+(chestOK()?'OK':'não reconhecido')+' em '+CHEST.x+','+CHEST.y+','+CHEST.z+'; blocos de aterro: '+available+'. Motivos: '+reasons;
+  RANCH.lastDiag={tested:diag.tested,reasons:{...diag.reasons},originOK,chestOK:chestOK(),chestPosition:{...CHEST},availableFillBlocks:available};
+  if(typeof toast==='function')toast(msg,8000);
+}
 // Migração única dos currais antigos: remove somente a abóbora que o próprio pastor instalava como cocho.
 // O ponto de alimentação continua existindo, mas fica no chão, sem bloco que sirva de degrau aos animais.
