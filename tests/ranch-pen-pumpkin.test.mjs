@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const source=fs.readFileSync('js/entities/nomad-ai.js','utf8');
+import {source} from './helpers/nomad-ai-source.mjs';
 
 test('curral novo não agenda instalação de abóbora como cocho',()=>{
   const match=source.match(/function penTodo\(p\)\{[\s\S]*?return L;\}/);
