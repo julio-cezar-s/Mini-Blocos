@@ -336,7 +336,7 @@ function makePen(x0,z0,side){   // side -1: portão no lado de z menor; 1: no la
   const fz=gz+din*5;
   return{x0,z0,side,din,gx,gz,gy:gY(gx,gz)+1,ring,fx:gx,fz,fy:gY(gx,fz)+1,troughVersion:2,terrainVersion:0,terrainPlan:null,open:false,built:false,nextFeed:0,skip:new Set(),
     O2:c(gx,gz-din*4),O1:c(gx,gz-din*2),G:c(gx,gz),I1:c(gx,gz+din),I2:c(gx,gz+din*3),FS:c(gx,gz+din*4),CT:c(x0+4,z0+3)};}
-function savePen(p){if(noSave)return;try{localStorage.setItem(PK,JSON.stringify({x0:p.x0,z0:p.z0,side:p.side,troughVersion:p.troughVersion||2,terrainVersion:p.terrainVersion===1?1:0}));}catch(e){}}
+function savePen(p){if(noSave)return false;try{const raw=JSON.stringify({x0:p.x0,z0:p.z0,side:p.side,troughVersion:p.troughVersion||2,terrainVersion:p.terrainVersion===1?1:0});localStorage.setItem(PK,raw);return localStorage.getItem(PK)===raw;}catch(e){return false;}}
 function clearPen(){if(noSave)return;try{localStorage.removeItem(PK);}catch(e){}}
 function loadPen(){if(noSave)return null;
   try{const s=JSON.parse(localStorage.getItem(PK)||'null');
@@ -350,7 +350,7 @@ const PEN_FILL_IDS=[2,1,3,6,4,7,9,34,35,36,37,38,39,41,42,43,44,45,47,48,49,50,1
 // A impressão digital precisa confirmar que cada coluna continua natural e intacta.
 function planPenTerrain(x0,z0,side){
   const origin=typeof window!=='undefined'&&window.MBWorldOrigin;
-  if(!origin||typeof origin.isNatural!=='function'||!chestOK())return null;
+  if(noSave||!origin||typeof origin.isNatural!=='function'||!chestOK())return null;
   const gx=x0+4,gz=side<0?z0:z0+PD-1,coords=new Map();
   let prevPathY=null;for(let k=0;k<=4;k++){const py=gY(gx,gz+side*k);if(prevPathY!==null&&Math.abs(py-prevPathY)>1)return null;prevPathY=py;}
   for(let x=x0-3;x<=x0+PW+2;x++)for(let z=z0-3;z<=z0+PD+2;z++)if(!inb(x,z)||!origin.isNatural(x,z))return null;
@@ -396,6 +396,7 @@ function applyPenTerrain(p){
     if(!origin.isNatural(c.x,c.z)||gY(c.x,c.z)!==c.g||B[idx(c.x,c.g,c.z)]!==c.top)return false;
     for(let y=c.g+1;y<=c.g+3;y++)if(B[idx(c.x,y,c.z)]!==0)return false;
   }
+  let oldPenRaw=null;try{oldPenRaw=localStorage.getItem(PK);}catch(e){return false;}
   const st=store(),stockBefore={...st},blockBefore=[],hmBefore=[],changed=[],seen=new Set();
   const write=(x,y,z,id)=>{const i=idx(x,y,z);if(!seen.has(i)){seen.add(i);blockBefore.push([i,B[i]]);}B[i]=id;changed.push([x,y,z]);};
   try{
@@ -425,13 +426,15 @@ function applyPenTerrain(p){
     const troughVersion=p.troughVersion;
     const fresh=makePen(p.x0,p.z0,p.side);Object.assign(p,fresh);
     p.troughVersion=troughVersion;p.terrainVersion=1;p.terrainPlan=null;
-    savePen(p);try{if(typeof saveWorld==='function')saveWorld(false);}catch(_){}
+    if(savePen(p)!==true)throw new Error('não foi possível confirmar o estado do curral');
+    if(typeof saveWorldEmergency!=='function'||saveWorldEmergency()!==true)throw new Error('não foi possível confirmar o salvamento do terreno nivelado');
     return true;
   }catch(e){
     for(const[i,v]of blockBefore)B[i]=v;
     for(const k in st)delete st[k];Object.assign(st,stockBefore);
     try{commit(changed);}catch(_){}
     for(const[x,z,v]of hmBefore)hm[x*D+z]=v;
+    try{if(oldPenRaw===null)localStorage.removeItem(PK);else localStorage.setItem(PK,oldPenRaw);}catch(_){}
     return false;
   }
 }
