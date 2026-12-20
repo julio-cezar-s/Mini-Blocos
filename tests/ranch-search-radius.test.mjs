@@ -15,7 +15,7 @@ test('a busca do curral ultrapassa a encosta gerada e respeita o limite planejad
     VILLAGE:{R:30},CX:160,CZ:160,TAU2:Math.PI*2,
     siteOK:(x0,z0,diag)=>{
       calls++;
-      maxDistance=Math.max(maxDistance,Math.hypot(x0+4+0.5-160,z0+3+0.5-160));
+      maxDistance=Math.max(maxDistance,Math.hypot(x0+4-160,z0+3-160));
       return 0;
     }
   };
