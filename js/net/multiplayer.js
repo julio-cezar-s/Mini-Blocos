@@ -80,7 +80,7 @@ function netWelcomePayload(m){return{t:'welcome',f:m.f,to:m.to,seed:m.seed,n:m.n
 function netSnapPartPayload(m,digest){return{session_id:m.session_id,epoch:m.epoch,transfer_id:m.transfer_id,k:m.k,digest};}
 let netAuthSeq=0,netAuthGeneration=0,netSendAuthQueue=Promise.resolve(),netFlushBusy=false,netFlushGeneration=0;
 const netAuthLastSeq=new Map(),netAuthBindings=new Map(),netRecvQueues=new Map();
-const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm','hello','ack','full','transfer_fail','bye']);
+const NET_AUTH_MESSAGE_TYPES=new Set(['blk','ps','tm','hello','ack','full','transfer_fail','snap_ready','bye']);
 function netAuthPayload(message){
   const payload=Object.assign({},message);
   delete payload.auth;
@@ -345,6 +345,7 @@ function netDispatch(m){
     case 'hello':if(netHost&&netReady&&m.i===m.f&&!netPeers[m.f]&&!netPending.has(m.f)){if(Object.keys(netPeers).length+netPending.size>=NET_MAX_PEERS)netSend({t:'full',to:m.f});else{netPending.add(m.f);setTimeout(()=>netPending.delete(m.f),30000);netServe(m.f,false);}}break;
     case 'resync_hello':break;
     case 'ack':if(m.to===netId){const tr=netTransfers.get(m.f);if(tr&&Number.isInteger(m.k)&&tr.waiting===m.k)tr.acked=true;}break;
+    case 'snap_ready':if(netHost&&m.to===netId){const tr=netTransfers.get(m.f);if(tr&&!tr.cancelled)tr.ready=true;}break;
     case 'full':if(m.to===netId)netFailConnection('Esta sala já atingiu o limite de 15 jogadores.',netCh);break;
     case 'transfer_fail':if(m.to===netId&&!netReady)netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);break;
     case 'welcome':if(m.to===netId&&!netReady&&!netSnap&&m.resync!==true)netOnWelcome(m).catch(e=>console.warn('[MiniBlocos] welcome rejeitado:',e));break;
@@ -369,6 +370,7 @@ function netBuildWorldSnapshot(){
   };
   return MBWorldSnapshot.encode({blocks:B,metadata});
 }
+async function netWaitSnapshotReady(tr){for(let wait=0;wait<200&&!tr.cancelled&&!tr.ready;wait++)await netSleep(100);return tr.ready===true&&!tr.cancelled;}
 async function netSendSnapPart(to,k,payload,tr){
   const body=k===-1?{meta:payload.meta}:{d:payload.d};
   const digest=await MBPeerCrypto.digest(body);
@@ -382,15 +384,15 @@ async function netSendSnapPart(to,k,payload,tr){
 }
 async function netServe(to,resync){if(!to||netTransfers.has(to)||!netHost||!netReady||!netPeerKeyPair||!netServerHostId||netServerHostId!==netCurrentUserId||!netLastHeartbeatAt||Date.now()-netLastHeartbeatAt>45000)return;
   const enc=netEncodeWorld(),wd=waterToSave(),meta={doors:doors.map(d=>({cells:d.cells,s:d.s===-1?-1:1})),chests:chests,wd:wd.length<=30000?wd:[]};
-  const tr={waiting:null,acked:false,cancelled:false,transfer_id:MBPeerCrypto.randomId()};netTransfers.set(to,tr);
+  const tr={waiting:null,acked:false,cancelled:false,ready:false,transfer_id:MBPeerCrypto.randomId()};netTransfers.set(to,tr);
   try{
     const manifest_hash=await MBPeerCrypto.digest({meta,parts:enc});
     const welcome={t:'welcome',to,seed:SEED,n:enc.length,pos:[P.x,P.y,P.z],dayT,resync:resync===true,host_user_id:netCurrentUserId,session_id:netSessionId,epoch:netEpoch,revision:netRevision,transfer_id:tr.transfer_id,manifest_hash};
     welcome.signature=await MBPeerCrypto.sign(netPeerKeyPair.privateKey,netWelcomePayload(Object.assign({f:netId},welcome)));
     if(tr.cancelled)return;
     netSend(welcome);
-    await netSleep(250);
-    if(tr.cancelled)return;
+    const ready=await netWaitSnapshotReady(tr);
+    if(!ready){netTransfers.delete(to);netPending.delete(to);if(!tr.cancelled)netSend({t:'transfer_fail',to});return;}
     let ok=await netSendSnapPart(to,-1,{meta},tr);
     for(let k=0;ok&&k<enc.length;k++)ok=await netSendSnapPart(to,k,{d:enc[k]},tr);
     netTransfers.delete(to);
@@ -413,6 +415,7 @@ async function netOnWelcome(m){if(m.resync===true||netReady||netSnap||netWelcome
     netHostId=m.f;
     netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f,resync:false,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash,public_key:binding.public_key,pending:new Set(),verified:false};
     netStatus('Baixando o mundo… 0/'+m.n);
+    netSend({t:'snap_ready',to:m.f});
     setTimeout(()=>{if(netSnap&&!netReady)netFailConnection('A transferência do mundo demorou demais. A conexão foi encerrada; tente entrar novamente.',netCh);},120000);
   }finally{netWelcomeChecking=false;}}
 function netValidMeta(m){
