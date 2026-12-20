@@ -134,7 +134,7 @@ function siteOK(x0,z0,diag){
 }
 function findSite(diag){
   if(diag){diag.reasons={};diag.tested=0;}
-  for(let rr=10;rr<=VR+18;rr+=2)for(let k=0;k<28;k++){
+  for(let rr=10;rr<=VILLAGE.R+64;rr+=2)for(let k=0;k<28;k++){
     const ang=(k+rr*.31)*TAU2/28,cx=Math.floor(CX+Math.sin(ang)*rr),cz=Math.floor(CZ+Math.cos(ang)*rr),x0=cx-4,z0=cz-3;
     if(diag)diag.tested++;
     const s=siteOK(x0,z0,diag);
