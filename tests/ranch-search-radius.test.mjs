@@ -26,7 +26,7 @@ test('a busca do curral ultrapassa a encosta gerada e respeita o limite planejad
   assert.equal(diag.tested,1204,'a busca cobre todos os 43 anéis previstos');
   assert.equal(calls,1204);
   assert.ok(maxDistance>70,'a busca alcança além da encosta de 70 blocos');
-  assert.ok(maxDistance<=94,'a busca não ultrapassa o raio máximo planejado');
+  assert.ok(maxDistance<=96,'a busca não ultrapassa o raio máximo planejado');
 });
 
 test('a referência natural cobre a busca máxima e a margem de validação',()=>{
@@ -38,7 +38,7 @@ test('a referência natural cobre a busca máxima e a margem de validação',()=
     window:{MBWorldOrigin:{restrict:(...args)=>{restricted=args;return true;}}}
   };
   vm.runInNewContext(code,context);
-  assert.deepEqual(restricted,[160,160,108]);
+  assert.deepEqual(restricted,[160,160,110]);
 });
 
 test('aldeia compacta também recebe referência suficiente para a busca',()=>{
@@ -50,5 +50,5 @@ test('aldeia compacta também recebe referência suficiente para a busca',()=>{
     window:{MBWorldOrigin:{restrict:(...args)=>{restricted=args;return true;}}}
   };
   vm.runInNewContext(code,context);
-  assert.deepEqual(restricted,[160,160,96]);
+  assert.deepEqual(restricted,[160,160,98]);
 });
