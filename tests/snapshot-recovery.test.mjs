@@ -207,7 +207,7 @@ test('endpoint de autorização de broadcasts autentica JWT e não aceita identi
 
 test('broadcasts blk, ps e tm são assinados com sequência monotônica antes do envio',()=>{
   for(const part of [
-    "new Set(['blk','ps','tm','hello','ack','full','transfer_fail','bye'])",
+    "new Set(['blk','ps','tm','hello','ack','full','transfer_fail','snap_ready','bye'])",
     'netSendAuthQueue.then(async()=>',
     'seq:++netAuthSeq',
     'MBPeerCrypto.sign(netPeerKeyPair.privateKey,payload)',
@@ -335,7 +335,7 @@ test('netFlush divide portas em lotes de no máximo 100 registros',async()=>{
 
 
 test('mensagens de controle sensíveis exigem assinatura e autorização antes do despacho',()=>{
-  assert.match(multiplayer,/new Set\(\['blk','ps','tm','hello','ack','full','transfer_fail','bye'\]\)/);
+  assert.match(multiplayer,/new Set\(\['blk','ps','tm','hello','ack','full','transfer_fail','snap_ready','bye'\]\)/);
   assert.match(multiplayer,/if\(NET_AUTH_MESSAGE_TYPES\.has\(m\.t\)&&!await netVerifyAuthenticatedMessage\(m\)\)return/);
   assert.match(multiplayer,/binding\.user_id!==netServerHostId/);
   assert.match(multiplayer,/netLeaving&&m\.t!=='bye'/);
