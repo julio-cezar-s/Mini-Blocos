@@ -1120,7 +1120,7 @@ test('marcador de sincronização é por peer e não é compartilhado entre cone
   assert.match(migration,/p_peer_id text/);
   assert.match(migration,/new_host_peer_not_registered/);
   assert.match(multiplayer,/requester_peer_id:netId/);
-  assert.match(multiplayer,/cacheTtl=messageType==='blk'\|\|messageType==='ps'\|\|messageType==='tm'\?1000:20000/);
+  assert.match(multiplayer,/cacheTtl=1000/);
 });
 
 test('recuperação do anfitrião confirma a conexão peer exata que restaurou o snapshot',()=>{
