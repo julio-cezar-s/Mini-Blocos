@@ -14,7 +14,7 @@ function response(body: Record<string, unknown>, status = 200) {
 async function getClientIpHash(req: Request): Promise<string | null> {
   const rawIp = req.headers.get("cf-connecting-ip")?.trim().toLowerCase() ?? "";
   const validIpv4 = rawIp.split(".").length === 4 &&
-    rawIp.split(".").every(part => /^\\d{1,3}$/.test(part) && Number(part) <= 255);
+    rawIp.split(".").every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255);
   const validIpv6 = rawIp.includes(":") && rawIp.length <= 45 && /^[0-9a-f:]+$/.test(rawIp);
   if ((!validIpv4 && !validIpv6) || rawIp.length > 45) return null;
 
