@@ -74,7 +74,7 @@ test('download de recuperação exige autoridade recente, manifesto exato, orige
 
 
 test('ressincronização P2P permanece bloqueada até autenticar o remetente e validar a transferência',()=>{
-  assert.match(multiplayer,/case 'resync_hello':break/);
+  assert.match(multiplayer,/case 'resync_hello':if(netHost&&netReady&&m.i===m.f)netServe(m.f,true)/);
   assert.match(multiplayer,/case 'welcome':if\(m\.to===netId&&!netReady&&!netSnap&&m\.resync!==true\)netOnWelcome\(m\)\.catch/);
   assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
   assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
@@ -83,7 +83,7 @@ test('ressincronização P2P permanece bloqueada até autenticar o remetente e v
 
 test('entrada inicial define explicitamente snapshot sem ressincronização',()=>{
   assert.match(multiplayer,/async function netOnWelcome/);
-  assert.ok(multiplayer.includes('host:m.f,resync:false,session_id:m.session_id'));
+  assert.ok(multiplayer.includes('host:m.f,resync:isResync,session_id:m.session_id'));
   assert.ok(!multiplayer.includes('host:m.f,resync,session_id:m.session_id'));
 });
 
@@ -182,9 +182,9 @@ test('entrada consulta heartbeat antes do primeiro welcome para obter host_user_
 
 
 test('autorização de broadcasts retorna a chave do peer ativo e limita requester/sender à sessão e epoch',()=>{
-  const migration=fs.readFileSync('supabase/migrations/20261210103000_authorize_active_world_message_peers.sql','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224013400_add_world_member_sync_epoch.sql','utf8');
   for(const part of [
-    'public.authorize_world_message_peer','p_requester_user_id','p_peer_id',
+    'public.authorize_world_message_peer','p_requester_user_id','p_peer_id','p_message_type','synced_epoch',
     "status in ('active','recovering') and epoch = p_epoch",
     'epoch = v_session.epoch',"last_seen_at >= pg_catalog.clock_timestamp() - interval '45 seconds'",
     "member_status = 'online'",'public_key',
@@ -199,6 +199,7 @@ test('endpoint de autorização de broadcasts autentica JWT e não aceita identi
     'authClient.auth.getUser(match[1])',
     'p_requester_user_id: authData.user.id',
     'admin.rpc("authorize_world_message_peer"',
+    'p_message_type: messageType',
     'data.public_key'
   ]) assert.ok(endpoint.includes(part),part);
   assert.ok(!endpoint.includes('body.user_id'));
@@ -207,7 +208,7 @@ test('endpoint de autorização de broadcasts autentica JWT e não aceita identi
 
 test('broadcasts blk, ps e tm são assinados com sequência monotônica antes do envio',()=>{
   for(const part of [
-    "new Set(['blk','ps','tm','hello','ack','full','transfer_fail','snap_ready','bye'])",
+    "new Set(['blk','ps','tm','hello','ack','full','transfer_fail','snap_ready','bye','resync_hello','sync_complete'])",
     'netSendAuthQueue.then(async()=>',
     'seq:++netAuthSeq',
     'MBPeerCrypto.sign(netPeerKeyPair.privateKey,payload)',
@@ -223,6 +224,7 @@ test('receptor autentica remetente no servidor, valida assinatura, sessão, epoc
     'binding.session_id!==netSessionId',
     'binding.peer_id!==peerId',
     'binding.epoch!==epoch',
+    'message_type:messageType',
     'MBPeerCrypto.verify(binding.public_key,netAuthPayload(message),auth.signature)',
     'auth.seq<=last',
     'netAuthLastSeq.set(message.f,auth.seq)',
@@ -918,9 +920,9 @@ test('mudança de anfitrião apenas sinaliza ressincronização e não libera tr
   const heartbeat=multiplayer.slice(multiplayer.indexOf('async function netHeartbeatTick'),multiplayer.indexOf('function netStartHeartbeat'));
   const dispatch=multiplayer.slice(multiplayer.indexOf('function netDispatch'),multiplayer.indexOf('// anfitrião: envia o mundo atual'));
   assert.match(heartbeat,/previousServerHost!==netServerHostId/);
-  assert.match(heartbeat,/netResyncNeeded=netReady&&netServerHostId!==netCurrentUserId/);
+  assert.match(heartbeat,/netResyncNeeded=netServerHostId!==netCurrentUserId/);
   assert.match(heartbeat,/if\(netHost&&netCurrentUserId&&netServerHostId!==netCurrentUserId\)\{netHost=false/);
-  assert.match(dispatch,/case 'resync_hello':break/);
+  assert.match(dispatch,/case 'resync_hello':if(netHost&&netReady&&m.i===m.f)netServe(m.f,true)/);
   assert.match(dispatch,/m\.resync!==true/);
   assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
   assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
@@ -951,8 +953,8 @@ test('aplicação do snapshot de entrada é assíncrona, transacional e preserva
   assert.ok(match,'aplicador assíncrono de snapshot encontrado');
   const apply=match[0];
   assert.match(apply,/netValidMeta\(sn\.meta\)/,'metadados são validados antes de alterar o mundo');
-  assert.match(apply,/const pendingBlocks=\[\.\.\.netQ\]/,'captura alterações locais ainda não enviadas');
-  assert.match(apply,/const pendingDoors=netDr\.map/,'captura portas locais ainda não enviadas');
+  assert.match(apply,/const pendingBlocks=sn\.resync\?\[\]:\[\.\.\.netQ\]/,'não reaplica alterações locais antigas durante ressincronização');
+  assert.match(apply,/const pendingDoors=sn\.resync\?\[\]:netDr\.map/,'não reaplica portas locais antigas durante ressincronização');
   assert.match(apply,/B\.set\(tmp\);netLast\.set\(tmp\)/,'estabelece a base remota recebida');
   assert.match(apply,/for\(const \[i,v\] of pendingBlocks\)B\[i\]=v/,'reaplica alterações locais sem substituir a base remota');
   assert.match(apply,/for\(const d of pendingDoors\)netDoorRec\(d\)/,'reaplica portas pendentes');
@@ -960,7 +962,7 @@ test('aplicação do snapshot de entrada é assíncrona, transacional e preserva
   assert.match(apply,/netQ\.clear\(\);backup\.queuedBlocks\.forEach/,'restaura fila de blocos no rollback');
   assert.match(apply,/netDr\.splice\(0,netDr\.length,\.\.\.backup\.queuedDoors\)/,'restaura fila de portas no rollback');
   assert.match(apply,/catch\(rollbackError\)/,'registra falha de rollback sem ocultar a falha original');
-  assert.doesNotMatch(apply,/netQ\.clear\(\);netDr\.length=0/,'não descarta alterações pendentes ao aplicar snapshot');
+  assert.match(apply,/if\(sn\.resync\)\{netQ\.clear\(\);netDr\.length=0;\}/,'descarta apenas alterações antigas durante ressincronização');
   assert.match(apply,/netSnap!==sn\|\|!netOn/,'interrompe a aplicação se a transferência for cancelada');
 });
 
@@ -1011,7 +1013,7 @@ test('snapshot reaplica blocos e portas pendentes e restaura o mundo se a recons
 
 test('protocolo de transferência não aceita ativação de resync por mensagem não autenticada',()=>{
   const dispatch=multiplayer.slice(multiplayer.indexOf('function netDispatch'),multiplayer.indexOf('// anfitrião: envia o mundo atual'));
-  assert.match(dispatch,/case 'resync_hello':break/);
+  assert.match(dispatch,/case 'resync_hello':if(netHost&&netReady&&m.i===m.f)netServe(m.f,true)/);
   assert.match(dispatch,/m\.resync!==true/);
   assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
   assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
