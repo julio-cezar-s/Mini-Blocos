@@ -1142,3 +1142,12 @@ test('ticket de resync identifica o peer anfitrião exato que assina o welcome',
   assert.match(endpoint,/p_host_peer_id: hostPeerId/);
   assert.match(multiplayer,/host_peer_id:netId,epoch:netEpoch,target_peer_id:to/);
 });
+
+test('IDs P2P e novos códigos de sala usam CSPRNG e código de oito caracteres',()=>{
+  const preview=fs.readFileSync('js/net/snapshot-preview.js','utf8');
+  assert.match(multiplayer,/window\.crypto\.getRandomValues/);
+  assert.match(multiplayer,/const netId=netSecureRandom\('[a-z0-9]+',6\)/);
+  assert.match(multiplayer,/const netRand=\(\)=>netSecureRandom\('[A-Z0-9]+',8\)/);
+  assert.doesNotMatch(multiplayer,/Math\.random/);
+  assert.match(preview,/\^\[A-Z0-9\]\{4,8\}\$/);
+});
