@@ -595,6 +595,7 @@ test('fluxo de retomada aceita seed textual válida e executa heartbeat, downloa
       auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
       functions:{invoke:async(name,args)=>{
         calls.push({name,args});
+        if(name==='manage-world-host'&&args.body.action==='complete_recovery')return{data:{ok:true,result:{ok:true,status:'active',epoch:2}}};
         if(name==='manage-world-host')return{data:{ok:true,result:{ok:true,status:'recovering',room_code:'ABCDE',
           host_user_id:'user-host',session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:2,revision:4,seed:'42'}}};
         if(name==='heartbeat-world-session')return{data:{ok:true,heartbeat:{session_id:'123e4567-e89b-42d3-a456-426614174000',
