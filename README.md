@@ -197,6 +197,12 @@ Esta seção registra o andamento técnico das correções de segurança já ide
 | Proteção contra abuso distribuído, troca de IP e criação repetida de identidades | **Limitação conhecida** | O limite por IP reduz abuso de uma mesma origem, mas não impede VPNs, proxies, botnets ou abuso distribuído. Manter controles do provedor de autenticação e avaliar CAPTCHA/Turnstile antes de ampliar o acesso público. |
 | Auditoria integral de todos os controles do Protocolo Mestre vigente | **Não verificada nesta atualização** | Consultar o registro oficial de versões, ler o documento vigente e mapear cada controle à arquitetura e às evidências do projeto. |
 
+### Achados do Security Advisor avaliados
+
+- O aviso `auth_allow_anonymous_sign_ins` em `realtime.messages` foi investigado. As policies estão restritas ao papel SQL `authenticated` e chamam `private.can_access_world_realtime_topic()`, que exige sessão ativa/recuperando, usuário autenticado correspondente a membro online, sem saída registrada e presença recente (45 segundos). A permissão da policy não concede acesso ao papel SQL `anon`; a identidade criada por `signInAnonymously()` recebe papel `authenticated`. O aviso é, portanto, uma classificação genérica da autenticação anônima, não evidência isolada de acesso irrestrito. Não remover a policy, pois isso quebraria o multiplayer.
+- O aviso `rls_enabled_no_policy` nas tabelas do schema `private` também foi avaliado. As dez tabelas listadas não concedem SELECT aos papéis `anon` ou `authenticated`; o acesso é restrito ao proprietário e, nas tabelas operacionais, a `service_role`. Ausência de policy é intencional nesse modelo de acesso fechado. Não criar policies permissivas apenas para eliminar o aviso.
+- Essas verificações foram feitas por consulta ao catálogo de policies, definição da função de autorização e privilégios efetivos. Não substituem testes de penetração ou testes funcionais entre clientes.
+
 ### Validação e limites das evidências
 
 - As correções acima foram registradas como implementadas nas etapas anteriores da manutenção. Isso não significa que todos os testes de integração, testes entre aparelhos ou verificações de produção tenham sido executados após cada mudança.
