@@ -76,7 +76,7 @@ test('download de recuperação exige autoridade recente, manifesto exato, orige
 test('ressincronização P2P exige epoch atual, ticket consumido e confirmação após aplicação',()=>{
   assert.match(multiplayer,/case 'resync_hello':if\(netHost&&netReady&&m\.i===m\.f\)netServe\(m\.f,true\)/);
   assert.match(multiplayer,/netSend\(\{t:'resync_hello',i:netId\}\)/);
-  assert.match(multiplayer,/body:\{action:'issue',session_id:netSessionId/);
+  assert.match(multiplayer,/body:\{action:'issue',session_id:netSessionId,host_peer_id:netId/);
   assert.match(multiplayer,/body:\{action:'consume',transfer_id:m\.transfer_id/);
   assert.match(multiplayer,/body:\{action:'complete',transfer_id:sn\.transfer_id/);
   assert.match(multiplayer,/\(isResync&&!netResyncNeeded\)/);
@@ -1130,4 +1130,15 @@ test('recuperação do anfitrião confirma a conexão peer exata que restaurou o
   assert.match(endpoint,/p_peer_id: peerId/);
   assert.match(multiplayer,/action:'complete_recovery',session_id:netSessionId,epoch:netEpoch,peer_id:netId/);
   assert.match(migration,/where session_id=p_session_id and peer_id=p_peer_id and user_id=p_user_id/);
+});
+
+test('ticket de resync identifica o peer anfitrião exato que assina o welcome',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261224021500_bind_resync_ticket_to_host_peer.sql','utf8');
+  const endpoint=fs.readFileSync('supabase/functions/authorize-world-resync-transfer/index.ts','utf8');
+  assert.match(migration,/p_host_peer_id text/);
+  assert.match(migration,/peer_id=p_host_peer_id/);
+  assert.match(migration,/synced_epoch=p_epoch/);
+  assert.match(endpoint,/const hostPeerId = typeof body\.host_peer_id/);
+  assert.match(endpoint,/p_host_peer_id: hostPeerId/);
+  assert.match(multiplayer,/host_peer_id:netId,epoch:netEpoch,target_peer_id:to/);
 });
