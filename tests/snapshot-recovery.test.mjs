@@ -822,7 +822,7 @@ test('nova tentativa retoma a mesma época após falha sem iniciar outra eleiç�
   await context.netResumeRecoveryFlow();
   assert.equal(failures,1);
   assert.equal(context.netSessionId,'','a conexão local deve ser limpa após a falha');
-  assert.equal(calls.filter(name=>name==='manage-world-host').length,1);
+  assert.equal(calls.filter(x=>x.name==='manage-world-host'&&x.args.body.action==='resume_by_room_code').length,1);
   context.netOn=true;context.netCh={};context.netCurrentUserId='user-host';
   await context.netResumeRecoveryFlow();
   assert.equal(failures,1,'a segunda tentativa deve concluir sem nova falha');
@@ -831,7 +831,7 @@ test('nova tentativa retoma a mesma época após falha sem iniciar outra eleiç�
   assert.deepEqual(resumeEpochs,[2,2]);
   assert.equal(calls.filter(x=>x.name==='manage-world-host'&&x.args.body.action==='resume_by_room_code').length,2);
   assert.equal(calls.filter(x=>x.name==='manage-world-host'&&x.args.body.action==='complete_recovery').length,1);
-  assert.equal(calls.some(name=>/claim|elect/i.test(name)),false,'não deve iniciar eleição');
+  assert.equal(calls.some(x=>/claim|elect/i.test(x.name)),false,'não deve iniciar eleição');
   assert.equal(calls.some(x=>x.name==='manage-world-host'&&x.args.body.action==='complete_recovery'),true,'confirma a nova época após salvar o snapshot');
   assert.equal(saves,1,'somente a tentativa bem-sucedida deve gravar snapshot');
   assert.equal(context.window.__mbRecoveryInProgress,false);
