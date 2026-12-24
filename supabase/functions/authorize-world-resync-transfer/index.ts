@@ -76,6 +76,29 @@ Deno.serve(async (req: Request) => {
       }
       return response({ ok: true, authorization });
     }
+    if (body.action === "complete") {
+      const transferId = typeof body.transfer_id === "string" ? body.transfer_id.trim() : "";
+      const sessionId = typeof body.session_id === "string" ? body.session_id.trim() : "";
+      const epoch = body.epoch;
+      const peerId = typeof body.peer_id === "string" ? body.peer_id.trim() : "";
+      if (!UUID_RE.test(transferId) || !UUID_RE.test(sessionId) || !Number.isSafeInteger(epoch)
+          || epoch < 1 || !PEER_RE.test(peerId)) {
+        return response({ error: "invalid_ticket_completion_request" }, 400);
+      }
+      const { data, error } = await admin.rpc("complete_world_resync_ticket", {
+        p_transfer_id: transferId, p_session_id: sessionId, p_requester_user_id: authData.user.id,
+        p_epoch: epoch, p_peer_id: peerId,
+      });
+      if (error) {
+        console.error("Resync ticket completion failed:", error.message);
+        return response({ error: "ticket_completion_failed" }, 500);
+      }
+      if (!data || data.ok !== true || data.session_id !== sessionId
+          || data.epoch !== epoch || data.peer_id !== peerId) {
+        return response({ ok: false, error: "ticket_not_completed" }, 403);
+      }
+      return response({ ok: true, completion: data });
+    }
     return response({ error: "invalid_action" }, 400);
   } catch (error) {
     console.error("Unexpected resync ticket authorization error:", error);
