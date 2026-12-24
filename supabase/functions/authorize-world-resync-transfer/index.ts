@@ -38,18 +38,19 @@ Deno.serve(async (req: Request) => {
       const sessionId = typeof body.session_id === "string" ? body.session_id.trim() : "";
       const epoch = body.epoch;
       const targetPeerId = typeof body.target_peer_id === "string" ? body.target_peer_id.trim() : "";
+      const hostPeerId = typeof body.host_peer_id === "string" ? body.host_peer_id.trim() : "";
       const manifestHash = typeof body.manifest_hash === "string" ? body.manifest_hash.trim() : "";
       if (!UUID_RE.test(sessionId) || !Number.isSafeInteger(epoch) || epoch < 1
-          || !PEER_RE.test(targetPeerId) || !HASH_RE.test(manifestHash)) {
+          || !PEER_RE.test(targetPeerId) || !PEER_RE.test(hostPeerId) || !HASH_RE.test(manifestHash)) {
         return response({ error: "invalid_ticket_issue_request" }, 400);
       }
       const { data, error } = await admin.rpc("issue_world_resync_ticket", {
-        p_session_id: sessionId, p_requester_user_id: authData.user.id, p_epoch: epoch,
+        p_session_id: sessionId, p_requester_user_id: authData.user.id, p_host_peer_id: hostPeerId, p_epoch: epoch,
         p_target_peer_id: targetPeerId, p_manifest_hash: manifestHash,
       });
       if (error) { console.error("Resync ticket issue failed:", error.message); return response({ error: "ticket_issue_failed" }, 500); }
       if (!data || data.session_id !== sessionId || data.epoch !== epoch
-          || data.host_user_id !== authData.user.id || data.target_peer_id !== targetPeerId
+          || data.host_user_id !== authData.user.id || data.host_peer_id !== hostPeerId || data.target_peer_id !== targetPeerId
           || data.manifest_hash !== manifestHash || !UUID_RE.test(data.transfer_id)) {
         return response({ ok: false, error: "ticket_not_authorized" }, 403);
       }
