@@ -293,7 +293,7 @@ async function netResumeRecoveryFlow(){
       headers:{Authorization:'Bearer '+token}
     });
     if(completed.error||!completed.data||completed.data.ok!==true||!completed.data.result
-       ||completed.data.result.ok!==true||completed.data.result.status!=='active'||completed.data.result.epoch!==netEpoch)
+       ||completed.data.result.ok!==true||completed.data.result.status!=='active'||completed.data.result.epoch!==netEpoch||completed.data.result.peer_id!==netId)
       throw completed.error||new Error('O servidor não confirmou a ativação segura da nova época.');
     netStatus('Mundo recuperado. O servidor confirmou a nova época; os outros jogadores serão sincronizados antes de voltar ao jogo.');
     toast(stalePending?'🌐 Mundo recuperado. Alterações locais ainda não enviadas foram descartadas para preservar a cópia compartilhada.':'🌐 Mundo recuperado e nova época confirmada.');
