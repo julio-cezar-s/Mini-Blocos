@@ -185,7 +185,7 @@ test('entrada consulta heartbeat antes do primeiro welcome para obter host_user_
 
 
 test('autorização de broadcasts retorna a chave do peer ativo e limita requester/sender à sessão e epoch',()=>{
-  const migration=fs.readFileSync('supabase/migrations/20261224020500_add_peer_level_sync_state.sql','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224015005_add_peer_level_sync_state.sql','utf8');
   for(const part of [
     'public.authorize_world_message_peer','p_requester_user_id','p_requester_peer_id','p_peer_id','p_message_type','synced_epoch',
     "status in ('active','recovering') and epoch=p_epoch",
@@ -1086,7 +1086,7 @@ test('emissão de ticket de resync exige anfitrião e destinatário online na se
 });
 
 test('o servidor só autoriza gameplay quando remetente e destinatário estão sincronizados na época atual',()=>{
-  const migration=fs.readFileSync('supabase/migrations/20261224013400_add_world_member_sync_epoch.sql','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224013847_add_world_member_sync_epoch.sql','utf8');
   assert.match(migration,/add column if not exists synced_epoch bigint/);
   assert.match(migration,/v_requester\.synced_epoch is distinct from p_epoch/);
   assert.match(migration,/v_sender\.synced_epoch is distinct from p_epoch/);
@@ -1111,7 +1111,7 @@ test('falha de transferência durante resync mantém a conexão e tenta novament
 });
 
 test('marcador de sincronização é por peer e não é compartilhado entre conexões da mesma conta',()=>{
-  const migration=fs.readFileSync('supabase/migrations/20261224020500_add_peer_level_sync_state.sql','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224015005_add_peer_level_sync_state.sql','utf8');
   assert.match(migration,/private\.world_peer_bindings[\s\S]*add column if not exists synced_epoch bigint/);
   assert.match(migration,/p_requester_peer_id text/);
   assert.match(migration,/v_requester_binding\.synced_epoch is distinct from p_epoch/);
@@ -1125,7 +1125,7 @@ test('marcador de sincronização é por peer e não é compartilhado entre cone
 
 test('recuperação do anfitrião confirma a conexão peer exata que restaurou o snapshot',()=>{
   const endpoint=fs.readFileSync('supabase/functions/manage-world-host/index.ts','utf8');
-  const migration=fs.readFileSync('supabase/migrations/20261224020500_add_peer_level_sync_state.sql','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224015005_add_peer_level_sync_state.sql','utf8');
   assert.match(endpoint,/const peerId = typeof body\.peer_id === "string"/);
   assert.match(endpoint,/p_peer_id: peerId/);
   assert.match(multiplayer,/action:'complete_recovery',session_id:netSessionId,epoch:netEpoch,peer_id:netId/);
@@ -1133,7 +1133,7 @@ test('recuperação do anfitrião confirma a conexão peer exata que restaurou o
 });
 
 test('ticket de resync identifica o peer anfitrião exato que assina o welcome',()=>{
-  const migration=fs.readFileSync('supabase/migrations/20261224021500_bind_resync_ticket_to_host_peer.sql','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224015118_bind_resync_ticket_to_host_peer.sql','utf8');
   const endpoint=fs.readFileSync('supabase/functions/authorize-world-resync-transfer/index.ts','utf8');
   assert.match(migration,/p_host_peer_id text/);
   assert.match(migration,/peer_id=p_host_peer_id/);
