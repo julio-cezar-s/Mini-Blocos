@@ -64,6 +64,7 @@ async function netHeartbeatTick(generation){
       netReady=false;
       netResyncNeeded=netServerHostId!==netCurrentUserId;
       netResyncAt=0;
+      clearTimeout(netWait);clearTimeout(netHello);netSnap=null;netWelcomeChecking=false;
       netBuf.length=0;
       netAuthGeneration++;netSendAuthQueue=Promise.resolve();
       netFlushGeneration++;netFlushBusy=false;
