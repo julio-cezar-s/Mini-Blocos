@@ -8,7 +8,9 @@ test('o anfitrião aguarda o jogador preparar o receptor antes de enviar o snaps
   assert.match(source, /new Set\(\[[^\]]*'snap_ready'[^\]]*\]\)/);
   assert.match(source, /async function netWaitSnapshotReady\(tr\)/);
   assert.match(source, /const ready=await netWaitSnapshotReady\(tr\)/);
-  assert.match(source, /ready:false,transfer_id:MBPeerCrypto\.randomId\(\)/);
+  assert.match(source, /ready:false,transfer_id:null/);
+  assert.match(source, /body:\{action:'issue',session_id:netSessionId,epoch:netEpoch,target_peer_id:to,manifest_hash\}/);
+  assert.match(source, /tr\.transfer_id=ticket\.transfer_id/);
   assert.doesNotMatch(source, /netSend\(welcome\);\s*await netSleep\(250\);/);
 });
 
@@ -23,4 +25,11 @@ test('o anfitrião só libera a transferência para o peer que confirmou prontid
   assert.match(source, /case 'snap_ready':if\(netHost&&m\.to===netId\)\{const tr=netTransfers\.get\(m\.f\);if\(tr&&!tr\.cancelled\)tr\.ready=true;\}break;/);
   assert.match(source, /for\(let wait=0;wait<200&&!tr\.cancelled&&!tr\.ready;wait\+\+\)await netSleep\(100\)/);
   assert.match(source, /const ready=await netWaitSnapshotReady\(tr\);\s*if\(!ready\)/);
+});
+
+test('o destinatário consome o ticket antes de aceitar as partes e confirma após aplicar o mundo',()=>{
+  assert.match(source, /body:\{action:'consume',transfer_id:m\.transfer_id,session_id:netSessionId,epoch:m\.epoch,peer_id:netId\}/);
+  assert.match(source, /body:\{action:'complete',transfer_id:sn\.transfer_id,session_id:sn\.session_id,epoch:sn\.epoch,peer_id:netId\}/);
+  assert.match(source, /if\(completed\.error\)throw completed\.error/);
+  assert.match(source, /if\(!completed\.data\|\|completed\.data\.ok!==true/);
 });
