@@ -135,7 +135,7 @@ test('download de snapshot é manual, exige participante conectado e nunca resta
 });
 
 test('limpeza de snapshots expirados reconhece Bearer e segmentos numéricos válidos',()=>{
- assert.match(orphanCleanup,/match\(\/\^Bearer\\\\s\+\(\.\+\)\$\/i\)/);
- assert.match(orphanCleanup,/!\/\^\\\\d\+\$\/.test\(parts\[1\]\)/);
- assert.match(orphanCleanup,/!\/\^\\\\d\+\$\/.test\(parts\[2\]\)/);
+ assert.ok(orphanCleanup.includes('match(/^Bearer\\s+(.+)$/i)'));
+ assert.ok(orphanCleanup.includes('!/^\\d+$/.test(parts[1])'));
+ assert.ok(orphanCleanup.includes('!/^\\d+$/.test(parts[2])'));
 });
