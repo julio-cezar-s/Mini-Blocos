@@ -418,7 +418,7 @@ async function netServe(to,resync){if(!to||netTransfers.has(to)||!netHost||!netR
     const auth=await netCl.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
     if(auth.error||!token)throw auth.error||new Error('Sessão autenticada indisponível para emitir o ticket.');
     const issued=await netCl.functions.invoke('authorize-world-resync-transfer',{
-      body:{action:'issue',session_id:netSessionId,epoch:netEpoch,target_peer_id:to,manifest_hash},
+      body:{action:'issue',session_id:netSessionId,host_peer_id:netId,epoch:netEpoch,target_peer_id:to,manifest_hash},
       headers:{Authorization:'Bearer '+token}
     });
     if(issued.error)throw issued.error;
