@@ -530,7 +530,7 @@ test('snapshot automático expõe salvamento imediato verificável para a etapa 
 });
 
 
-test('cliente retoma recuperação somente como host eleito, restaura snapshot e salva nova época sem concluir sala',()=>{
+test('cliente retoma recuperação somente como host eleito e confirma a nova época após salvar snapshot',()=>{
  const source=fs.readFileSync('js/net/multiplayer.js','utf8');
  const html=fs.readFileSync('index.html','utf8');
  assert.match(source,/action:'resume_by_room_code',room_code:netCode/);
@@ -540,8 +540,9 @@ test('cliente retoma recuperação somente como host eleito, restaura snapshot e
  assert.match(source,/netDownloadRecoverySnapshot\(lookup\.data\.snapshot,netEpoch\)/);
  assert.match(source,/netRestoreRecoverySnapshot\(recovered\.bytes,recovered\.expected\)/);
  assert.match(source,/netSaveWorldSnapshotNow\(\)/);
- assert.match(source,/action:'complete_recovery'/);
- assert.match(source,/action:'complete_recovery'/);
+ const save=source.indexOf('netSaveWorldSnapshotNow()',source.indexOf('async function netResumeRecoveryFlow'));
+ const complete=source.indexOf("action:'complete_recovery'",save);
+ assert.ok(save>=0&&complete>save,'só confirma a nova época depois de salvar o snapshot');
  assert.match(source,/netRecoveryAuto/);
  assert.match(html,/id="nresume"/);
 });
@@ -781,7 +782,7 @@ test('nova tentativa retoma a mesma época após falha sem iniciar outra eleiç�
   let downloads=0,saves=0,failures=0;
   const context={
     netStatus:()=>{},netCode:'ABCDE',netCurrentUserId:'user-host',SEED:42,
-    netPeerPublicKey:null,netId:'abc123',netCh:{},netSessionId:'',netEpoch:0,netRevision:0,
+    netPeerPublicKey:null,netId:'abc123',netCh:{},netQ:new Set(),netDr:[],netSessionId:'',netEpoch:0,netRevision:0,
     netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,netOn:true,
     netCl:{
       auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
