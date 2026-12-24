@@ -980,14 +980,15 @@ test('snapshot reaplica blocos e portas pendentes e restaura o mundo se a recons
     const context={
       Uint8Array,JSON,Object,Number,Array,Error,console,atob:value=>Buffer.from(value,'base64').toString('binary'),
       B,netLast,netQ,netDr,doors,chests,fires,hm,W:2,H:1,D:2,
-      idx:(x,y,z)=>x+z*2+y*4,netSnap:{n:1,parts:[Buffer.from([3,4]).toString('base64')],meta:{doors:[],chests:{},water:[]},dayT:.5,pos:[1,0,1],resync:false},
+      idx:(x,y,z)=>x+z*2+y*4,netSnap:{n:1,parts:[Buffer.from([3,4]).toString('base64')],meta:{doors:[],chests:{},water:[]},dayT:.5,pos:[1,0,1],resync:false,session_id:'123e4567-e89b-42d3-a456-426614174000',epoch:2,revision:5,transfer_id:'123e4567-e89b-42d3-a456-426614174001'},
       netValidMeta:()=>true,netOkId:()=>true,netApply:false,netOn:true,netReady:false,
       waterToSave:()=>[0,2],waterResetForRestore:()=>{},waterFromSave:()=>{},
       netDoorRec:value=>doors.push(value),removeFire:(x,y,z)=>{const i=fires.findIndex(f=>f.x===x&&f.y===y&&f.z===z);if(i>=0)fires.splice(i,1);},
       P:{x:5,y:6,z:7,vx:1,vy:2,vz:3},fallMax:9,stepOff:4,inv:{wood:1},SP0:[0,0],
       safeSpawn:()=>({x:8,y:2,z:8}),build:(progress,done,error)=>{context.buildCalls++;queueMicrotask(()=>failFirstBuild&&context.buildCalls===1?error(new Error('falha de renderização')):done());},
       buildCalls:0,dayT:0,netHostId:'',netResyncNeeded:false,netResyncAt:0,netRevision:0,
-      netStartHeartbeat:()=>{},netBuf:[],netApplyBlocks:()=>{},netRefresh:()=>{},toast:()=>{},netCode:'ABCDE',
+      netStartHeartbeat:()=>{},netBuf:[],netApplyBlocks:()=>{},netRefresh:()=>{},toast:()=>{},netCode:'ABCDE',netId:'local01',
+      netCl:{auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},functions:{invoke:async()=>({data:{ok:true,completion:{epoch:2,peer_id:'local01'}}})}},netSend:()=>true,
       netFailConnection:message=>{context.failed=message;},netCh:{}
     };
     vm.createContext(context);
