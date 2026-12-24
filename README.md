@@ -175,7 +175,39 @@ Quando disponíveis e pertinentes:
 - **Sentry/SonarQube:** usar quando houver conexão/ferramenta disponível; não afirmar que uma análise foi executada sem evidência.
 - **Linear:** organizar tarefas quando o projeto estiver configurado.
 
-## 10. Links rápidos
+## 10. Acompanhamento da segurança do multiplayer
+
+Esta seção registra o andamento técnico das correções de segurança já identificadas no Mini-Blocos. **Ela não representa aprovação global nem substitui a auditoria completa pelo Protocolo Mestre vigente.** A versão atual do protocolo central ainda precisa ser confirmada antes de declarar todas as etapas normativas concluídas.
+
+### Correções implementadas
+
+| Controle / achado | Situação | Registro |
+|---|---|---|
+| Recuperação de liderança: impedir que um jogador com mundo desatualizado volte a enviar mensagens de gameplay sem ressincronizar | **Concluído no código** — sincronização individual por peer/epoch, ticket vinculado ao host e bloqueio de gameplay até confirmação de resync | Implementação e regressões registradas no histórico do projeto |
+| Aleatoriedade de IDs e códigos de sala | **Concluído no código** — geração com `crypto.getRandomValues`, rejeição para evitar viés de módulo e código de sala ampliado para 8 caracteres | `js/net/multiplayer.js` e `js/net/snapshot-preview.js` |
+| RLS em `private.world_peer_bindings` | **Concluído** — RLS ativado por migração; acesso direto de clientes continua restrito | `supabase/migrations/20261224015334_enable_rls_world_peer_bindings.sql` |
+| Acesso aos canais Realtime | **Concluído no código/configuração** — canais privados e policies que verificam vínculo de membro online com a sala | `supabase/migrations/20261224015400_require_world_members_for_realtime.sql`, `supabase/migrations/20261224015600_move_realtime_guard_private.sql` e `js/net/multiplayer.js` |
+| Tentativas excessivas de criação e entrada em salas | **Concluído no backend** — limites por usuário, com resposta HTTP 429 ao exceder | `supabase/migrations/20261224015500_limit_world_room_attempts.sql`, Edge Functions `create-world-session` e `join-world-session` |
+
+### Pendências e limitações conhecidas
+
+| Controle / achado | Situação | Próxima ação |
+|---|---|---|
+| Proteção do Supabase contra senhas comprometidas (`auth_leaked_password_protection`) | **Pendente** | Verificar/configurar no Supabase quando houver ferramenta de administração compatível. O fluxo atual usa autenticação anônima; isso não elimina a importância do controle para eventual autenticação por senha. |
+| Rate limit por IP ou proteção equivalente contra criação repetida de identidades anônimas | **Pendente / limitação conhecida** | Avaliar controles adicionais no provedor de autenticação ou na borda. O limite atual é por identidade de usuário, não por IP, e não deve ser descrito como proteção total contra abuso. |
+| Auditoria integral de todos os controles do Protocolo Mestre vigente | **Não verificada nesta atualização** | Consultar o registro oficial de versões, ler o documento vigente e mapear cada controle à arquitetura e às evidências do projeto. |
+
+### Validação e limites das evidências
+
+- As correções acima foram registradas como implementadas nas etapas anteriores da manutenção. Isso não significa que todos os testes de integração, testes entre aparelhos ou verificações de produção tenham sido executados após cada mudança.
+- Por solicitação do proprietário, a rodada atual está priorizando correções; testes adicionais ficam para uma etapa posterior. Não marcar testes pendentes como aprovados.
+- A policy Realtime permite a identidade autenticada anônima do Supabase somente quando a função de autorização confirma que ela pertence à sala e atende às condições de presença. Isso não equivale a liberar acesso irrestrito ao papel SQL `anon`.
+- O rate limit atual é por usuário. A criação de novas identidades pode reduzir sua eficácia; não afirmar que ele bloqueia sozinho ataques distribuídos ou abuso por IP.
+- Não publicar segredos, tokens, chaves privadas ou credenciais neste documento.
+
+**Regra de continuidade:** corrigir e registrar uma falha por vez. Se uma correção apresentar erro, investigar e resolver a causa antes de avançar. Atualizar esta tabela somente com evidência observável; separar sempre implementação, teste e publicação.
+
+## 11. Links rápidos
 
 - [Código-fonte](https://github.com/julio-cezar-s/Mini-Blocos)
 - [IA modular dos nômades](https://github.com/julio-cezar-s/Mini-Blocos/tree/main/js/entities/nomad-ai)
