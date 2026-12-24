@@ -65,6 +65,8 @@ async function netHeartbeatTick(generation){
       netResyncNeeded=netServerHostId!==netCurrentUserId;
       netResyncAt=0;
       netBuf.length=0;
+      netAuthGeneration++;netSendAuthQueue=Promise.resolve();
+      netFlushGeneration++;netFlushBusy=false;
       netAuthBindings.clear();
       if(netResyncNeeded)netStatus('A sala mudou de época. Aguardando a sincronização do mundo atualizado…');
     }
@@ -282,6 +284,7 @@ async function netResumeRecoveryFlow(){
     netStatus('Mundo restaurado. Salvando uma cópia na nova época…');
     const saved=await netSaveWorldSnapshotNow();
     if(!saved||saved.ok!==true||saved.epoch!==netEpoch)throw new Error('A nova cópia não foi confirmada pelo servidor.');
+    const stalePending=netQ.size+netDr.length;netQ.clear();netDr.length=0;
     netRefresh();
     const completed=await netCl.functions.invoke('manage-world-host',{
       body:{action:'complete_recovery',session_id:netSessionId,epoch:netEpoch},
@@ -291,7 +294,7 @@ async function netResumeRecoveryFlow(){
        ||completed.data.result.ok!==true||completed.data.result.status!=='active'||completed.data.result.epoch!==netEpoch)
       throw completed.error||new Error('O servidor não confirmou a ativação segura da nova época.');
     netStatus('Mundo recuperado. O servidor confirmou a nova época; os outros jogadores serão sincronizados antes de voltar ao jogo.');
-    toast('🌐 Mundo recuperado e nova época confirmada.');
+    toast(stalePending?'🌐 Mundo recuperado. Alterações locais ainda não enviadas foram descartadas para preservar a cópia compartilhada.':'🌐 Mundo recuperado e nova época confirmada.');
   }catch(error){
     console.error('[MiniBlocos] retomada de recuperação:',error);
     netFailConnection('Não foi possível retomar a recuperação: '+String(error&&error.message||error),netCh);
@@ -560,7 +563,7 @@ async function netApplySnap(){
     if(sn.resync){netHostId=sn.host;netResyncNeeded=false;netResyncAt=0;netRevision=sn.revision;netSend({t:'sync_complete',transfer_id:sn.transfer_id});}
     netStartHeartbeat();netBuf.splice(0).forEach(netApplyBlocks);
     netRefresh();
-    toast(stalePending?'🌐 Mundo sincronizado. Alterações locais ainda não enviadas foram descartadas para preservar o mundo compartilhado.':'🌐 Você entrou na sala '+netCode);
+    toast(sn.resync?(stalePending?'🌐 Mundo sincronizado. Alterações locais ainda não enviadas foram descartadas para preservar o mundo compartilhado.':'🌐 Mundo sincronizado com a sala.'):'🌐 Você entrou na sala '+netCode);
   }catch(e){
     if(backup&&changed){
       try{
