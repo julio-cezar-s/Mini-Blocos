@@ -133,7 +133,7 @@ async function netAuthorizeMessagePeer(peerId,epoch,messageType){
   const auth=await netCl.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
   if(auth.error||!token)throw auth.error||new Error('sessão autenticada indisponível');
   const result=await netCl.functions.invoke('authorize-world-message-peer',{
-    body:{session_id:netSessionId,peer_id:peerId,epoch,message_type:messageType},
+    body:{session_id:netSessionId,requester_peer_id:netId,peer_id:peerId,epoch,message_type:messageType},
     headers:{Authorization:'Bearer '+token}
   });
   if(result.error)throw result.error;
@@ -289,7 +289,7 @@ async function netResumeRecoveryFlow(){
     const stalePending=netQ.size+netDr.length;netQ.clear();netDr.length=0;
     netRefresh();
     const completed=await netCl.functions.invoke('manage-world-host',{
-      body:{action:'complete_recovery',session_id:netSessionId,epoch:netEpoch},
+      body:{action:'complete_recovery',session_id:netSessionId,epoch:netEpoch,peer_id:netId},
       headers:{Authorization:'Bearer '+token}
     });
     if(completed.error||!completed.data||completed.data.ok!==true||!completed.data.result
