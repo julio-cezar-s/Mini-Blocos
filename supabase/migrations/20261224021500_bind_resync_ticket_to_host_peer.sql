@@ -51,5 +51,5 @@ begin
 end;
 $$;
 
-revoke all on function public.issue_world_resync_ticket(uuid,uuid,bigint,text,bigint,text) from public,anon,authenticated;
+revoke all on function public.issue_world_resync_ticket(uuid,uuid,text,bigint,text,text) from public,anon,authenticated;
 grant execute on function public.issue_world_resync_ticket(uuid,uuid,text,bigint,text,text) to service_role;
