@@ -187,14 +187,14 @@ Esta seção registra o andamento técnico das correções de segurança já ide
 | Aleatoriedade de IDs e códigos de sala | **Concluído no código** — geração com `crypto.getRandomValues`, rejeição para evitar viés de módulo e código de sala ampliado para 8 caracteres | `js/net/multiplayer.js` e `js/net/snapshot-preview.js` |
 | RLS em `private.world_peer_bindings` | **Concluído** — RLS ativado por migração; acesso direto de clientes continua restrito | `supabase/migrations/20261224015334_enable_rls_world_peer_bindings.sql` |
 | Acesso aos canais Realtime | **Concluído no código/configuração** — canais privados e policies que verificam vínculo de membro online com a sala | `supabase/migrations/20261224015400_require_world_members_for_realtime.sql`, `supabase/migrations/20261224015600_move_realtime_guard_private.sql` e `js/net/multiplayer.js` |
-| Tentativas excessivas de criação e entrada em salas | **Concluído no backend** — limites por usuário e por IP (hash SHA-256), com resposta HTTP 429 ao exceder | `supabase/migrations/20261224015500_limit_world_room_attempts.sql`, `supabase/migrations/20261224015700_limit_world_room_attempts_by_ip.sql`, Edge Functions `create-world-session` e `join-world-session` |
+| Tentativas excessivas de criação e entrada em salas | **Concluído no backend** — limites por usuário e por IP (hash SHA-256), resposta HTTP 429 ao exceder e validação IPv4 corrigida nas duas Edge Functions | `supabase/migrations/20261224015500_limit_world_room_attempts.sql`, `supabase/migrations/20261224015700_limit_world_room_attempts_by_ip.sql`, Edge Functions `create-world-session` e `join-world-session` |
 
 ### Pendências e limitações conhecidas
 
 | Controle / achado | Situação | Próxima ação |
 |---|---|---|
 | Proteção do Supabase contra senhas comprometidas (`auth_leaked_password_protection`) | **Pendente** | Verificar/configurar no Supabase quando houver ferramenta de administração compatível. O fluxo atual usa autenticação anônima; isso não elimina a importância do controle para eventual autenticação por senha. |
-| Proteção contra abuso distribuído, troca de IP e criação repetida de identidades | **Limitação conhecida** | O limite por IP reduz abuso de uma mesma origem, mas não impede VPNs, proxies, botnets ou abuso distribuído. Manter controles do provedor de autenticação e avaliar CAPTCHA/Turnstile antes de ampliar o acesso público. |
+| Proteção contra abuso distribuído, troca de IP e criação repetida de identidades | **Em preparação** — widget Turnstile criado na conta Cloudflare para `julio-cezar-s.github.io`; ainda não ativado no Supabase nem integrado ao cliente | Configurar o Secret Key diretamente em Supabase Auth > Bot and Abuse Protection, habilitar Cloudflare Turnstile e então integrar a Sitekey ao fluxo `signInAnonymously({ options: { captchaToken } })`. Não armazenar o segredo no repositório. Até concluir essa etapa, VPNs, proxies e botnets continuam sendo uma limitação. |
 | Auditoria integral de todos os controles do Protocolo Mestre vigente | **Não verificada nesta atualização** | Consultar o registro oficial de versões, ler o documento vigente e mapear cada controle à arquitetura e às evidências do projeto. |
 
 ### Achados do Security Advisor avaliados
