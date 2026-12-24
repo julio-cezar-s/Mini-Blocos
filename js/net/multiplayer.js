@@ -230,7 +230,7 @@ function netConnect(cb){
         netPeerPublicKey=await crypto.subtle.exportKey('jwk',netPeerKeyPair.publicKey);
       }catch(keyError){console.warn('[MiniBlocos] chave efêmera do peer indisponível:',keyError);netPeerKeyPair=null;netPeerPublicKey=null;}
     }
-    const ch=netCl.channel('mb-'+netCode,{config:{broadcast:{self:false,ack:false}}});
+    const ch=netCl.channel('mb-'+netCode,{config:{private:true,broadcast:{self:false,ack:false}}});
     netCh=ch;
     ch.on('broadcast',{event:'m'},ev=>netQueueRecv(ev.payload));
     ch.subscribe(st=>{
