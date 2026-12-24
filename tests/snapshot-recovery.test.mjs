@@ -185,9 +185,9 @@ test('entrada consulta heartbeat antes do primeiro welcome para obter host_user_
 
 
 test('autorização de broadcasts retorna a chave do peer ativo e limita requester/sender à sessão e epoch',()=>{
-  const migration=fs.readFileSync('supabase/migrations/20261224013400_add_world_member_sync_epoch.sql','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224020500_add_peer_level_sync_state.sql','utf8');
   for(const part of [
-    'public.authorize_world_message_peer','p_requester_user_id','p_peer_id','p_message_type','synced_epoch',
+    'public.authorize_world_message_peer','p_requester_user_id','p_requester_peer_id','p_peer_id','p_message_type','synced_epoch',
     "status in ('active','recovering') and epoch=p_epoch",
     'epoch=v_session.epoch',"last_seen_at>=pg_catalog.clock_timestamp()-interval '45 seconds'",
     "member_status='online'",'public_key',
@@ -203,6 +203,7 @@ test('endpoint de autorização de broadcasts autentica JWT e não aceita identi
     'p_requester_user_id: authData.user.id',
     'admin.rpc("authorize_world_message_peer"',
     'p_message_type: messageType',
+    'p_requester_peer_id: requesterPeerId',
     'data.public_key'
   ]) assert.ok(endpoint.includes(part),part);
   assert.ok(!endpoint.includes('body.user_id'));
@@ -1026,6 +1027,8 @@ test('protocolo de transferência bloqueia gameplay até a confirmação do snap
   assert.match(multiplayer,/if\(sn\.resync\)\{netQ\.clear\(\);netDr\.length=0;\}/);
   const endpoint=fs.readFileSync('supabase/functions/authorize-world-message-peer/index.ts','utf8');
   assert.match(endpoint,/p_message_type: messageType/);
+  assert.match(endpoint,/p_requester_peer_id: requesterPeerId/);
+  assert.match(endpoint,/requester_peer_id/);
 });
 
 
@@ -1105,4 +1108,26 @@ test('heartbeat mantém a conexão viva sem promover o jogador a sincronizado',(
 test('falha de transferência durante resync mantém a conexão e tenta novamente',()=>{
   assert.match(multiplayer,/if\(netResyncNeeded\)\{netSnap=null;netBuf\.length=0;netResyncAt=Date.now\(\);netStatus\('A transferência falhou/);
   assert.match(multiplayer,/if\(netSnap&&netSnap\.transfer_id===transferId&&!netReady\)\{if\(netResyncNeeded\)/);
+});
+
+test('marcador de sincronização é por peer e não é compartilhado entre conexões da mesma conta',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261224020500_add_peer_level_sync_state.sql','utf8');
+  assert.match(migration,/private\.world_peer_bindings[\s\S]*add column if not exists synced_epoch bigint/);
+  assert.match(migration,/p_requester_peer_id text/);
+  assert.match(migration,/v_requester_binding\.synced_epoch is distinct from p_epoch/);
+  assert.match(migration,/v_sender_binding\.synced_epoch is distinct from p_epoch/);
+  assert.match(migration,/update private\.world_peer_bindings set synced_epoch=p_epoch/);
+  assert.match(migration,/p_peer_id text/);
+  assert.match(migration,/new_host_peer_not_registered/);
+  assert.match(multiplayer,/requester_peer_id:netId/);
+  assert.match(multiplayer,/cacheTtl=messageType==='blk'\|\|messageType==='ps'\|\|messageType==='tm'\?1000:20000/);
+});
+
+test('recuperação do anfitrião confirma a conexão peer exata que restaurou o snapshot',()=>{
+  const endpoint=fs.readFileSync('supabase/functions/manage-world-host/index.ts','utf8');
+  const migration=fs.readFileSync('supabase/migrations/20261224020500_add_peer_level_sync_state.sql','utf8');
+  assert.match(endpoint,/const peerId = typeof body\.peer_id === "string"/);
+  assert.match(endpoint,/p_peer_id: peerId/);
+  assert.match(multiplayer,/action:'complete_recovery',session_id:netSessionId,epoch:netEpoch,peer_id:netId/);
+  assert.match(migration,/where session_id=p_session_id and peer_id=p_peer_id and user_id=p_user_id/);
 });
