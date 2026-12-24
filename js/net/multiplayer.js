@@ -193,7 +193,7 @@ function netFailConnection(message,ch){
   for(const id in netPeers)netDropPeer(id,true);
   for(const tr of netTransfers.values())tr.cancelled=true;
   netTransfers.clear();netPending.clear();
-  netOn=false;netReady=false;netHost=false;netLeaving=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
+  netWelcomeGeneration++;netWelcomeChecking=false;netOn=false;netReady=false;netHost=false;netLeaving=false;netSnap=null;netHostId='';netSessionId='';netEpoch=0;netRevision=0;netCurrentUserId='';netServerHostId='';netCurrentUserId='';netServerHostId='';netAuthGeneration++;netFlushGeneration++;netFlushBusy=false;netAuthSeq=0;netSendAuthQueue=Promise.resolve();netAuthLastSeq.clear();netAuthBindings.clear();netRecvQueues.clear();
   netBuf.length=0;netQ.clear();netDr.length=0;netResyncNeeded=false;netResyncAt=0;
   netRefresh();netStatus(message);
 }
