@@ -87,7 +87,7 @@ test('ressincronização P2P exige epoch atual, ticket consumido e confirmação
 test('entrada inicial define explicitamente snapshot sem ressincronização',()=>{
   assert.match(multiplayer,/async function netOnWelcome/);
   assert.ok(multiplayer.includes('host:m.f,resync:isResync,session_id:m.session_id'));
-  assert.ok(multiplayer.includes('host:m.f,resync:isResync,session_id:m.session_id'));
+  assert.doesNotMatch(multiplayer,/host:m\.f,resync:false,session_id:m\.session_id/);
 });
 
 
@@ -188,9 +188,9 @@ test('autorização de broadcasts retorna a chave do peer ativo e limita request
   const migration=fs.readFileSync('supabase/migrations/20261224013400_add_world_member_sync_epoch.sql','utf8');
   for(const part of [
     'public.authorize_world_message_peer','p_requester_user_id','p_peer_id','p_message_type','synced_epoch',
-    "status in ('active','recovering') and epoch = p_epoch",
-    'epoch = v_session.epoch',"last_seen_at >= pg_catalog.clock_timestamp() - interval '45 seconds'",
-    "member_status = 'online'",'public_key',
+    "status in ('active','recovering') and epoch=p_epoch",
+    'epoch=v_session.epoch',"last_seen_at>=pg_catalog.clock_timestamp()-interval '45 seconds'",
+    "member_status='online'",'public_key',
     'revoke all on function public.authorize_world_message_peer',
     'grant execute on function public.authorize_world_message_peer'
   ]) assert.ok(migration.includes(part),part);
@@ -1075,4 +1075,29 @@ test('emissão de ticket de resync exige anfitrião e destinatário online na se
     'security definer',
     'set search_path = pg_catalog, private, public'
   ]) assert.ok(migration.includes(part),part);
+});
+
+test('o servidor só autoriza gameplay quando remetente e destinatário estão sincronizados na época atual',()=>{
+  const migration=fs.readFileSync('supabase/migrations/20261224013400_add_world_member_sync_epoch.sql','utf8');
+  assert.match(migration,/add column if not exists synced_epoch bigint/);
+  assert.match(migration,/v_requester\.synced_epoch is distinct from p_epoch/);
+  assert.match(migration,/v_sender\.synced_epoch is distinct from p_epoch/);
+  assert.match(migration,/p_message_type in \('blk','ps','tm'\)/);
+  assert.match(migration,/complete_world_resync_ticket/);
+  assert.match(migration,/set synced_epoch=p_epoch/);
+  assert.match(migration,/applied_at timestamptz/);
+});
+
+test('heartbeat mantém a conexão viva sem promover o jogador a sincronizado',()=>{
+  const heartbeat=multiplayer.slice(multiplayer.indexOf('async function netHeartbeatTick'),multiplayer.indexOf('function netStartHeartbeat'));
+  assert.match(heartbeat,/netEpoch=serverEpoch/);
+  assert.match(heartbeat,/netReady=false/);
+  assert.match(heartbeat,/netSend\(\{t:'resync_hello',i:netId\}\)/);
+  assert.doesNotMatch(heartbeat,/synced_epoch|complete_world_resync_ticket/);
+  assert.match(multiplayer,/if\(!netOn\|\|!netSessionId\|\|!netCl\)return/);
+});
+
+test('falha de transferência durante resync mantém a conexão e tenta novamente',()=>{
+  assert.match(multiplayer,/if\(netResyncNeeded\)\{netSnap=null;netBuf\.length=0;netResyncAt=0;netStatus\('A transferência falhou/);
+  assert.match(multiplayer,/if\(netSnap&&netSnap\.transfer_id===transferId&&!netReady\)\{if\(netResyncNeeded\)/);
 });
