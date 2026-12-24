@@ -64,6 +64,16 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, secretKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const { data: rateAllowed, error: rateError } = await admin.rpc("consume_world_action_rate_limit", {
+      p_user_id: authData.user.id,
+      p_action: "join_room",
+    });
+    if (rateError) {
+      console.error("Room join rate limit check failed:", rateError.message);
+      return response({ error: "request_limit_check_failed" }, 500);
+    }
+    if (rateAllowed !== true) return response({ error: "too_many_room_join_attempts" }, 429);
+
     const { data, error } = await admin.rpc("join_world_session", {
       p_room_code: roomCode,
       p_user_id: authData.user.id,
