@@ -139,3 +139,8 @@ test('limpeza de snapshots expirados reconhece Bearer e segmentos numéricos vá
  assert.ok(orphanCleanup.includes('!/^\\d+$/.test(parts[1])'));
  assert.ok(orphanCleanup.includes('!/^\\d+$/.test(parts[2])'));
 });
+
+test('vínculos P2P privados também ficam protegidos por RLS',()=>{
+ const migration=read('supabase/migrations/20261224015334_enable_rls_world_peer_bindings.sql');
+ assert.match(migration,/alter table private\.world_peer_bindings enable row level security/);
+});
