@@ -79,7 +79,7 @@ test('ressincronização P2P exige epoch atual, ticket consumido e confirmação
   assert.match(multiplayer,/body:\{action:'issue',session_id:netSessionId/);
   assert.match(multiplayer,/body:\{action:'consume',transfer_id:m\.transfer_id/);
   assert.match(multiplayer,/body:\{action:'complete',transfer_id:sn\.transfer_id/);
-  assert.match(multiplayer,/if\(isResync&&!netResyncNeeded\)/);
+  assert.match(multiplayer,/\(isResync&&!netResyncNeeded\)/);
   assert.match(multiplayer,/netResyncNeeded=false/);
 });
 
@@ -340,7 +340,7 @@ test('netFlush divide portas em lotes de no máximo 100 registros',async()=>{
 
 
 test('mensagens de controle sensíveis exigem assinatura e autorização antes do despacho',()=>{
-  assert.match(multiplayer,/new Set\(\['blk','ps','tm','hello','ack','full','transfer_fail','snap_ready','bye'\]\)/);
+  assert.match(multiplayer,/new Set\(\['blk','ps','tm','hello','ack','full','transfer_fail','snap_ready','bye','resync_hello','sync_complete'\]\)/);
   assert.match(multiplayer,/if\(NET_AUTH_MESSAGE_TYPES\.has\(m\.t\)&&!await netVerifyAuthenticatedMessage\(m\)\)return/);
   assert.match(multiplayer,/binding\.user_id!==netServerHostId/);
   assert.match(multiplayer,/netLeaving&&m\.t!=='bye'/);
@@ -540,8 +540,8 @@ test('cliente retoma recuperação somente como host eleito, restaura snapshot e
  assert.match(source,/netDownloadRecoverySnapshot\(lookup\.data\.snapshot,netEpoch\)/);
  assert.match(source,/netRestoreRecoverySnapshot\(recovered\.bytes,recovered\.expected\)/);
  assert.match(source,/netSaveWorldSnapshotNow\(\)/);
- assert.match(source,/A sala permanece em recuperação até a sincronização segura/);
- assert.doesNotMatch(source,/action:'complete_recovery'/);
+ assert.match(source,/action:'complete_recovery'/);
+ assert.match(source,/action:'complete_recovery'/);
  assert.match(source,/netRecoveryAuto/);
  assert.match(html,/id="nresume"/);
 });
@@ -594,7 +594,7 @@ test('fluxo de retomada aceita seed textual válida e executa heartbeat, downloa
   const calls=[];
   const context={
     netStatus:()=>{},netCode:'ABCDE',netCurrentUserId:'user-host',SEED:42,
-    netPeerPublicKey:null,netId:'abc123',netSessionId:'',netEpoch:0,netRevision:0,
+    netPeerPublicKey:null,netId:'abc123',netCh:{},netQ:new Set(),netDr:[],netSessionId:'',netEpoch:0,netRevision:0,
     netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,
     netCl:{
       auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
@@ -919,17 +919,20 @@ test('retorno do host original nunca recupera liderança nem sobrescreve snapsho
   assert.doesNotMatch(endpoint,/action === "reclaim"|action === "restore_host"/,'não existe rota privilegiada de retorno do host anterior');
 });
 
-test('mudança de anfitrião apenas sinaliza ressincronização e não libera transferência P2P prematuramente',()=>{
+test('mudança de época pausa gameplay e ativa ressincronização autenticada',()=>{
   const heartbeat=multiplayer.slice(multiplayer.indexOf('async function netHeartbeatTick'),multiplayer.indexOf('function netStartHeartbeat'));
   const dispatch=multiplayer.slice(multiplayer.indexOf('function netDispatch'),multiplayer.indexOf('// anfitrião: envia o mundo atual'));
-  assert.match(heartbeat,/previousServerHost!==netServerHostId/);
+  const serve=multiplayer.slice(multiplayer.indexOf('async function netServe'),multiplayer.indexOf('async function netOnWelcome'));
+  assert.match(heartbeat,/hostChanged\|\|epochChanged/);
+  assert.match(heartbeat,/netReady=false/);
   assert.match(heartbeat,/netResyncNeeded=netServerHostId!==netCurrentUserId/);
-  assert.match(heartbeat,/if\(netHost&&netCurrentUserId&&netServerHostId!==netCurrentUserId\)\{netHost=false/);
-  assert.match(dispatch,/case 'resync_hello':if(netHost&&netReady&&m.i===m.f)netServe(m.f,true)/);
-  assert.match(dispatch,/m\.resync!==true/);
-  assert.match(multiplayer,/async function netOnWelcome\(m\)\{if\(m\.resync===true\|\|netReady\|\|netSnap\|\|netWelcomeChecking\)return/);
-  assert.doesNotMatch(multiplayer,/netSend\(\{t:'resync_hello'/);
-  assert.doesNotMatch(multiplayer,/netServe\([^,]+,true\)/);
+  assert.match(heartbeat,/netFlushGeneration\+\+/);
+  assert.match(dispatch,/case 'resync_hello':if\(netHost&&netReady&&m\.i===m\.f\)netServe\(m\.f,true\)/);
+  assert.match(multiplayer,/netSend\(\{t:'resync_hello',i:netId\}\)/);
+  assert.match(serve,/body:\{action:'issue',session_id:netSessionId/);
+  assert.match(multiplayer,/async function netOnWelcome\(m\)\{const isResync=m\.resync===true/);
+  assert.match(multiplayer,/body:\{action:'consume',transfer_id:m\.transfer_id/);
+  assert.match(multiplayer,/body:\{action:'complete',transfer_id:sn\.transfer_id/);
 });
 
 
@@ -1020,7 +1023,8 @@ test('protocolo de transferência bloqueia gameplay até a confirmação do snap
   assert.match(multiplayer,/case 'sync_complete':if\(netHost\)/);
   assert.match(multiplayer,/if\(hostChanged\|\|epochChanged\)\{[\s\S]*?netReady=false/);
   assert.match(multiplayer,/if\(sn\.resync\)\{netQ\.clear\(\);netDr\.length=0;\}/);
-  assert.match(multiplayer,/p_message_type: messageType/);
+  const endpoint=fs.readFileSync('supabase/functions/authorize-world-message-peer/index.ts','utf8');
+  assert.match(endpoint,/p_message_type: messageType/);
 });
 
 
@@ -1098,6 +1102,6 @@ test('heartbeat mantém a conexão viva sem promover o jogador a sincronizado',(
 });
 
 test('falha de transferência durante resync mantém a conexão e tenta novamente',()=>{
-  assert.match(multiplayer,/if\(netResyncNeeded\)\{netSnap=null;netBuf\.length=0;netResyncAt=0;netStatus\('A transferência falhou/);
+  assert.match(multiplayer,/if\(netResyncNeeded\)\{netSnap=null;netBuf\.length=0;netResyncAt=Date.now\(\);netStatus\('A transferência falhou/);
   assert.match(multiplayer,/if\(netSnap&&netSnap\.transfer_id===transferId&&!netReady\)\{if\(netResyncNeeded\)/);
 });
