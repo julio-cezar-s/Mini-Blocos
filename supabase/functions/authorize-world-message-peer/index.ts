@@ -37,8 +37,11 @@ Deno.serve(async (req: Request) => {
     const sessionId = typeof body.session_id === "string" ? body.session_id.trim() : "";
     const peerId = typeof body.peer_id === "string" ? body.peer_id.trim() : "";
     const epoch = body.epoch;
+    const messageType = typeof body.message_type === "string" ? body.message_type.trim() : "blk";
+    const allowedTypes = new Set(["blk", "ps", "tm", "hello", "ack", "full", "transfer_fail", "snap_ready", "bye", "resync_hello", "sync_complete"]);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)
-        || !/^[a-z0-9]{6}$/.test(peerId) || !Number.isSafeInteger(epoch) || epoch < 1) {
+        || !/^[a-z0-9]{6}$/.test(peerId) || !Number.isSafeInteger(epoch) || epoch < 1
+        || !allowedTypes.has(messageType)) {
       return response({ error: "invalid_peer_authorization_request" }, 400);
     }
 
@@ -48,6 +51,7 @@ Deno.serve(async (req: Request) => {
       p_requester_user_id: authData.user.id,
       p_peer_id: peerId,
       p_epoch: epoch,
+      p_message_type: messageType,
     });
     if (error) {
       console.error("World message peer authorization failed:", error.message);
