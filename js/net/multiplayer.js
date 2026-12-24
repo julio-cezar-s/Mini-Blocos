@@ -4,7 +4,7 @@
    (compactado em pedaços) e depois todos trocam: blocos colocados/quebrados, portas e posição. Cada um tem o próprio inventário.
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
-let netWelcomeChecking=false,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netRecoveryAuto=new URLSearchParams(location.search).get('recover')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0,netLeaving=false;
+let netWelcomeChecking=false,netWelcomeGeneration=0,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netRecoveryAuto=new URLSearchParams(location.search).get('recover')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0,netLeaving=false;
 const netId=Math.random().toString(36).slice(2,8);
 window.__mbOnlineConnectPending=false;
 window.__mbGetUpdateBlockReason=function(){
@@ -64,7 +64,7 @@ async function netHeartbeatTick(generation){
       netReady=false;
       netResyncNeeded=netServerHostId!==netCurrentUserId;
       netResyncAt=0;
-      clearTimeout(netWait);clearTimeout(netHello);netSnap=null;netWelcomeChecking=false;
+      clearTimeout(netWait);clearTimeout(netHello);netSnap=null;netWelcomeGeneration++;netWelcomeChecking=false;
       netBuf.length=0;
       netAuthGeneration++;netSendAuthQueue=Promise.resolve();
       netFlushGeneration++;netFlushBusy=false;
@@ -441,13 +441,15 @@ async function netServe(to,resync){if(!to||netTransfers.has(to)||!netHost||!netR
   }catch(error){netTransfers.delete(to);netPending.delete(to);console.error('[MiniBlocos] assinatura do snapshot:',error);netSend({t:'transfer_fail',to});}}
 // quem entra
 async function netOnWelcome(m){const isResync=m.resync===true;if(netReady||netSnap||netWelcomeChecking||(isResync&&!netResyncNeeded)||(!isResync&&netResyncNeeded))return;
-  netWelcomeChecking=true;
+  const welcomeGeneration=++netWelcomeGeneration;netWelcomeChecking=true;
   try{
     if(!netPeerKeyPair||!netCurrentUserId||!netSessionId||m.session_id!==netSessionId||m.epoch!==netEpoch||m.host_user_id!==netServerHostId||m.host_user_id===netCurrentUserId||!Number.isSafeInteger(m.revision)||m.revision<0||typeof m.transfer_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(m.transfer_id)||typeof m.manifest_hash!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(m.manifest_hash)||typeof m.signature!=='string')return;
     if(!Number.isInteger(m.seed)||m.seed<1||m.seed>900||!Number.isInteger(m.n)||m.n<1||m.n>NET_MAX_PARTS||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite)||m.pos[0]<0||m.pos[0]>W||m.pos[1]<-10||m.pos[1]>H+20||m.pos[2]<0||m.pos[2]>D||!Number.isFinite(m.dayT)||m.dayT<0||m.dayT>1)return;
     const auth=await netCl.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
+    if(welcomeGeneration!==netWelcomeGeneration)return;
     if(auth.error||!token)throw auth.error||new Error('sessão autenticada indisponível');
     const result=await netCl.functions.invoke('authorize-world-peer',{body:{session_id:netSessionId,peer_id:m.f,epoch:m.epoch},headers:{Authorization:'Bearer '+token}});
+    if(welcomeGeneration!==netWelcomeGeneration)return;
     if(result.error)throw result.error;
     const binding=result.data&&result.data.authorization;
     if(!result.data||result.data.ok!==true||!binding||binding.session_id!==netSessionId||binding.peer_id!==m.f||binding.epoch!==m.epoch||binding.host_user_id!==netServerHostId||!await MBPeerCrypto.verify(binding.public_key,netWelcomePayload(m),m.signature))return;
@@ -457,6 +459,7 @@ async function netOnWelcome(m){const isResync=m.resync===true;if(netReady||netSn
       body:{action:'consume',transfer_id:m.transfer_id,session_id:netSessionId,epoch:m.epoch,peer_id:netId},
       headers:{Authorization:'Bearer '+token}
     });
+    if(welcomeGeneration!==netWelcomeGeneration)return;
     if(consumed.error)throw consumed.error;
     const ticket=consumed.data&&consumed.data.authorization;
     if(!consumed.data||consumed.data.ok!==true||!ticket||ticket.transfer_id!==m.transfer_id||ticket.session_id!==netSessionId
@@ -464,13 +467,14 @@ async function netOnWelcome(m){const isResync=m.resync===true;if(netReady||netSn
        ||ticket.host_user_id!==netServerHostId||ticket.manifest_hash!==m.manifest_hash
        ||!await MBPeerCrypto.verify(ticket.public_key,netWelcomePayload(m),m.signature))
       throw new Error('Ticket de transferência inválido ou expirado.');
+    if(welcomeGeneration!==netWelcomeGeneration||m.epoch!==netEpoch||m.host_user_id!==netServerHostId)return;
     netHostId=m.f;
     netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f,resync:isResync,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash,public_key:ticket.public_key,pending:new Set(),verified:false};
     netStatus('Baixando o mundo… 0/'+m.n);
     netSend({t:'snap_ready',to:m.f});
     const transferId=m.transfer_id;
     setTimeout(()=>{if(netSnap&&netSnap.transfer_id===transferId&&!netReady){if(netResyncNeeded){netSnap=null;netBuf.length=0;netResyncAt=Date.now();netStatus('A transferência demorou. Tentando sincronizar novamente…');}else netFailConnection('A transferência do mundo demorou demais. A conexão foi encerrada; tente entrar novamente.',netCh);}},120000);
-  }finally{netWelcomeChecking=false;}}
+  }finally{if(welcomeGeneration===netWelcomeGeneration)netWelcomeChecking=false;}}
 function netValidMeta(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return false;
   if(m.doors!==undefined){
