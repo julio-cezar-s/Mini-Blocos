@@ -10,7 +10,7 @@
  const button=document.createElement('button');button.type='button';button.textContent='VALIDAR PACOTE (SEM ENVIAR)';button.style.cssText='width:100%;padding:11px;border:0;border-radius:7px;background:#2476a5;color:#fff;font-weight:700;font-size:13px';
  box.append(title,status,button);(document.body||document.documentElement).appendChild(box);
  let busy=false,ran=false;
- const valid=()=>typeof netSessionId!=='undefined'&&/^[0-9a-f-]{36}$/i.test(netSessionId)&&typeof netCode!=='undefined'&&/^[A-Z0-9]{5}$/.test(netCode)&&typeof netCl!=='undefined'&&!!netCl&&netOn===true&&netReady===true&&netHost===true;
+ const valid=()=>typeof netSessionId!=='undefined'&&/^[0-9a-f-]{36}$/i.test(netSessionId)&&typeof netCode!=='undefined'&&/^[A-Z0-9]{4,8}$/.test(netCode)&&typeof netCl!=='undefined'&&!!netCl&&netOn===true&&netReady===true&&netHost===true;
  const refresh=()=>{if(valid()){box.style.display='block';if(!busy&&!ran)status.textContent='Sala conectada. Nenhum dado será enviado.';}};
  button.addEventListener('click',async()=>{
   if(busy)return;
