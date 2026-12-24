@@ -370,7 +370,7 @@ function netDispatch(m){
     case 'ack':if(m.to===netId){const tr=netTransfers.get(m.f);if(tr&&Number.isInteger(m.k)&&tr.waiting===m.k)tr.acked=true;}break;
     case 'snap_ready':if(netHost&&m.to===netId){const tr=netTransfers.get(m.f);if(tr&&!tr.cancelled)tr.ready=true;}break;
     case 'full':if(m.to===netId)netFailConnection('Esta sala já atingiu o limite de 15 jogadores.',netCh);break;
-    case 'transfer_fail':if(m.to===netId&&!netReady)netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);break;
+    case 'transfer_fail':if(m.to===netId&&!netReady){if(netResyncNeeded){netSnap=null;netBuf.length=0;netResyncAt=0;netStatus('A transferência falhou. Tentando sincronizar novamente…');netSend({t:'resync_hello',i:netId});}else netFailConnection('A conexão não conseguiu receber todas as partes do mundo. Tente entrar novamente.',netCh);}break;
     case 'welcome':if(m.to===netId&&!netReady&&!netSnap)netOnWelcome(m).catch(e=>console.warn('[MiniBlocos] welcome rejeitado:',e));break;
     case 'snap':if(m.to===netId&&netSnap)netOnSnap(m);break;
     case 'blk':if(netSnap&&netSnap.resync){if(netBuf.length<NET_MAX_BUF)netBuf.push(m);else{netSnap=null;netBuf.length=0;netResyncNeeded=true;netResyncAt=Date.now();}}else if(netReady)netApplyBlocks(m);else if(netSnap&&netBuf.length<NET_MAX_BUF)netBuf.push(m);break;
@@ -463,7 +463,8 @@ async function netOnWelcome(m){const isResync=m.resync===true;if(netReady||netSn
     netSnap={n:m.n,parts:[],got:0,meta:null,pos:m.pos,dayT:m.dayT,host:m.f,resync:isResync,session_id:m.session_id,epoch:m.epoch,revision:m.revision,transfer_id:m.transfer_id,manifest_hash:m.manifest_hash,public_key:ticket.public_key,pending:new Set(),verified:false};
     netStatus('Baixando o mundo… 0/'+m.n);
     netSend({t:'snap_ready',to:m.f});
-    setTimeout(()=>{if(netSnap&&!netReady)netFailConnection('A transferência do mundo demorou demais. A conexão foi encerrada; tente entrar novamente.',netCh);},120000);
+    const transferId=m.transfer_id;
+    setTimeout(()=>{if(netSnap&&netSnap.transfer_id===transferId&&!netReady){if(netResyncNeeded){netSnap=null;netBuf.length=0;netResyncAt=0;netStatus('A transferência demorou. Tentando sincronizar novamente…');netSend({t:'resync_hello',i:netId});}else netFailConnection('A transferência do mundo demorou demais. A conexão foi encerrada; tente entrar novamente.',netCh);}},120000);
   }finally{netWelcomeChecking=false;}}
 function netValidMeta(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return false;
