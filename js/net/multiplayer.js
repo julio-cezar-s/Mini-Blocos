@@ -5,7 +5,17 @@
    Não sincronizado nesta versão: animais, peixes, baús, fornos e água corrente (cada celular simula os seus). */
 const netEl=id=>document.getElementById(id);
 let netWelcomeChecking=false,netWelcomeGeneration=0,netOn=false,netHost=false,netCode='',netCl=null,netCh=null,netApply=false,netReady=false,netT=0,netPT=0,netTm=0,netPosKey='',netSnap=null,netHostId='',netWait=0,netHello=0,netAuto=NETQ.get('sala')||'',netRecoveryAuto=new URLSearchParams(location.search).get('recover')||'',netSessionId='',netEpoch=0,netRevision=0,netCurrentUserId='',netServerHostId='',netPeerKeyPair=null,netPeerPublicKey=null,netHeartbeatTimer=0,netHeartbeatGeneration=0,netHeartbeatBusyGeneration=0,netHeartbeatFailures=0,netLastHeartbeatAt=0,netResyncNeeded=false,netResyncAt=0,netLeaving=false;
-const netId=Math.random().toString(36).slice(2,8);
+function netSecureRandom(alphabet,length){
+  if(!window.crypto||typeof window.crypto.getRandomValues!=='function')throw new Error('Este navegador não oferece geração criptográfica segura para conexões online.');
+  const limit=256-(256%alphabet.length),out=[];
+  while(out.length<length){
+    const bytes=new Uint8Array(Math.max(16,length-out.length));
+    window.crypto.getRandomValues(bytes);
+    for(const value of bytes){if(value>=limit)continue;out.push(alphabet[value%alphabet.length]);if(out.length===length)break;}
+  }
+  return out.join('');
+}
+const netId=netSecureRandom('abcdefghijklmnopqrstuvwxyz0123456789',6);
 window.__mbOnlineConnectPending=false;
 window.__mbGetUpdateBlockReason=function(){
   if(netRecoveryAuto||window.__mbRecoveryInProgress||new URLSearchParams(location.search).has('recover'))return 'recovery';
@@ -229,7 +239,7 @@ function netConnect(cb){
       else if(st==='CLOSED'&&netOn&&netCh===ch)netFailConnection('Conexão encerrada. Você pode tentar novamente.',ch);});
   }catch(e){console.error('[MiniBlocos] autenticação/conexão:',e);netFailConnection('Não foi possível autenticar ou conectar ao Supabase. Confira a internet e se o login anônimo está ativado.',netCh);}});
 }
-const netRand=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s;};
+const netRand=()=>netSecureRandom('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',8);
 function netCreate(){netHost=true;netCode=netRand();
   netConnect(async()=>{
     try{
