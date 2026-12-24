@@ -9,7 +9,7 @@ test('o anfitrião aguarda o jogador preparar o receptor antes de enviar o snaps
   assert.match(source, /async function netWaitSnapshotReady\(tr\)/);
   assert.match(source, /const ready=await netWaitSnapshotReady\(tr\)/);
   assert.match(source, /ready:false,transfer_id:null/);
-  assert.match(source, /body:\{action:'issue',session_id:netSessionId,epoch:netEpoch,target_peer_id:to,manifest_hash\}/);
+  assert.match(source, /body:\{action:'issue',session_id:netSessionId,host_peer_id:netId,epoch:netEpoch,target_peer_id:to,manifest_hash\}/);
   assert.match(source, /tr\.transfer_id=ticket\.transfer_id/);
   assert.doesNotMatch(source, /netSend\(welcome\);\s*await netSleep\(250\);/);
 });
