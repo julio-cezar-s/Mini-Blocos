@@ -9,7 +9,7 @@ as $$
     select 1
     from private.world_sessions s
     join private.world_members m on m.session_id = s.session_id
-    where s.room_code = upper(pg_catalog.substring(realtime.topic() from 4))
+    where s.room_code = upper(pg_catalog.substr(realtime.topic(), 4))
       and s.status in ('active', 'recovering')
       and m.user_id = auth.uid()
       and m.member_status = 'online'
