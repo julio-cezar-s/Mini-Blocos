@@ -12,7 +12,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   try {
-    const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\\s+(.+)$/i)?.[1];
+    const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return reply({ error: "missing_bearer_token" }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const publishable = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}").default;
@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
 
     const parts = info.storage_path.split("/");
     if (parts.length !== 4 || parts[0] !== info.session_id ||
-        !/^\\d+$/.test(parts[1]) || !/^\\d+$/.test(parts[2]) ||
+        !/^\d+$/.test(parts[1]) || !/^\d+$/.test(parts[2]) ||
         parts[3] !== body.reservation_id + ".bin") {
       return reply({ error: "snapshot_storage_path_invalid" }, 409);
     }
