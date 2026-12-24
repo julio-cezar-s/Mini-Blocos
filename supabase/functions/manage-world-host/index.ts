@@ -121,13 +121,15 @@ Deno.serve(async (req: Request) => {
 
     if (action === "complete_recovery") {
       const epoch = body.epoch;
-      if (!Number.isSafeInteger(epoch) || (epoch as number) < 2) {
+      const peerId = typeof body.peer_id === "string" ? body.peer_id.trim() : "";
+      if (!Number.isSafeInteger(epoch) || (epoch as number) < 2 || !/^[a-z0-9]{6}$/.test(peerId)) {
         return response({ error: "invalid_recovery_request" }, 400);
       }
       const { data, error } = await admin.rpc("complete_world_host_recovery", {
         p_session_id: sessionId,
         p_user_id: authData.user.id,
         p_epoch: epoch,
+        p_peer_id: peerId,
       });
       if (error) {
         if (error.code === "22023") return response({ error: "invalid_recovery_request" }, 400);
