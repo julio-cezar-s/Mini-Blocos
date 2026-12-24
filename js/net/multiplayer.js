@@ -128,7 +128,7 @@ function netSend(m){
 async function netAuthorizeMessagePeer(peerId,epoch,messageType){
   const cacheKey=peerId+':'+messageType;
   const cached=netAuthBindings.get(cacheKey);
-  const cacheTtl=messageType==='blk'||messageType==='ps'||messageType==='tm'?1000:20000;
+  const cacheTtl=1000;
   if(cached&&cached.epoch===epoch&&Date.now()-cached.at<cacheTtl)return cached;
   const auth=await netCl.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;
   if(auth.error||!token)throw auth.error||new Error('sessão autenticada indisponível');
