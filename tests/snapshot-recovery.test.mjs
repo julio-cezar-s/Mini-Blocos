@@ -780,8 +780,9 @@ test('nova tentativa retoma a mesma época após falha sem iniciar outra eleiç�
     netServerHostId:'',netLastHeartbeatAt:0,netHost:false,netReady:false,netOn:true,
     netCl:{
       auth:{getSession:async()=>({data:{session:{access_token:'jwt'}}})},
-      functions:{invoke:async(name)=>{
-        calls.push(name);
+      functions:{invoke:async(name,args)=>{
+        calls.push({name,args});
+        if(name==='manage-world-host'&&args.body.action==='complete_recovery')return{data:{ok:true,result:{ok:true,status:'active',epoch:2}}};
         if(name==='manage-world-host'){
           resumeEpochs.push(2);
           return{data:{ok:true,result:{ok:true,status:'recovering',room_code:'ABCDE',host_user_id:'user-host',
@@ -822,9 +823,10 @@ test('nova tentativa retoma a mesma época após falha sem iniciar outra eleiç�
   assert.equal(context.netEpoch,2,'a época original deve ser preservada');
   assert.equal(context.netSessionId,'123e4567-e89b-42d3-a456-426614174000');
   assert.deepEqual(resumeEpochs,[2,2]);
-  assert.equal(calls.filter(name=>name==='manage-world-host').length,2);
+  assert.equal(calls.filter(x=>x.name==='manage-world-host'&&x.args.body.action==='resume_by_room_code').length,2);
+  assert.equal(calls.filter(x=>x.name==='manage-world-host'&&x.args.body.action==='complete_recovery').length,1);
   assert.equal(calls.some(name=>/claim|elect/i.test(name)),false,'não deve iniciar eleição');
-  assert.equal(calls.includes('complete-world-host-recovery'),false,'não deve finalizar a sala antes do resync seguro');
+  assert.equal(calls.some(x=>x.name==='manage-world-host'&&x.args.body.action==='complete_recovery'),true,'confirma a nova época após salvar o snapshot');
   assert.equal(saves,1,'somente a tentativa bem-sucedida deve gravar snapshot');
   assert.equal(context.window.__mbRecoveryInProgress,false);
 });
